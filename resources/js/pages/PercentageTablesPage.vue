@@ -33,7 +33,7 @@ const uploadForm = reactive({
 });
 
 const copyForm = reactive({
-    sourceTableId: null as number | null,
+    sourceTableId: 0,
     month: '',
     year: '',
 });
@@ -167,7 +167,7 @@ async function handleCopy(): Promise<void> {
         const table = await store.copy(copyForm.sourceTableId, effectiveFrom);
         toast.add({ title: 'Tabla copiada en borrador', description: table.name, color: 'success' });
         copyOpen.value = false;
-        copyForm.sourceTableId = null;
+        copyForm.sourceTableId = 0;
         copyForm.month = '';
         copyForm.year = '';
     } catch (err) {
