@@ -80,7 +80,7 @@ export interface RetentionPreview {
     source_checksum: string;
 }
 
-export const useRetentionTableStore = defineStore('retentionTables', () => {
+export const usePercentageTableStore = defineStore('percentageTables', () => {
     const tables = ref<RetentionTable[]>([]);
     const selected = ref<RetentionTable | null>(null);
     const loading = ref(false);

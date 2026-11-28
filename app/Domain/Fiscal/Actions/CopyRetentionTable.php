@@ -52,7 +52,7 @@ final readonly class CopyRetentionTable
             name: $name ?? sprintf(
                 'Retenciones %s — %s %d',
                 $source->tax_type->value,
-                $effectiveFrom->format('F'),
+                $this->spanishMonth($effectiveFrom->month),
                 $effectiveFrom->year,
             ),
             rows: $rows,
@@ -62,5 +62,10 @@ final readonly class CopyRetentionTable
             notes: sprintf('Copiada de «%s».', $source->name),
             status: RetentionTableStatus::Draft,
         );
+    }
+
+    private function spanishMonth(int $month): string
+    {
+        return ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'][$month - 1] ?? (string) $month;
     }
 }

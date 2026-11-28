@@ -14,7 +14,7 @@ const ClassificationReviewPage = () => import('@/pages/ClassificationReviewPage.
 const FiscalDocumentInboxPage = () => import('@/pages/FiscalDocumentInboxPage.vue');
 const FiscalFindingsPage = () => import('@/pages/FiscalFindingsPage.vue');
 const FiscalSignoffsPage = () => import('@/pages/FiscalSignoffsPage.vue');
-const FiscalRetentionTablesPage = () => import('@/pages/FiscalRetentionTablesPage.vue');
+const PercentageTablesPage = () => import('@/pages/PercentageTablesPage.vue');
 const Form104Page = () => import('@/pages/Form104Page.vue');
 const LoginPage = () => import('@/pages/LoginPage.vue');
 const NotFoundPage = () => import('@/pages/NotFoundPage.vue');
@@ -101,7 +101,7 @@ const router = createRouter({
         {
             path: '/retention-tables',
             name: 'retention-tables',
-            component: FiscalRetentionTablesPage,
+            component: PercentageTablesPage,
             meta: { title: 'Tablas de retención', requiresCompany: false },
         },
         {

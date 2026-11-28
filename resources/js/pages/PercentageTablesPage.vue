@@ -4,10 +4,10 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { useToast } from '@nuxt/ui/composables/useToast';
 import AppPage from '@/components/layout/AppPage.vue';
 import AppShell from '@/layouts/AppShell.vue';
-import type { RetentionPreview, RetentionTable } from '@/stores/retentionTables';
-import { useRetentionTableStore } from '@/stores/retentionTables';
+import type { RetentionPreview, RetentionTable } from '@/stores/percentageTables';
+import { usePercentageTableStore } from '@/stores/percentageTables';
 
-const store = useRetentionTableStore();
+const store = usePercentageTableStore();
 const toast = useToast();
 
 const taxTypeFilter = ref<string>('IR');
@@ -30,7 +30,6 @@ const uploadForm = reactive({
 const copyForm = reactive({
     sourceTableId: null as number | null,
     effectiveFrom: '',
-    name: '',
 });
 
 const committing = ref(false);
@@ -134,15 +133,29 @@ async function handleCommit(): Promise<void> {
     }
 }
 
+const copyDuplicate = computed(() => {
+    if (!copyForm.effectiveFrom) {
+        return false;
+    }
+
+    const month = copyForm.effectiveFrom.slice(0, 7);
+
+    return store.tables.some((t) => t.effective_from.startsWith(month) && (!copyForm.sourceTableId || t.id !== copyForm.sourceTableId));
+});
+
 async function handleCopy(): Promise<void> {
-    if (!copyForm.sourceTableId || !copyForm.effectiveFrom) {
+    if (!copyForm.sourceTableId || !copyForm.effectiveFrom || copyDuplicate.value) {
         return;
     }
 
+    const effectiveFrom = `${copyForm.effectiveFrom.slice(0, 7)}-01`;
+
     try {
-        const table = await store.copy(copyForm.sourceTableId, copyForm.effectiveFrom, copyForm.name || undefined);
+        const table = await store.copy(copyForm.sourceTableId, effectiveFrom);
         toast.add({ title: 'Tabla copiada en borrador', description: table.name, color: 'success' });
         copyOpen.value = false;
+        copyForm.sourceTableId = null;
+        copyForm.effectiveFrom = '';
     } catch (err) {
         toast.add({ title: 'No se pudo copiar', description: err instanceof Error ? err.message : 'Error desconocido', color: 'error' });
     }
@@ -179,7 +192,7 @@ async function openDetail(table: RetentionTable): Promise<void> {
 
 <template>
     <AppShell>
-        <AppPage title="Tablas de porcentajes de retención" description="Cargue, copie y active las tablas de retención por mes y año.">
+        <AppPage title="Tabla de porcentajes" description="Cargue, copie y active las tablas de porcentajes por mes y año.">
             <div class="mb-4 flex flex-wrap items-center gap-3">
                 <USelect
                     v-model="taxTypeFilter"
@@ -238,11 +251,15 @@ async function openDetail(table: RetentionTable): Promise<void> {
             <UModal v-model:open="uploadOpen" title="Cargar tabla desde Excel">
                 <template #body>
                     <div class="space-y-4">
-                        <USelect v-model="uploadForm.taxType" :options="[{ label: 'IR', value: 'IR' }, { label: 'IVA', value: 'IVA' }]" label="Tipo de impuesto" />
-                        <UInput v-model="uploadForm.effectiveFrom" type="date" label="Vigencia desde (día 1)" />
-                        <UInput v-model="uploadForm.name" label="Nombre" />
+                        <USelect v-model="uploadForm.taxType" :options="[{ label: 'Impuesto a la Renta (IR)', value: 'IR' }, { label: 'IVA', value: 'IVA' }]" label="Tipo de impuesto" />
+                        <UInput v-model="uploadForm.effectiveFrom" type="date" label="Vigencia desde (día 1 del mes)" />
+                        <UInput v-model="uploadForm.name" label="Nombre de la tabla" />
                         <UTextarea v-model="uploadForm.notes" label="Notas" />
-                        <input type="file" accept=".xls,.xlsx" @change="handlePreview" />
+                        <div>
+                            <label class="mb-1 block text-sm font-medium">Archivo Excel (.xls o .xlsx)</label>
+                            <input type="file" accept=".xls,.xlsx" class="block w-full text-sm" @change="handlePreview" />
+                            <p class="mt-1 text-xs text-muted">Seleccione el archivo de porcentajes publicado por el SRI.</p>
+                        </div>
                         <div v-if="previewing" class="text-sm text-muted">Leyendo archivo…</div>
                         <div v-if="preview" class="space-y-2 text-sm">
                             <p><strong>{{ preview.row_count }}</strong> filas leídas de la hoja «{{ preview.sheet }}».</p>
@@ -259,14 +276,14 @@ async function openDetail(table: RetentionTable): Promise<void> {
             <UModal v-model:open="copyOpen" title="Copiar tabla a un mes nuevo">
                 <template #body>
                     <div class="space-y-4">
-                        <USelect v-model="copyForm.sourceTableId" :options="store.tables.map((t) => ({ label: t.name, value: t.id }))" label="Tabla origen" />
-                        <UInput v-model="copyForm.effectiveFrom" type="date" label="Vigencia desde (día 1)" />
-                        <UInput v-model="copyForm.name" label="Nombre (opcional)" />
+                        <USelect v-model="copyForm.sourceTableId" :options="store.tables.map((t) => ({ label: t.name, value: t.id }))" label="Tabla origen" placeholder="Seleccione una tabla" />
+                        <UInput v-model="copyForm.effectiveFrom" type="month" label="Mes y año de la nueva tabla" />
+                        <UAlert v-if="copyDuplicate" color="warning" variant="soft" title="Ya existe una tabla para ese mes y año" description="Elija otro mes o elimine la tabla existente antes de copiar." />
                     </div>
                 </template>
                 <template #footer>
                     <UButton color="neutral" variant="ghost" @click="copyOpen = false">Cancelar</UButton>
-                    <UButton color="primary" @click="handleCopy">Copiar</UButton>
+                    <UButton color="primary" :disabled="!copyForm.sourceTableId || !copyForm.effectiveFrom || !!copyDuplicate" @click="handleCopy">Copiar</UButton>
                 </template>
             </UModal>
 
