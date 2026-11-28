@@ -107,7 +107,7 @@ async function handleCommit(): Promise<void> {
             })),
             source_file_name: preview.value.source_file_name,
             source_checksum: preview.value.source_checksum,
-            notes: uploadForm.notes || undefined,
+            ...(uploadForm.notes ? { notes: uploadForm.notes } : {}),
         });
 
         toast.add({ title: 'Tabla creada en borrador', description: table.name, color: 'success' });
@@ -162,11 +162,6 @@ async function openDetail(table: RetentionTable): Promise<void> {
     detailOpen.value = true;
 }
 
-const canManage = computed(() => {
-    const role = (window as any).__role ?? 'owner';
-
-    return true;
-});
 </script>
 
 <template>
@@ -189,25 +184,38 @@ const canManage = computed(() => {
                 </UButton>
             </div>
 
-            <UTable :rows="filteredTables" :columns="[
-                { key: 'name', label: 'Tabla' },
-                { key: 'effective_from', label: 'Vigencia desde' },
-                { key: 'effective_to', label: 'Vigencia hasta' },
-                { key: 'status', label: 'Estado' },
-                { key: 'row_count', label: 'Filas' },
-                { key: 'actions', label: '' },
-            ]">
-                <template #status-data="{ row }">
-                    <UBadge :color="statusColor(row.status)">{{ row.status_label }}</UBadge>
-                </template>
-                <template #actions-data="{ row }">
-                    <div class="flex gap-2">
-                        <UButton size="xs" variant="ghost" @click="openDetail(row)">Ver</UButton>
-                        <UButton v-if="row.status === 'draft'" size="xs" color="success" variant="soft" @click="handleActivate(row)">Activar</UButton>
-                        <UButton size="xs" color="error" variant="ghost" @click="handleDelete(row)">Eliminar</UButton>
-                    </div>
-                </template>
-            </UTable>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-left text-xs uppercase text-muted">
+                            <th class="p-2">Tabla</th>
+                            <th class="p-2">Vigencia desde</th>
+                            <th class="p-2">Vigencia hasta</th>
+                            <th class="p-2">Estado</th>
+                            <th class="p-2">Filas</th>
+                            <th class="p-2"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="row in filteredTables" :key="row.id" class="border-t border-default">
+                            <td class="p-2">{{ row.name }}</td>
+                            <td class="p-2 font-mono text-xs">{{ row.effective_from }}</td>
+                            <td class="p-2 font-mono text-xs">{{ row.effective_to ?? '—' }}</td>
+                            <td class="p-2">
+                                <UBadge :color="statusColor(row.status) as any">{{ row.status_label }}</UBadge>
+                            </td>
+                            <td class="p-2">{{ row.row_count }}</td>
+                            <td class="p-2">
+                                <div class="flex gap-2">
+                                    <UButton size="xs" variant="ghost" @click="openDetail(row)">Ver</UButton>
+                                    <UButton v-if="row.status === 'draft'" size="xs" color="success" variant="soft" @click="handleActivate(row)">Activar</UButton>
+                                    <UButton size="xs" color="error" variant="ghost" @click="handleDelete(row)">Eliminar</UButton>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
             <UModal v-model:open="uploadOpen" title="Cargar tabla desde Excel">
                 <template #body>
