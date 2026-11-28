@@ -178,9 +178,11 @@ it('calcula ventas, IVA de compras, retenciones y crédito con fuente para drill
     expect(form104Line($lines, '721')['value_cents'])->toBe(1_000)
         ->and(form104Line($lines, '799')['value_cents'])->toBe(1_000);
 
-    // El factor de proporcionalidad se informa como ratio en el campo 563.
-    expect(form104Line($lines, '563')['rate'])->toBe('0.166667')
-        ->and(form104Line($lines, '564')['value_cents'])->toBe(5_000);
+    // 563 y 564 quedan unavailable hasta la clasificación de naturaleza IVA (F5-09).
+    expect(form104Line($lines, '563')['unavailable'])->toBeTrue()
+        ->and(form104Line($lines, '563')['value_cents'])->toBeNull()
+        ->and(form104Line($lines, '564')['unavailable'])->toBeTrue()
+        ->and(form104Line($lines, '564')['value_cents'])->toBeNull();
 
     // Los casilleros que dependen del cierre o del contador no se muestran como 0.
     expect(form104Line($lines, '601')['unavailable'])->toBeTrue()
@@ -188,7 +190,6 @@ it('calcula ventas, IVA de compras, retenciones y crédito con fuente para drill
         ->and(form104Line($lines, '902')['unavailable'])->toBeTrue();
 
     expect(form104Line($lines, '421')['requires_signoff'])->toBeTrue()
-        ->and(form104Line($lines, '564')['requires_signoff'])->toBeTrue()
         ->and(form104Line($lines, '401')['requires_signoff'])->toBeFalse();
 });
 
@@ -230,9 +231,9 @@ it('calcula el factor de proporcionalidad con la convención de F3-07', function
     $response->assertOk()
         ->assertJsonPath('data.proportionality.sales_zero', 100_000)
         ->assertJsonPath('data.proportionality.sales_general', 100_000)
-        ->assertJsonPath('data.proportionality.proportionality_factor', '0.500000')
-        ->assertJsonPath('data.proportionality.proportionality_complement', '0.500000')
-        ->assertJsonPath('data.proportionality.purchases_common_tax_to_credit', 3_750);
+        ->assertJsonPath('data.proportionality.proportionality_factor', null)
+        ->assertJsonPath('data.proportionality.proportionality_complement', null)
+        ->assertJsonPath('data.proportionality.purchases_common_tax_to_credit', null);
 });
 
 it('devuelve ceros y proporcionalidad nula cuando el período no tiene comprobantes', function (): void {
@@ -250,7 +251,7 @@ it('devuelve ceros y proporcionalidad nula cuando el período no tiene comproban
         ->and(form104Line($lines, '529')['value_cents'])->toBe(0)
         ->and(form104Line($lines, '520')['value_cents'])->toBeNull()
         ->and(form104Line($lines, '520')['unavailable'])->toBeTrue()
-        ->and(form104Line($lines, '564')['value_cents'])->toBe(0);
+        ->and(form104Line($lines, '564')['unavailable'])->toBeTrue();
 });
 
 it('usa los casilleros del catálogo vigentes en el último día del período', function (): void {
@@ -265,7 +266,7 @@ it('usa los casilleros del catálogo vigentes en el último día del período', 
         ->count();
 
     expect($expected)->toBeGreaterThan(70);
-    expect($response->json('data.lines'))->toHaveCount(88);
+    expect($response->json('data.lines'))->toHaveCount(108);
 });
 
 it('cuenta los hallazgos abiertos del período como bloqueantes del cierre', function (): void {

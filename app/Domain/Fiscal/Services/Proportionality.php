@@ -10,28 +10,24 @@ use Brick\Math\RoundingMode;
 use InvalidArgumentException;
 
 /**
- * Proporcionalidad de IVA entre ventas con tarifa 0 % y ventas con tarifa
- * general.
+ * Factor de proporcionalidad del Formulario 104 (casillero 563).
  *
- * Cuando un contribuyente vende parte con tarifa 0 % (exportaciones, bienes
- * de tarifa 0 %) y parte con tarifa general, el IVA de las compras comunes no
- * es imputable por completo a una sola actividad: se reparte en la misma
- * proporción que las ventas.
+ * Mide la proporción de ventas **con derecho a crédito tributario** sobre el
+ * total de ventas del período:
  *
- * Convención de esta clase (la que ya documenta `docs/04-testing-strategy.md`):
+ *     563 = (411 + 412 + 415 + 416 + 417 + 418) / 419
  *
- *     factor = ventas_tarifa_0 / (ventas_tarifa_0 + ventas_tarifa_general)
+ * Confirmado contra el formulario oficial (fila 49) y por la contadora el
+ * 2026-11-28. El casillero 564 aplica este factor al IVA de compras comunes:
+ *
+ *     564 = (520 + 521 + 523 + 524 + 525 + 526) × 563
  *
  * El factor se expresa con **6 decimales** y se redondea **HALF_UP**
  * (ADR-0002). Los importes son centavos enteros: no hay `float` en ningún
  * punto del cálculo.
  *
- * El factor por sí solo no decide qué porción del crédito es deducible: cuál
- * de las dos caras aplica al casillero del Formulario 104 depende de la ficha
- * técnica vigente del SRI y debe confirmarlo el contador asesor antes de
- * usarse en una declaración (`docs/fiscal-signoff.md`).
- *
- * @see docs/01-architecture.md § Proporcionalidad de IVA
+ * Si el total de ventas es cero, el factor es `null` (el casillero queda
+ * vacío, no en cero): no hay actividad que prorratear.
  */
 final class Proportionality
 {
@@ -41,45 +37,28 @@ final class Proportionality
     private function __construct() {}
 
     /**
-     * Porción de ventas con tarifa 0 % sobre el total de ventas del período.
+     * Porción de ventas con derecho a crédito sobre el total de ventas.
      *
-     * Sin ventas en el período el factor es `0.000000` (no hay crédito que
-     * repartir); no se lanza excepción porque un período en cero es un caso
-     * de negocio válido.
+     * @return BigDecimal|null `null` si no hubo ventas en el período.
      */
-    public static function factor(Money $salesAtZero, Money $salesAtGeneral): BigDecimal
+    public static function creditRatio(Money $salesWithCredit, Money $totalSales): ?BigDecimal
     {
-        self::assertNotNegative($salesAtZero, 'ventas con tarifa 0 %');
-        self::assertNotNegative($salesAtGeneral, 'ventas con tarifa general');
+        self::assertNotNegative($salesWithCredit, 'ventas con derecho a crédito');
+        self::assertNotNegative($totalSales, 'ventas totales');
 
-        $zero = $salesAtZero->toCents();
-        $general = $salesAtGeneral->toCents();
-        $total = $zero + $general;
+        $withCredit = $salesWithCredit->toCents();
+        $total = $totalSales->toCents();
 
         if ($total === 0) {
-            return BigDecimal::zero()->toScale(self::SCALE);
+            return null;
         }
 
-        return BigDecimal::of($zero)
+        if ($withCredit > $total) {
+            throw new InvalidArgumentException('Las ventas con derecho a crédito no pueden superar el total de ventas.');
+        }
+
+        return BigDecimal::of($withCredit)
             ->dividedBy(BigDecimal::of($total), self::SCALE, RoundingMode::HalfUp);
-    }
-
-    /**
-     * Cara complementaria del factor (tarifa general).
-     *
-     * Se calcula como `1 − factor` en lugar de dividir de nuevo para que
-     * ambas caras sumen exactamente `1.000000` y no se pierda un ulp por
-     * redondear dos veces.
-     */
-    public static function complement(BigDecimal $factor): BigDecimal
-    {
-        if ($factor->isLessThan(0) || $factor->isGreaterThan(1)) {
-            throw new InvalidArgumentException("El factor debe estar entre 0 y 1: {$factor}");
-        }
-
-        return BigDecimal::one()
-            ->minus($factor)
-            ->toScale(self::SCALE, RoundingMode::HalfUp);
     }
 
     /**
