@@ -40,7 +40,7 @@ final class RetentionRateTableController extends Controller
     {
         Gate::authorize('viewAny', RetentionRateTable::class);
 
-        $query = RetentionRateTable::query()->orderByDesc('effective_from');
+        $query = RetentionRateTable::query()->with(['rates.options'])->orderByDesc('effective_from');
 
         $taxType = trim((string) $request->query('tax_type', ''));
 

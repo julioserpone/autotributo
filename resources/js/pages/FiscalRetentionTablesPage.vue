@@ -11,6 +11,7 @@ const store = useRetentionTableStore();
 const toast = useToast();
 
 const taxTypeFilter = ref<string>('IR');
+const yearFilter = ref<string>('');
 const preview = ref<RetentionPreview | null>(null);
 const previewFile = ref<File | null>(null);
 const uploadOpen = ref(false);
@@ -35,12 +36,24 @@ const copyForm = reactive({
 const committing = ref(false);
 const previewing = ref(false);
 
-const filteredTables = computed(() => {
-    if (!taxTypeFilter.value) {
-        return store.tables;
-    }
+const availableYears = computed(() => {
+    const years = new Set(store.tables.map((t) => t.effective_from.slice(0, 4)));
 
-    return store.tables.filter((t) => t.tax_type === taxTypeFilter.value);
+    return [...years].sort().reverse();
+});
+
+const filteredTables = computed(() => {
+    return store.tables.filter((t) => {
+        if (taxTypeFilter.value && t.tax_type !== taxTypeFilter.value) {
+            return false;
+        }
+
+        if (yearFilter.value && !t.effective_from.startsWith(yearFilter.value)) {
+            return false;
+        }
+
+        return true;
+    });
 });
 
 onMounted(async () => {
@@ -175,6 +188,11 @@ async function openDetail(table: RetentionTable): Promise<void> {
                         { label: 'IVA', value: 'IVA' },
                     ]"
                     class="w-56"
+                />
+                <USelect
+                    v-model="yearFilter"
+                    :options="[{ label: 'Todos los años', value: '' }, ...availableYears.map((y) => ({ label: y, value: y }))]"
+                    class="w-40"
                 />
                 <UButton color="primary" icon="i-lucide-upload" @click="uploadOpen = true">
                     Cargar Excel
