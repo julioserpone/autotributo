@@ -2,7 +2,7 @@
 
 > Tabla viva del proyecto. Se actualiza al cerrar cada tarea (una tarea = un commit/PR). La fuente de verdad del alcance sigue siendo `docs/02-implementation-plan.md`.
 
-**Última actualización:** 2026-11-25
+**Última actualización:** 2026-11-28
 
 ## Resumen por fase
 
@@ -203,3 +203,21 @@
 - Vite: pre-bundling de dependencias pesadas, watcher con exclusiones, polling con intervalo de 2 s y límite de 1.5 GB.
 - OPcache habilitado en desarrollo (php.ini montado) con validación de timestamps.
 - Limpieza de Docker: ~125 GB recuperados (stack viejo, imágenes grandes, volúmenes huérfanos y build cache).
+
+---
+
+## Revisión 2026-11-28 — tablas de retención y proporcionalidad
+
+- **Bloque A (catálogos):** se implementó el módulo de tablas de porcentajes de
+  retención gestionadas por la contadora (ADR-0010). Esquema
+  `retention_rate_tables` + `retention_rate_options`, resolución por fecha de
+  documento, carga de Excel con preview y diff, copia, activación manual,
+  actualización y eliminación. Precarga de cinco tablas IR (2024-2026) y una de
+  IVA (721-731). La etapa `iva-and-retention-catalogs` sube a v2 y queda
+  validada por la contadora.
+- **Bloque B (proporcionalidad):** `Proportionality::creditRatio` usa la fórmula
+  oficial del casillero 563; se eliminó `complement()`. Los casilleros 523/524/525
+  y los faltantes del 104 se agregan a `Form104OfficialForm`. El borrador deja
+  563/564 vacíos hasta la clasificación de naturaleza IVA (F5-09). La etapa
+  `form104-proportionality` sube a v2 y queda validada por la contadora.
+- **Plan:** `docs/16-retention-rate-tables.md`.

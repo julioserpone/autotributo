@@ -10,7 +10,6 @@ use App\Domain\Fiscal\Actions\CreateRetentionTable;
 use App\Domain\Fiscal\Actions\DeleteRetentionTable;
 use App\Domain\Fiscal\Actions\DiffRetentionTables;
 use App\Domain\Fiscal\Actions\ReplaceRetentionTableRows;
-use App\Domain\Fiscal\Catalogs\RetentionRateExpressionParser;
 use App\Domain\Fiscal\Catalogs\RetentionSpreadsheetReader;
 use App\Domain\Fiscal\Data\RetentionTableRow;
 use App\Domain\Fiscal\Enums\RetentionRateKind;
@@ -34,7 +33,6 @@ final class RetentionRateTableController extends Controller
 {
     public function __construct(
         private readonly RetentionSpreadsheetReader $reader,
-        private readonly RetentionRateExpressionParser $parser,
         private readonly DiffRetentionTables $diff,
     ) {}
 
@@ -101,6 +99,7 @@ final class RetentionRateTableController extends Controller
                 ->first();
         }
 
+        /** @var RetentionRateTable|null $baseline */
         $diff = $this->diff->handle($baseline, $parsed['rows']);
 
         $rows = array_map(
@@ -140,6 +139,7 @@ final class RetentionRateTableController extends Controller
         $taxType = RetentionTaxType::from($request->validated('tax_type'));
         $effectiveFrom = Carbon::parse($request->validated('effective_from'))->startOfMonth();
 
+        /** @var list<RetentionTableRow> $rows */
         $rows = array_map(
             static fn (array $row): RetentionTableRow => new RetentionTableRow(
                 code: (string) $row['code'],
@@ -174,6 +174,7 @@ final class RetentionRateTableController extends Controller
     {
         Gate::authorize('manage', RetentionRateTable::class);
 
+        /** @var RetentionRateTable $source */
         $source = RetentionRateTable::query()->findOrFail($request->validated('source_table_id'));
         $effectiveFrom = CarbonImmutable::parse($request->validated('effective_from'))->startOfMonth();
 
@@ -211,7 +212,7 @@ final class RetentionRateTableController extends Controller
             table: $retentionTable,
             rows: $rows,
             sourceFileName: $file->getClientOriginalName(),
-            sourceChecksum: hash_file('sha256', $path),
+            sourceChecksum: hash_file('sha256', $path) ?: null,
             user: $request->user(),
         );
 

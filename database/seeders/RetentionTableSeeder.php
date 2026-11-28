@@ -8,11 +8,11 @@ use App\Domain\Fiscal\Actions\ActivateRetentionTable;
 use App\Domain\Fiscal\Actions\CreateRetentionTable;
 use App\Domain\Fiscal\Catalogs\RetentionRateExpressionParser;
 use App\Domain\Fiscal\Data\RetentionTableRow;
-use App\Domain\Fiscal\Enums\RetentionRateKind;
 use App\Domain\Fiscal\Enums\RetentionTableStatus;
 use App\Domain\Fiscal\Enums\RetentionTaxType;
 use App\Domain\Fiscal\Models\RetentionRate;
 use App\Domain\Fiscal\Models\RetentionRateTable;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
@@ -84,7 +84,7 @@ final class RetentionTableSeeder extends Seeder
 
                 $table = $create->handle(
                     taxType: $taxType,
-                    effectiveFrom: \Carbon\CarbonImmutable::parse($effectiveFrom->toDateString()),
+                    effectiveFrom: CarbonImmutable::parse($effectiveFrom->toDateString()),
                     name: (string) $entry['name'],
                     rows: $rows,
                     sourceFileName: (string) $entry['file'],
@@ -134,7 +134,7 @@ final class RetentionTableSeeder extends Seeder
         $rows = [];
 
         while (($data = fgetcsv($handle)) !== false) {
-            if ($data === [null] || $data === []) {
+            if (count($data) === 1 && $data[0] === null) {
                 continue;
             }
 

@@ -9,8 +9,9 @@ use App\Domain\Fiscal\Enums\RetentionTableStatus;
 use App\Domain\Fiscal\Models\FiscalPeriod;
 use App\Domain\Fiscal\Models\RetentionRate;
 use App\Domain\Fiscal\Models\RetentionRateTable;
+use App\Domain\Tenancy\TenantContext;
 use App\Models\User;
-use Carbon\CarbonImmutable;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -97,18 +98,20 @@ final readonly class ReplaceRetentionTableRows
             ]);
             $table->save();
 
-            return $table->fresh();
+            $table->refresh();
+
+            return $table;
         });
     }
 
     /**
      * @throws InvalidArgumentException
      */
-    private function assertNoLockedPeriods(\Illuminate\Support\Carbon $from): void
+    private function assertNoLockedPeriods(Carbon $from): void
     {
         $locked = false;
 
-        if (app(\App\Domain\Tenancy\TenantContext::class)->isInitialized()) {
+        if (app(TenantContext::class)->isInitialized()) {
             $locked = FiscalPeriod::query()
                 ->whereRaw('(year * 12 + month) >= ?', [$from->year * 12 + $from->month])
                 ->whereNotNull('locked_at')

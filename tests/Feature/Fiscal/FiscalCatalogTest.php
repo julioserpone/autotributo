@@ -19,10 +19,9 @@ beforeEach(function (): void {
 it('carga los catálogos fiscales de forma idempotente', function (): void {
     $first = app(SyncFiscalCatalogs::class)->handle();
 
-    expect($first->created())->toBe(127)
+    expect($first->created())->toBe(105)
         ->and($first->updated())->toBe(0)
         ->and(TaxRate::query()->count())->toBe(10)
-        ->and(RetentionRate::query()->count())->toBe(22)
         ->and(FormLine::query()->count())->toBe(88)
         ->and(PersonalExpenseCap::query()->count())->toBe(7);
 
@@ -30,9 +29,8 @@ it('carga los catálogos fiscales de forma idempotente', function (): void {
 
     expect($second->created())->toBe(0)
         ->and($second->updated())->toBe(0)
-        ->and($second->unchanged())->toBe(127)
+        ->and($second->unchanged())->toBe(105)
         ->and(TaxRate::query()->count())->toBe(10)
-        ->and(RetentionRate::query()->count())->toBe(22)
         ->and(FormLine::query()->count())->toBe(88)
         ->and(PersonalExpenseCap::query()->count())->toBe(7);
 });
@@ -130,11 +128,11 @@ it('carga los catálogos al provisionar el estudio', function (): void {
         ->expectsOutputToContain('Catálogos fiscales')
         ->assertExitCode(0);
 
-    expect(RetentionRate::query()->count())->toBe(22);
+    expect(RetentionRate::query()->count())->toBe(642);
 
     $this->artisan('app:provision', $options)
         ->expectsOutputToContain('Sin cambios.')
         ->assertExitCode(0);
 
-    expect(RetentionRate::query()->count())->toBe(22);
+    expect(RetentionRate::query()->count())->toBe(642);
 });

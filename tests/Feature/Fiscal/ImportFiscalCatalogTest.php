@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Domain\Fiscal\Actions\ImportFiscalCatalog;
 use App\Domain\Fiscal\Models\PersonalExpenseCap;
-use App\Domain\Fiscal\Models\RetentionRate;
 use App\Domain\Fiscal\Models\TaxRate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -67,20 +66,14 @@ it('actualiza la etiqueta cuando cambia el mismo código y vigencia', function (
         ->and(TaxRate::query()->where('code', 'IVA')->value('label'))->toBe('IVA general 15%');
 });
 
-it('importa retenciones y calcula el tope de gastos personales desde las canastas', function (): void {
-    app(ImportFiscalCatalog::class)->handle(
-        'retention_rates',
-        "tax_type,code,rate,label,valid_from\nIR,303,2,Servicios profesionales,2024-01-01\n",
-    );
-
+it('calcula el tope de gastos personales desde las canastas', function (): void {
     app(ImportFiscalCatalog::class)->handle(
         'personal_expense_caps',
         "fiscal_year,category_code,dependents,baskets,basic_food_basket_cents,valid_from\n"
         ."2026,global,0,7,82180,2026-01-01\n",
     );
 
-    expect((float) RetentionRate::query()->firstOrFail()->rate)->toBe(2.0)
-        ->and(PersonalExpenseCap::query()->firstOrFail()->cap_cents)->toBe(7 * 82_180);
+    expect(PersonalExpenseCap::query()->firstOrFail()->cap_cents)->toBe(7 * 82_180);
 });
 
 it('rechaza una columna que no pertenece al catálogo', function (): void {

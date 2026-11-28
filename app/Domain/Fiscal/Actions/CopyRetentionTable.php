@@ -24,6 +24,7 @@ final readonly class CopyRetentionTable
         ?string $name = null,
         ?User $user = null,
     ): RetentionRateTable {
+        /** @var list<RetentionTableRow> $rows */
         $rows = $source->rates->map(
             fn ($rate): RetentionTableRow => new RetentionTableRow(
                 code: $rate->code,
@@ -34,16 +35,16 @@ final readonly class CopyRetentionTable
                 rateExpression: $rate->rate_expression,
                 changedInPublication: false,
                 legalBasis: $rate->legal_basis,
-                options: $rate->options->map(
+                options: array_values($rate->options->map(
                     fn ($option): array => [
                         'rate' => $option->rate === null ? null : (string) $option->rate,
                         'condition_key' => $option->condition_key,
                         'condition_label' => $option->condition_label,
                         'legal_basis' => $option->legal_basis,
                     ],
-                )->all(),
+                )->all()),
             ),
-        )->all();
+        )->values()->all();
 
         return $this->create->handle(
             taxType: $source->tax_type,
@@ -51,7 +52,7 @@ final readonly class CopyRetentionTable
             name: $name ?? sprintf(
                 'Retenciones %s — %s %d',
                 $source->tax_type->value,
-                $effectiveFrom->locale('es')->isoFormat('MMMM'),
+                $effectiveFrom->format('F'),
                 $effectiveFrom->year,
             ),
             rows: $rows,

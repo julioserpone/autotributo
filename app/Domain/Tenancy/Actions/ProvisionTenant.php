@@ -12,6 +12,7 @@ use App\Domain\Tenancy\Models\Membership;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\TenantContext;
 use App\Models\User;
+use Database\Seeders\RetentionTableSeeder;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -58,6 +59,8 @@ final readonly class ProvisionTenant
         $this->ensureTenantRoles->handle($tenant);
         $catalogs = $this->syncFiscalCatalogs->handle();
         $expenseCategories = $this->syncExpenseCategories->handle();
+
+        app(RetentionTableSeeder::class)->run();
 
         $existingOwner = Membership::query()
             ->with('user')

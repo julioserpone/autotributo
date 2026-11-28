@@ -119,8 +119,9 @@ final readonly class RetentionSpreadsheetReader
         $highestRow = min($sheet->getHighestRow(), 12);
 
         for ($row = 1; $row <= $highestRow; $row++) {
-            for ($col = 1; $col <= $sheet->getHighestColumnIndex(); $col++) {
-                $value = (string) $sheet->getCellByColumnAndRow($col, $row)->getValue();
+            $highestColumn = Coordinate::columnIndexFromString($sheet->getHighestColumn());
+            for ($col = 1; $col <= $highestColumn; $col++) {
+                $value = (string) $sheet->getCell(Coordinate::stringFromColumnIndex($col).$row)->getValue();
 
                 if (str_contains($this->normalize($value), 'codigodelanexo')) {
                     return $row;
@@ -138,8 +139,9 @@ final readonly class RetentionSpreadsheetReader
     {
         $map = ['code' => null, 'concept' => null, 'rate' => null, 'form_field' => null];
 
-        for ($col = 1; $col <= $sheet->getHighestColumnIndex(); $col++) {
-            $header = $this->normalize((string) $sheet->getCellByColumnAndRow($col, $headerRow)->getValue());
+        $highestColumn = Coordinate::columnIndexFromString($sheet->getHighestColumn());
+        for ($col = 1; $col <= $highestColumn; $col++) {
+            $header = $this->normalize((string) $sheet->getCell(Coordinate::stringFromColumnIndex($col).$headerRow)->getValue());
 
             if (str_contains($header, 'codigodelanexo')) {
                 $map['code'] = $col;
@@ -169,7 +171,7 @@ final readonly class RetentionSpreadsheetReader
             return null;
         }
 
-        return $sheet->getCellByColumnAndRow($col, $row)->getValue();
+        return $sheet->getCell(Coordinate::stringFromColumnIndex($col).$row)->getValue();
     }
 
     private function columnLetter(int $col): string

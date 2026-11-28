@@ -16,7 +16,7 @@ use App\Domain\Fiscal\Enums\RetentionRateKind;
 final readonly class RetentionTableRow
 {
     /**
-     * @param  list<array{rate: string|null, condition_key: string|null, condition_label: string|null}>  $options
+     * @param  list<array{rate: string|null, condition_key: string|null, condition_label: string|null, legal_basis?: string|null}>  $options
      */
     public function __construct(
         public string $code,

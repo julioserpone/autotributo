@@ -23,7 +23,7 @@ final readonly class ResolveRetentionRate
         string $atsCode,
     ): ?RetentionRate {
         $table = RetentionRateTable::query()
-            ->forDate($documentDate)
+            ->forDate($documentDate->toDateString())
             ->where('tax_type', $taxType->value)
             ->first();
 
@@ -42,12 +42,12 @@ final readonly class ResolveRetentionRate
      */
     public function tablesForDate(CarbonInterface $documentDate, ?RetentionTaxType $taxType = null): array
     {
-        $query = RetentionRateTable::query()->forDate($documentDate);
+        $query = RetentionRateTable::query()->forDate($documentDate->toDateString());
 
         if ($taxType instanceof RetentionTaxType) {
             $query->where('tax_type', $taxType->value);
         }
 
-        return $query->get()->all();
+        return array_values($query->get()->all());
     }
 }

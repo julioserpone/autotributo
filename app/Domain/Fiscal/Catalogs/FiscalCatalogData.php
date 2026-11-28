@@ -18,8 +18,6 @@ final class FiscalCatalogData
 
     private const SOURCE_IVA = 'SRI - LRTI arts. 52-56, Ley Orgánica para enfrentar el conflicto armado interno (2024)';
 
-    private const SOURCE_RETENTIONS = 'SRI - Resolución NAC-DGERCGC26-00000009 y tabla de retenciones 2026';
-
     private const SOURCE_FORM_104 = 'SRI - Guía para el llenado del Formulario 104 (IVA)';
 
     private const SOURCE_CAPS_2026 = 'SRI/INEC - Canasta Básica Familiar enero 2026 (USD 821,80)';
@@ -147,6 +145,9 @@ final class FiscalCatalogData
             $rows,
         );
     }
+
+    /**
+     * @return list<array<string, mixed>>
      */
     public function formLines(): array
     {
