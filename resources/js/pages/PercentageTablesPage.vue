@@ -11,7 +11,7 @@ const store = usePercentageTableStore();
 const toast = useToast();
 
 const taxTypeFilter = ref<string>('IR');
-const yearFilter = ref<string>('');
+const yearFilter = ref<string>('all');
 const preview = ref<RetentionPreview | null>(null);
 const previewFile = ref<File | null>(null);
 const uploadOpen = ref(false);
@@ -70,7 +70,7 @@ const filteredTables = computed(() => {
             return false;
         }
 
-        if (yearFilter.value && !t.effective_from.startsWith(yearFilter.value)) {
+        if (yearFilter.value && yearFilter.value !== 'all' && !t.effective_from.startsWith(yearFilter.value)) {
             return false;
         }
 
@@ -218,7 +218,7 @@ async function openDetail(table: RetentionTable): Promise<void> {
                 />
                 <USelect
                     v-model="yearFilter"
-                    :items="[{ label: 'Todos los años', value: '' }, ...availableYears.map((y) => ({ label: y, value: y }))]"
+                    :items="[{ label: 'Todos los años', value: 'all' }, ...availableYears.map((y) => ({ label: y, value: y }))]"
                     class="w-40"
                 />
                 <UButton color="primary" icon="i-lucide-upload" @click="uploadOpen = true">
@@ -290,7 +290,7 @@ async function openDetail(table: RetentionTable): Promise<void> {
             <UModal v-model:open="copyOpen" title="Copiar tabla a un mes nuevo">
                 <template #body>
                     <div class="space-y-4">
-                        <USelect v-model="copyForm.sourceTableId" :items="store.tables.map((t) => ({ label: t.name, value: t.id }))" label="Tabla origen" placeholder="Seleccione una tabla registrada" />
+                        <USelect v-model="copyForm.sourceTableId" :items="[{ label: '— Seleccione una tabla —', value: 0 }, ...store.tables.map((t) => ({ label: t.name, value: t.id }))]" label="Tabla origen" />
                         <div class="grid grid-cols-2 gap-3">
                             <USelect v-model="copyForm.month" :items="[
                                 { label: 'Enero', value: '01' }, { label: 'Febrero', value: '02' },
