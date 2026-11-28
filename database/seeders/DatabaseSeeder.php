@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(DefaultTenantSeeder::class);
         $this->call(FiscalCatalogSeeder::class);
+        $this->call(RetentionTableSeeder::class);
         $this->call(ExpenseCategorySeeder::class);
         $this->call(ClassificationRuleSeeder::class);
         $this->call(EconomicActivityCodeSeeder::class);

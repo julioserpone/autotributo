@@ -1,0 +1,56 @@
+[
+  {
+    "tax_type": "IR",
+    "effective_from": "2024-01-01",
+    "name": "Retenciones IR — Enero 2024",
+    "published_at": "2024-01-01",
+    "notes": "Fuente: Retenciones Enero 2024 del archivo de la contadora.",
+    "file": "ir-2024-01.csv",
+    "row_count": 126
+  },
+  {
+    "tax_type": "IR",
+    "effective_from": "2024-03-01",
+    "name": "Retenciones IR — Marzo 2024",
+    "published_at": "2024-03-01",
+    "notes": "Fuente: Retenciones Marzo 2024 del archivo de la contadora.",
+    "file": "ir-2024-03.csv",
+    "row_count": 129
+  },
+  {
+    "tax_type": "IR",
+    "effective_from": "2024-07-01",
+    "name": "Retenciones IR — Julio 2024",
+    "published_at": "2024-07-01",
+    "notes": "Fuente: Retenciones Julio 2024 del archivo de la contadora.",
+    "file": "ir-2024-07.csv",
+    "row_count": 128
+  },
+  {
+    "tax_type": "IR",
+    "effective_from": "2025-07-01",
+    "name": "Retenciones IR — Julio 2025",
+    "published_at": "2025-07-01",
+    "notes": "Fuente: Retenciones Julio 2025 del archivo de la contadora.",
+    "file": "ir-2025-07.csv",
+    "row_count": 126
+  },
+  {
+    "tax_type": "IR",
+    "effective_from": "2026-03-01",
+    "name": "Retenciones IR — Marzo 2026",
+    "published_at": "2026-03-01",
+    "notes": "Fuente: Retenciones Marzo 2026 del archivo de la contadora.",
+    "file": "ir-2026-03.csv",
+    "row_count": 127
+  },
+  {
+    "tax_type": "IVA",
+    "effective_from": "2020-09-29",
+    "name": "Retenciones IVA — Resolución NAC-DGERCGC20-00000061",
+    "published_at": "2020-09-29",
+    "notes": "Guía Formulario IVA del SRI, artículos 63 y 69 LRTI.",
+    "file": "iva-2020-09.csv",
+    "row_count": 6
+  }
+]

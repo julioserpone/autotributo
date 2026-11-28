@@ -40,4 +40,6 @@ enum Ability: string
     case MembersManage = 'members.manage';
 
     case AuditView = 'audit.view';
+
+    case CatalogsManage = 'catalogs.manage';
 }
