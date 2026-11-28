@@ -14,6 +14,7 @@ const ClassificationReviewPage = () => import('@/pages/ClassificationReviewPage.
 const FiscalDocumentInboxPage = () => import('@/pages/FiscalDocumentInboxPage.vue');
 const FiscalFindingsPage = () => import('@/pages/FiscalFindingsPage.vue');
 const FiscalSignoffsPage = () => import('@/pages/FiscalSignoffsPage.vue');
+const FiscalRetentionTablesPage = () => import('@/pages/FiscalRetentionTablesPage.vue');
 const Form104Page = () => import('@/pages/Form104Page.vue');
 const LoginPage = () => import('@/pages/LoginPage.vue');
 const NotFoundPage = () => import('@/pages/NotFoundPage.vue');
@@ -96,6 +97,12 @@ const router = createRouter({
             name: 'fiscal-signoffs',
             component: FiscalSignoffsPage,
             meta: { title: 'Validación contable' },
+        },
+        {
+            path: '/retention-tables',
+            name: 'retention-tables',
+            component: FiscalRetentionTablesPage,
+            meta: { title: 'Tablas de retención', requiresCompany: false },
         },
         {
             path: '/classifications',
