@@ -16,6 +16,11 @@ const preview = ref<RetentionPreview | null>(null);
 const previewFile = ref<File | null>(null);
 const uploadOpen = ref(false);
 const copyOpen = ref(false);
+
+async function openCopy(): Promise<void> {
+    await store.fetchAll();
+    copyOpen.value = true;
+}
 const detailOpen = ref(false);
 const selectedTable = ref<RetentionTable | null>(null);
 
@@ -29,7 +34,20 @@ const uploadForm = reactive({
 
 const copyForm = reactive({
     sourceTableId: null as number | null,
-    effectiveFrom: '',
+    month: '',
+    year: '',
+});
+
+const copyEffectiveFrom = computed(() => (copyForm.month && copyForm.year ? `${copyForm.year}-${copyForm.month}-01` : ''));
+
+const copyDuplicate = computed(() => {
+    if (!copyForm.month || !copyForm.year) {
+        return false;
+    }
+
+    const prefix = `${copyForm.year}-${copyForm.month}`;
+
+    return store.tables.some((t) => t.effective_from.startsWith(prefix) && t.id !== copyForm.sourceTableId);
 });
 
 const committing = ref(false);
@@ -37,6 +55,11 @@ const previewing = ref(false);
 
 const availableYears = computed(() => {
     const years = new Set(store.tables.map((t) => t.effective_from.slice(0, 4)));
+    const current = new Date().getFullYear();
+
+    for (let y = 2024; y <= current + 1; y++) {
+        years.add(String(y));
+    }
 
     return [...years].sort().reverse();
 });
@@ -133,29 +156,20 @@ async function handleCommit(): Promise<void> {
     }
 }
 
-const copyDuplicate = computed(() => {
-    if (!copyForm.effectiveFrom) {
-        return false;
-    }
-
-    const month = copyForm.effectiveFrom.slice(0, 7);
-
-    return store.tables.some((t) => t.effective_from.startsWith(month) && (!copyForm.sourceTableId || t.id !== copyForm.sourceTableId));
-});
-
 async function handleCopy(): Promise<void> {
-    if (!copyForm.sourceTableId || !copyForm.effectiveFrom || copyDuplicate.value) {
+    if (!copyForm.sourceTableId || !copyForm.month || !copyForm.year || copyDuplicate.value) {
         return;
     }
 
-    const effectiveFrom = `${copyForm.effectiveFrom.slice(0, 7)}-01`;
+    const effectiveFrom = copyEffectiveFrom.value;
 
     try {
         const table = await store.copy(copyForm.sourceTableId, effectiveFrom);
         toast.add({ title: 'Tabla copiada en borrador', description: table.name, color: 'success' });
         copyOpen.value = false;
         copyForm.sourceTableId = null;
-        copyForm.effectiveFrom = '';
+        copyForm.month = '';
+        copyForm.year = '';
     } catch (err) {
         toast.add({ title: 'No se pudo copiar', description: err instanceof Error ? err.message : 'Error desconocido', color: 'error' });
     }
@@ -210,7 +224,7 @@ async function openDetail(table: RetentionTable): Promise<void> {
                 <UButton color="primary" icon="i-lucide-upload" @click="uploadOpen = true">
                     Cargar Excel
                 </UButton>
-                <UButton color="neutral" variant="soft" icon="i-lucide-copy" @click="copyOpen = true">
+                <UButton color="neutral" variant="soft" icon="i-lucide-copy" @click="openCopy">
                     Copiar tabla
                 </UButton>
             </div>
@@ -276,14 +290,25 @@ async function openDetail(table: RetentionTable): Promise<void> {
             <UModal v-model:open="copyOpen" title="Copiar tabla a un mes nuevo">
                 <template #body>
                     <div class="space-y-4">
-                        <USelect v-model="copyForm.sourceTableId" :options="store.tables.map((t) => ({ label: t.name, value: t.id }))" label="Tabla origen" placeholder="Seleccione una tabla" />
-                        <UInput v-model="copyForm.effectiveFrom" type="month" label="Mes y año de la nueva tabla" />
-                        <UAlert v-if="copyDuplicate" color="warning" variant="soft" title="Ya existe una tabla para ese mes y año" description="Elija otro mes o elimine la tabla existente antes de copiar." />
+                        <USelect v-model="copyForm.sourceTableId" :options="store.tables.map((t) => ({ label: t.name, value: t.id }))" label="Tabla origen" placeholder="Seleccione una tabla registrada" />
+                        <div class="grid grid-cols-2 gap-3">
+                            <USelect v-model="copyForm.month" :options="[
+                                { label: 'Enero', value: '01' }, { label: 'Febrero', value: '02' },
+                                { label: 'Marzo', value: '03' }, { label: 'Abril', value: '04' },
+                                { label: 'Mayo', value: '05' }, { label: 'Junio', value: '06' },
+                                { label: 'Julio', value: '07' }, { label: 'Agosto', value: '08' },
+                                { label: 'Septiembre', value: '09' }, { label: 'Octubre', value: '10' },
+                                { label: 'Noviembre', value: '11' }, { label: 'Diciembre', value: '12' },
+                            ]" label="Mes" placeholder="Mes" />
+                            <USelect v-model="copyForm.year" :options="availableYears.map((y) => ({ label: y, value: y }))" label="Año" placeholder="Año" />
+                        </div>
+                        <UAlert v-if="copyDuplicate" color="warning" variant="soft" title="Ya existe una tabla para ese mes y año" description="Elija otro mes o año, o elimine la tabla existente antes de copiar." />
+                        <p v-if="store.tables.length === 0" class="text-xs text-muted">No hay tablas registradas todavía.</p>
                     </div>
                 </template>
                 <template #footer>
                     <UButton color="neutral" variant="ghost" @click="copyOpen = false">Cancelar</UButton>
-                    <UButton color="primary" :disabled="!copyForm.sourceTableId || !copyForm.effectiveFrom || !!copyDuplicate" @click="handleCopy">Copiar</UButton>
+                    <UButton color="primary" :disabled="!copyForm.sourceTableId || !copyForm.month || !copyForm.year || !!copyDuplicate" @click="handleCopy">Copiar</UButton>
                 </template>
             </UModal>
 
