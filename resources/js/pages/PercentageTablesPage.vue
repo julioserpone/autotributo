@@ -210,7 +210,7 @@ async function openDetail(table: RetentionTable): Promise<void> {
             <div class="mb-4 flex flex-wrap items-center gap-3">
                 <USelect
                     v-model="taxTypeFilter"
-                    :options="[
+                    :items="[
                         { label: 'Impuesto a la Renta', value: 'IR' },
                         { label: 'IVA', value: 'IVA' },
                     ]"
@@ -218,7 +218,7 @@ async function openDetail(table: RetentionTable): Promise<void> {
                 />
                 <USelect
                     v-model="yearFilter"
-                    :options="[{ label: 'Todos los años', value: '' }, ...availableYears.map((y) => ({ label: y, value: y }))]"
+                    :items="[{ label: 'Todos los años', value: '' }, ...availableYears.map((y) => ({ label: y, value: y }))]"
                     class="w-40"
                 />
                 <UButton color="primary" icon="i-lucide-upload" @click="uploadOpen = true">
@@ -265,7 +265,7 @@ async function openDetail(table: RetentionTable): Promise<void> {
             <UModal v-model:open="uploadOpen" title="Cargar tabla desde Excel">
                 <template #body>
                     <div class="space-y-4">
-                        <USelect v-model="uploadForm.taxType" :options="[{ label: 'Impuesto a la Renta (IR)', value: 'IR' }, { label: 'IVA', value: 'IVA' }]" label="Tipo de impuesto" />
+                        <USelect v-model="uploadForm.taxType" :items="[{ label: 'Impuesto a la Renta (IR)', value: 'IR' }, { label: 'IVA', value: 'IVA' }]" label="Tipo de impuesto" />
                         <UInput v-model="uploadForm.effectiveFrom" type="date" label="Vigencia desde (día 1 del mes)" />
                         <UInput v-model="uploadForm.name" label="Nombre de la tabla" />
                         <UTextarea v-model="uploadForm.notes" label="Notas" />
@@ -290,9 +290,9 @@ async function openDetail(table: RetentionTable): Promise<void> {
             <UModal v-model:open="copyOpen" title="Copiar tabla a un mes nuevo">
                 <template #body>
                     <div class="space-y-4">
-                        <USelect v-model="copyForm.sourceTableId" :options="store.tables.map((t) => ({ label: t.name, value: t.id }))" label="Tabla origen" placeholder="Seleccione una tabla registrada" />
+                        <USelect v-model="copyForm.sourceTableId" :items="store.tables.map((t) => ({ label: t.name, value: t.id }))" label="Tabla origen" placeholder="Seleccione una tabla registrada" />
                         <div class="grid grid-cols-2 gap-3">
-                            <USelect v-model="copyForm.month" :options="[
+                            <USelect v-model="copyForm.month" :items="[
                                 { label: 'Enero', value: '01' }, { label: 'Febrero', value: '02' },
                                 { label: 'Marzo', value: '03' }, { label: 'Abril', value: '04' },
                                 { label: 'Mayo', value: '05' }, { label: 'Junio', value: '06' },
@@ -300,7 +300,7 @@ async function openDetail(table: RetentionTable): Promise<void> {
                                 { label: 'Septiembre', value: '09' }, { label: 'Octubre', value: '10' },
                                 { label: 'Noviembre', value: '11' }, { label: 'Diciembre', value: '12' },
                             ]" label="Mes" placeholder="Mes" />
-                            <USelect v-model="copyForm.year" :options="availableYears.map((y) => ({ label: y, value: y }))" label="Año" placeholder="Año" />
+                            <USelect v-model="copyForm.year" :items="availableYears.map((y) => ({ label: y, value: y }))" label="Año" placeholder="Año" />
                         </div>
                         <UAlert v-if="copyDuplicate" color="warning" variant="soft" title="Ya existe una tabla para ese mes y año" description="Elija otro mes o año, o elimine la tabla existente antes de copiar." />
                         <p v-if="store.tables.length === 0" class="text-xs text-muted">No hay tablas registradas todavía.</p>
