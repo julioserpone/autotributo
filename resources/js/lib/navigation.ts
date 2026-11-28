@@ -19,6 +19,7 @@ export const primaryNav: AppNavItem[] = [
     { label: 'Comprobantes', icon: 'i-lucide-file-text', route: 'fiscal_documents' },
     { label: 'Hallazgos', icon: 'i-lucide-shield-alert', route: 'fiscal-findings' },
     { label: 'Validación contable', icon: 'i-lucide-clipboard-check', route: 'fiscal-signoffs' },
+    { label: 'Tablas de retención', icon: 'i-lucide-percent', route: 'retention-tables' },
     { label: 'Contribuyentes', icon: 'i-lucide-building-2', route: 'companies' },
     { label: 'Revisión de clasificación', icon: 'i-lucide-tags', route: 'classifications' },
     { label: 'Sincronización SRI', icon: 'i-lucide-refresh-cw', route: 'sync' },
