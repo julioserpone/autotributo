@@ -311,7 +311,7 @@ async function openDetail(table: RetentionTable): Promise<void> {
                             <td class="p-2 font-mono text-xs">{{ row.effective_from }}</td>
                             <td class="p-2 font-mono text-xs">{{ row.effective_to ?? '—' }}</td>
                             <td class="p-2">
-                                <UBadge :color="statusColor(row.status) as any" size="xs">{{ row.status_label }}</UBadge>
+                                <UBadge :color="statusColor(row.status) as any" size="md">{{ row.status_label }}</UBadge>
                             </td>
                             <td class="p-2">
                                 <div class="flex gap-1">

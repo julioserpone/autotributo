@@ -5231,6 +5231,12 @@
                                                 "sheet": {
                                                     "type": "string"
                                                 },
+                                                "sheets": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
+                                                },
                                                 "notes": {
                                                     "type": "string"
                                                 },
@@ -5362,6 +5368,7 @@
                                                 "tax_type",
                                                 "effective_from",
                                                 "sheet",
+                                                "sheets",
                                                 "notes",
                                                 "row_count",
                                                 "rows",
@@ -7923,6 +7930,13 @@
                             "integer",
                             "null"
                         ]
+                    },
+                    "sheet": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 64
                     }
                 },
                 "required": [
@@ -9130,6 +9144,13 @@
                             "null"
                         ],
                         "format": "date"
+                    },
+                    "sheet": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 64
                     }
                 },
                 "required": [
