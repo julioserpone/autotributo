@@ -14,6 +14,7 @@ const taxTypeFilter = ref<string>('IR');
 const yearFilter = ref<string>('all');
 const preview = ref<RetentionPreview | null>(null);
 const previewFile = ref<File | null>(null);
+const fileInput = ref<HTMLInputElement | null>(null);
 const uploadOpen = ref(false);
 const copyOpen = ref(false);
 
@@ -350,10 +351,11 @@ async function openDetail(table: RetentionTable): Promise<void> {
                         <div>
                             <label class="mb-1 block text-sm font-medium">Archivo Excel (.xls o .xlsx)</label>
                             <div class="flex items-center gap-2">
-                                <input type="file" accept=".xls,.xlsx" class="block w-full text-sm" @change="handlePreview" />
+                                <input ref="fileInput" type="file" accept=".xls,.xlsx" class="hidden" @change="handlePreview" />
+                                <UButton color="neutral" variant="soft" icon="i-lucide-file-up" @click="fileInput?.click()">Seleccionar archivo</UButton>
+                                <span v-if="uploadForm.fileName" class="text-sm text-muted">{{ uploadForm.fileName }}</span>
                                 <UButton v-if="uploadForm.fileName" size="xs" color="error" variant="ghost" @click="clearFile">Quitar</UButton>
                             </div>
-                            <p v-if="uploadForm.fileName" class="mt-1 text-xs text-muted">Archivo seleccionado: {{ uploadForm.fileName }}</p>
                             <p class="mt-1 text-xs text-muted">Solo se aceptan archivos publicados por el SRI (deben contener la columna «Código del Anexo»).</p>
                         </div>
                         <div v-if="previewing" class="text-sm text-muted">Leyendo archivo…</div>

@@ -57,7 +57,7 @@ final readonly class RetentionSpreadsheetReader
         $highestRow = $sheet->getHighestRow();
 
         for ($row = $headerRow + 1; $row <= $highestRow; $row++) {
-            $code = trim((string) $this->cell($sheet, $columns['code'], $row));
+            $code = (string) preg_replace('/\s+/', '', trim((string) $this->cell($sheet, $columns['code'], $row)));
 
             if ($code === '') {
                 $concept = trim((string) $this->cell($sheet, $columns['concept'] ?? $columns['code'], $row));
@@ -91,7 +91,7 @@ final readonly class RetentionSpreadsheetReader
             'rows' => $rows,
             'notes' => implode("\n", $notes),
             'sheet' => $sheet->getTitle(),
-            'sheets' => $sheetNames,
+            'sheets' => array_values($sheetNames),
         ];
     }
 

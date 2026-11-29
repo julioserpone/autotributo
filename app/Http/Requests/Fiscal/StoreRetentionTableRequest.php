@@ -24,7 +24,7 @@ final class StoreRetentionTableRequest extends FormRequest
             'source_checksum' => ['nullable', 'string', 'size:64'],
             'rows' => ['required', 'array', 'min:1'],
             'rows.*.code' => ['required', 'string', 'max:16'],
-            'rows.*.label' => ['required', 'string', 'max:200'],
+            'rows.*.label' => ['required', 'string', 'max:500'],
             'rows.*.form_103_field' => ['nullable', 'string', 'max:64'],
             'rows.*.rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'rows.*.kind' => ['nullable', 'string', 'in:fixed,conditional,none'],
