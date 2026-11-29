@@ -24,27 +24,25 @@ async function openCopy(): Promise<void> {
 }
 const detailOpen = ref(false);
 const selectedTable = ref<RetentionTable | null>(null);
-const detailCodeFilter = ref('');
-const detailFieldFilter = ref('');
+const detailFilter = ref('');
 
 const filteredRates = computed(() => {
     if (!selectedTable.value) {
         return [];
     }
 
-    const codeNeedle = detailCodeFilter.value.trim().toLowerCase();
-    const fieldNeedle = detailFieldFilter.value.trim().toLowerCase();
+    const needle = detailFilter.value.trim().toLowerCase();
+
+    if (!needle) {
+        return selectedTable.value.rates;
+    }
 
     return selectedTable.value.rates.filter((rate) => {
-        if (codeNeedle && !rate.code.toLowerCase().includes(codeNeedle)) {
-            return false;
-        }
+        const haystack = [rate.code, rate.form_103_field ?? '', rate.rate ?? rate.rate_expression ?? '', rate.label]
+            .join(' ')
+            .toLowerCase();
 
-        if (fieldNeedle && !(rate.form_103_field ?? '').toLowerCase().includes(fieldNeedle)) {
-            return false;
-        }
-
-        return true;
+        return haystack.includes(needle);
     });
 });
 
@@ -346,8 +344,6 @@ async function openDetail(table: RetentionTable): Promise<void> {
 
                         <UInput v-model="uploadForm.name" :placeholder="uploadName" label="Nombre de la tabla (opcional)" />
 
-                        <USelect v-if="preview && preview.sheets && preview.sheets.length > 1" v-model="uploadForm.sheet" :items="preview.sheets.map((s: string) => ({ label: s, value: s }))" label="Hoja del Excel a cargar" />
-
                         <div>
                             <label class="mb-1 block text-sm font-medium">Archivo Excel (.xls o .xlsx)</label>
                             <div class="flex items-center gap-2">
@@ -358,12 +354,13 @@ async function openDetail(table: RetentionTable): Promise<void> {
                             </div>
                             <p class="mt-1 text-xs text-muted">Solo se aceptan archivos publicados por el SRI (deben contener la columna «Código del Anexo»).</p>
                         </div>
+                        <USelect v-if="preview && preview.sheets && preview.sheets.length > 1" v-model="uploadForm.sheet" :items="preview.sheets.map((s: string) => ({ label: s, value: s }))" label="Hoja del Excel a cargar" />
                         <div v-if="previewing" class="text-sm text-muted">Leyendo archivo…</div>
                         <div v-if="preview" class="space-y-2 text-sm">
                             <p><strong>{{ preview.row_count }}</strong> filas leídas de la hoja «{{ preview.sheet }}».</p>
                             <p>Añadidas: {{ preview.diff.added.length }} · Modificadas: {{ preview.diff.changed.length }} · Eliminadas: {{ preview.diff.removed.length }} · Sin cambios: {{ preview.diff.unchanged }}.</p>
                         </div>
-                        <UTextarea v-model="uploadForm.notes" label="Observaciones" />
+                        <UTextarea v-model="uploadForm.notes" label="Observaciones" class="w-full" :ui="{ base: 'resize-none' }" />
                     </div>
                 </template>
                 <template #footer>
@@ -400,29 +397,26 @@ async function openDetail(table: RetentionTable): Promise<void> {
             <UModal v-model:open="detailOpen" title="Conceptos de la tabla" class="sm:max-w-5xl">
                 <template #body>
                     <div v-if="selectedTable" class="space-y-3">
-                        <div class="grid grid-cols-2 gap-3">
-                            <UInput v-model="detailCodeFilter" placeholder="Filtrar por código ATS" />
-                            <UInput v-model="detailFieldFilter" placeholder="Filtrar por campo 103" />
-                        </div>
+                        <UInput v-model="detailFilter" placeholder="Filtrar por código ATS, campo 103, tarifa o concepto" />
                         <div class="max-h-[60vh] overflow-auto">
-                            <table class="w-full text-xs">
+                            <table class="w-full text-xs table-fixed">
                                 <thead class="sticky top-0 bg-elevated">
-                                    <tr class="text-left">
-                                        <th class="p-2">Código ATS</th>
-                                        <th class="p-2">Campo 103</th>
-                                        <th class="p-2 text-right">Tarifa</th>
-                                        <th class="p-2">Concepto</th>
+                                    <tr class="text-center">
+                                        <th class="w-24 border border-default p-2">Código ATS</th>
+                                        <th class="w-32 border border-default p-2">Campo 103</th>
+                                        <th class="w-32 border border-default p-2">Tarifa</th>
+                                        <th class="border border-default p-2">Concepto</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <tr v-for="rate in filteredRates" :key="rate.id" class="border-t border-default">
-                                        <td class="p-2 font-mono">{{ rate.code }}</td>
-                                        <td class="p-2 font-mono">{{ rate.form_103_field ?? '—' }}</td>
-                                        <td class="p-2 text-right font-mono tabular-nums">
+                                        <td class="w-24 border border-default p-2 font-mono">{{ rate.code }}</td>
+                                        <td class="w-32 border border-default p-2 font-mono">{{ rate.form_103_field ?? '—' }}</td>
+                                        <td class="w-32 border border-default p-2 text-right font-mono tabular-nums">
                                             <template v-if="rate.rate !== null">{{ Number(rate.rate).toFixed(2) }}</template>
                                             <template v-else>{{ rate.rate_expression ?? '—' }}</template>
                                         </td>
-                                        <td class="p-2">{{ rate.label }}</td>
+                                        <td class="border border-default p-2">{{ rate.label }}</td>
                                     </tr>
                                 </tbody>
                             </table>
