@@ -352,8 +352,8 @@ async function openDetail(table: RetentionTable): Promise<void> {
                             <label class="mb-1 block text-sm font-medium">Archivo Excel (.xls o .xlsx)</label>
                             <div class="flex items-center gap-2">
                                 <input ref="fileInput" type="file" accept=".xls,.xlsx" class="hidden" @change="handlePreview" />
-                                <UButton color="neutral" variant="soft" icon="i-lucide-file-up" @click="fileInput?.click()">Seleccionar archivo</UButton>
-                                <span v-if="uploadForm.fileName" class="text-sm text-muted">{{ uploadForm.fileName }}</span>
+                                <UButton v-if="!uploadForm.fileName" color="neutral" variant="soft" icon="i-lucide-file-up" @click="fileInput?.click()">Seleccionar archivo</UButton>
+                                <span v-else class="text-sm text-muted">{{ uploadForm.fileName }}</span>
                                 <UButton v-if="uploadForm.fileName" size="xs" color="error" variant="ghost" @click="clearFile">Quitar</UButton>
                             </div>
                             <p class="mt-1 text-xs text-muted">Solo se aceptan archivos publicados por el SRI (deben contener la columna «Código del Anexo»).</p>
