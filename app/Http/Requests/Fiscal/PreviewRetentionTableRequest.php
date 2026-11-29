@@ -20,6 +20,7 @@ final class PreviewRetentionTableRequest extends FormRequest
             'tax_type' => ['required', 'string', 'in:IR,IVA'],
             'effective_from' => ['nullable', 'date_format:Y-m-d'],
             'baseline_table_id' => ['nullable', 'integer', 'exists:retention_rate_tables,id'],
+            'sheet' => ['nullable', 'string', 'max:64'],
         ];
     }
 }

@@ -74,7 +74,8 @@ final class RetentionRateTableController extends Controller
         $file = $request->file('file');
         $path = $file->getRealPath();
 
-        $parsed = $this->reader->read($path);
+        $sheet = $request->validated('sheet');
+        $parsed = $this->reader->read($path, is_string($sheet) && $sheet !== '' ? $sheet : null);
 
         $effectiveFrom = $request->validated('effective_from')
             ? Carbon::parse($request->validated('effective_from'))->startOfMonth()
@@ -121,6 +122,7 @@ final class RetentionRateTableController extends Controller
                 'tax_type' => $taxType->value,
                 'effective_from' => $effectiveFrom->toDateString(),
                 'sheet' => $parsed['sheet'],
+                'sheets' => $parsed['sheets'],
                 'notes' => $parsed['notes'],
                 'row_count' => count($rows),
                 'rows' => $rows,
@@ -194,7 +196,8 @@ final class RetentionRateTableController extends Controller
 
         $file = $request->file('file');
         $path = $file->getRealPath();
-        $parsed = $this->reader->read($path);
+        $sheet = $request->validated('sheet');
+        $parsed = $this->reader->read($path, is_string($sheet) && $sheet !== '' ? $sheet : null);
 
         $effectiveFrom = $request->validated('effective_from')
             ? Carbon::parse($request->validated('effective_from'))->startOfMonth()

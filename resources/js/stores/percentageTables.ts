@@ -57,6 +57,7 @@ export interface RetentionPreview {
     tax_type: string;
     effective_from: string;
     sheet: string;
+    sheets: string[];
     notes: string;
     row_count: number;
     rows: Array<{
@@ -110,7 +111,7 @@ export const usePercentageTableStore = defineStore('percentageTables', () => {
         return response.data;
     }
 
-    async function preview(file: File, taxType: string, effectiveFrom?: string, baselineTableId?: number): Promise<RetentionPreview> {
+    async function preview(file: File, taxType: string, effectiveFrom?: string, baselineTableId?: number, sheet?: string): Promise<RetentionPreview> {
         const form = new FormData();
         form.append('file', file);
         form.append('tax_type', taxType);
@@ -121,6 +122,10 @@ export const usePercentageTableStore = defineStore('percentageTables', () => {
 
         if (baselineTableId) {
             form.append('baseline_table_id', String(baselineTableId));
+        }
+
+        if (sheet) {
+            form.append('sheet', sheet);
         }
 
         const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';

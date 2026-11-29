@@ -18,6 +18,7 @@ final class UpdateRetentionTableSourceRequest extends FormRequest
         return [
             'file' => ['required', 'file', 'max:10240'],
             'effective_from' => ['nullable', 'date_format:Y-m-d'],
+            'sheet' => ['nullable', 'string', 'max:64'],
         ];
     }
 }

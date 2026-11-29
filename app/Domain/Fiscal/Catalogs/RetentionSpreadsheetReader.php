@@ -24,14 +24,26 @@ final readonly class RetentionSpreadsheetReader
     public function __construct(private RetentionRateExpressionParser $parser) {}
 
     /**
-     * @return array{effective_from: ?CarbonImmutable, rows: list<RetentionTableRow>, notes: string, sheet: string}
+     * @return array{effective_from: ?CarbonImmutable, rows: list<RetentionTableRow>, notes: string, sheet: string, sheets: list<string>}
      */
-    public function read(string $path): array
+    public function read(string $path, ?string $sheetName = null): array
     {
         $spreadsheet = IOFactory::load($path);
-        $spreadsheet->setActiveSheetIndex(0);
 
-        $sheet = $spreadsheet->getActiveSheet();
+        $sheetNames = $spreadsheet->getSheetNames();
+
+        if ($sheetName !== null && in_array($sheetName, $sheetNames, true)) {
+            $sheet = $spreadsheet->getSheetByName($sheetName);
+        } else {
+            $sheet = $spreadsheet->getSheet(0);
+        }
+
+        if (! $sheet instanceof Worksheet) {
+            throw new \RuntimeException('No se pudo abrir la hoja seleccionada.');
+        }
+
+        $spreadsheet->setActiveSheetIndex($spreadsheet->getIndex($sheet));
+
         $effectiveFrom = $this->detectEffectiveFrom($spreadsheet);
         $headerRow = $this->findHeaderRow($sheet);
 
@@ -79,6 +91,7 @@ final readonly class RetentionSpreadsheetReader
             'rows' => $rows,
             'notes' => implode("\n", $notes),
             'sheet' => $sheet->getTitle(),
+            'sheets' => $sheetNames,
         ];
     }
 

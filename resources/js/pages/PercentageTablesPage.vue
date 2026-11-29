@@ -23,13 +23,56 @@ async function openCopy(): Promise<void> {
 }
 const detailOpen = ref(false);
 const selectedTable = ref<RetentionTable | null>(null);
+const detailCodeFilter = ref('');
+const detailFieldFilter = ref('');
+
+const filteredRates = computed(() => {
+    if (!selectedTable.value) {
+        return [];
+    }
+
+    const codeNeedle = detailCodeFilter.value.trim().toLowerCase();
+    const fieldNeedle = detailFieldFilter.value.trim().toLowerCase();
+
+    return selectedTable.value.rates.filter((rate) => {
+        if (codeNeedle && !rate.code.toLowerCase().includes(codeNeedle)) {
+            return false;
+        }
+
+        if (fieldNeedle && !(rate.form_103_field ?? '').toLowerCase().includes(fieldNeedle)) {
+            return false;
+        }
+
+        return true;
+    });
+});
 
 const uploadForm = reactive({
     taxType: 'IR',
-    effectiveFrom: '',
+    month: '',
+    year: '',
+    sheet: '',
     baselineTableId: null as number | null,
     name: '',
     notes: '',
+    fileName: '',
+});
+
+const uploadEffectiveFrom = computed(() => (uploadForm.month && uploadForm.year ? `${uploadForm.year}-${uploadForm.month}-01` : ''));
+
+const uploadName = computed(() => {
+    if (uploadForm.name) {
+        return uploadForm.name;
+    }
+
+    if (uploadForm.month && uploadForm.year) {
+        const monthNames = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+        const monthName = monthNames[Number(uploadForm.month) - 1] ?? uploadForm.month;
+
+        return `Retenciones ${uploadForm.taxType} — ${monthName} ${uploadForm.year}`;
+    }
+
+    return '';
 });
 
 const copyForm = reactive({
@@ -99,22 +142,37 @@ async function handlePreview(event: Event): Promise<void> {
     }
 
     previewFile.value = file;
+    uploadForm.fileName = file.name;
     previewing.value = true;
 
     try {
-        preview.value = await store.preview(file, uploadForm.taxType, uploadForm.effectiveFrom || undefined, uploadForm.baselineTableId ?? undefined);
+        preview.value = await store.preview(file, uploadForm.taxType, uploadEffectiveFrom.value || undefined, uploadForm.baselineTableId ?? undefined, uploadForm.sheet || undefined);
 
-        if (!uploadForm.effectiveFrom && preview.value.effective_from) {
-            uploadForm.effectiveFrom = preview.value.effective_from;
+        if (!uploadForm.month && preview.value.effective_from) {
+            uploadForm.month = preview.value.effective_from.slice(5, 7);
+            uploadForm.year = preview.value.effective_from.slice(0, 4);
         }
 
-        if (!uploadForm.name) {
-            uploadForm.name = `Retenciones ${uploadForm.taxType} — ${preview.value.effective_from}`;
+        if (preview.value.sheets && preview.value.sheets.length > 0 && !uploadForm.sheet) {
+            uploadForm.sheet = preview.value.sheet;
         }
     } catch (err) {
         toast.add({ title: 'Error al leer el archivo', description: err instanceof Error ? err.message : 'Error desconocido', color: 'error' });
+        clearFile();
     } finally {
         previewing.value = false;
+    }
+}
+
+function clearFile(): void {
+    previewFile.value = null;
+    preview.value = null;
+    uploadForm.fileName = '';
+    uploadForm.sheet = '';
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement | null;
+
+    if (input) {
+        input.value = '';
     }
 }
 
@@ -128,8 +186,8 @@ async function handleCommit(): Promise<void> {
     try {
         const table = await store.store({
             tax_type: uploadForm.taxType,
-            effective_from: uploadForm.effectiveFrom || preview.value.effective_from,
-            name: uploadForm.name || `Retenciones ${uploadForm.taxType}`,
+            effective_from: uploadEffectiveFrom.value || preview.value.effective_from,
+            name: uploadName.value || `Retenciones ${uploadForm.taxType}`,
             rows: preview.value.rows.map((row) => ({
                 code: row.code,
                 label: row.label,
@@ -198,6 +256,8 @@ async function handleDelete(table: RetentionTable): Promise<void> {
 }
 
 async function openDetail(table: RetentionTable): Promise<void> {
+    detailCodeFilter.value = '';
+    detailFieldFilter.value = '';
     selectedTable.value = await store.fetchOne(table.id);
     detailOpen.value = true;
 }
@@ -214,13 +274,15 @@ async function openDetail(table: RetentionTable): Promise<void> {
                         { label: 'Impuesto a la Renta', value: 'IR' },
                         { label: 'IVA', value: 'IVA' },
                     ]"
-                    class="w-56"
+                    class="w-48"
                 />
                 <USelect
                     v-model="yearFilter"
                     :items="[{ label: 'Todos los años', value: 'all' }, ...availableYears.map((y) => ({ label: y, value: y }))]"
                     class="w-40"
                 />
+            </div>
+            <div class="mb-4 flex flex-wrap items-center gap-3">
                 <UButton color="primary" icon="i-lucide-upload" @click="uploadOpen = true">
                     Cargar Excel
                 </UButton>
@@ -237,24 +299,25 @@ async function openDetail(table: RetentionTable): Promise<void> {
                             <th class="p-2">Vigencia desde</th>
                             <th class="p-2">Vigencia hasta</th>
                             <th class="p-2">Estado</th>
-                            <th class="p-2">Filas</th>
                             <th class="p-2"></th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr v-for="row in filteredTables" :key="row.id" class="border-t border-default">
-                            <td class="p-2">{{ row.name }}</td>
+                            <td class="p-2">
+                                <span>{{ row.name }}</span>
+                                <span class="ml-1 text-xs text-muted">({{ row.row_count }} filas)</span>
+                            </td>
                             <td class="p-2 font-mono text-xs">{{ row.effective_from }}</td>
                             <td class="p-2 font-mono text-xs">{{ row.effective_to ?? '—' }}</td>
                             <td class="p-2">
-                                <UBadge :color="statusColor(row.status) as any">{{ row.status_label }}</UBadge>
+                                <UBadge :color="statusColor(row.status) as any" size="xs">{{ row.status_label }}</UBadge>
                             </td>
-                            <td class="p-2">{{ row.row_count }}</td>
                             <td class="p-2">
-                                <div class="flex gap-2">
-                                    <UButton size="xs" variant="ghost" @click="openDetail(row)">Ver</UButton>
-                                    <UButton v-if="row.status === 'draft'" size="xs" color="success" variant="soft" @click="handleActivate(row)">Activar</UButton>
-                                    <UButton size="xs" color="error" variant="ghost" @click="handleDelete(row)">Eliminar</UButton>
+                                <div class="flex gap-1">
+                                    <UButton size="xs" variant="ghost" icon="i-lucide-eye" @click="openDetail(row)" />
+                                    <UButton v-if="row.status === 'draft'" size="xs" color="success" variant="soft" icon="i-lucide-check" @click="handleActivate(row)" />
+                                    <UButton size="xs" color="error" variant="ghost" icon="i-lucide-trash-2" @click="handleDelete(row)" />
                                 </div>
                             </td>
                         </tr>
@@ -265,20 +328,40 @@ async function openDetail(table: RetentionTable): Promise<void> {
             <UModal v-model:open="uploadOpen" title="Cargar tabla desde Excel">
                 <template #body>
                     <div class="space-y-4">
-                        <USelect v-model="uploadForm.taxType" :items="[{ label: 'Impuesto a la Renta (IR)', value: 'IR' }, { label: 'IVA', value: 'IVA' }]" label="Tipo de impuesto" />
-                        <UInput v-model="uploadForm.effectiveFrom" type="date" label="Vigencia desde (día 1 del mes)" />
-                        <UInput v-model="uploadForm.name" label="Nombre de la tabla" />
-                        <UTextarea v-model="uploadForm.notes" label="Notas" />
+                        <USelect v-model="uploadForm.taxType" :items="[{ label: 'Impuesto a la Renta (IR)', value: 'IR' }, { label: 'IVA', value: 'IVA' }]" label="Tipo de tabla de porcentajes" />
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <USelect v-model="uploadForm.month" :items="[
+                                { label: 'Enero', value: '01' }, { label: 'Febrero', value: '02' },
+                                { label: 'Marzo', value: '03' }, { label: 'Abril', value: '04' },
+                                { label: 'Mayo', value: '05' }, { label: 'Junio', value: '06' },
+                                { label: 'Julio', value: '07' }, { label: 'Agosto', value: '08' },
+                                { label: 'Septiembre', value: '09' }, { label: 'Octubre', value: '10' },
+                                { label: 'Noviembre', value: '11' }, { label: 'Diciembre', value: '12' },
+                            ]" label="Mes" placeholder="Mes" />
+                            <USelect v-model="uploadForm.year" :items="availableYears.map((y: string) => ({ label: y, value: y }))" label="Año" placeholder="Año" />
+                        </div>
+                        <p class="text-xs text-muted">Seleccione el mes y año a los que corresponde el archivo del SRI. El archivo puede contener varias hojas; podrá elegir cuál cargar.</p>
+
+                        <UInput v-model="uploadForm.name" :placeholder="uploadName" label="Nombre de la tabla (opcional)" />
+
+                        <USelect v-if="preview && preview.sheets && preview.sheets.length > 1" v-model="uploadForm.sheet" :items="preview.sheets.map((s: string) => ({ label: s, value: s }))" label="Hoja del Excel a cargar" />
+
                         <div>
                             <label class="mb-1 block text-sm font-medium">Archivo Excel (.xls o .xlsx)</label>
-                            <input type="file" accept=".xls,.xlsx" class="block w-full text-sm" @change="handlePreview" />
-                            <p class="mt-1 text-xs text-muted">Seleccione el archivo de porcentajes publicado por el SRI.</p>
+                            <div class="flex items-center gap-2">
+                                <input type="file" accept=".xls,.xlsx" class="block w-full text-sm" @change="handlePreview" />
+                                <UButton v-if="uploadForm.fileName" size="xs" color="error" variant="ghost" @click="clearFile">Quitar</UButton>
+                            </div>
+                            <p v-if="uploadForm.fileName" class="mt-1 text-xs text-muted">Archivo seleccionado: {{ uploadForm.fileName }}</p>
+                            <p class="mt-1 text-xs text-muted">Solo se aceptan archivos publicados por el SRI (deben contener la columna «Código del Anexo»).</p>
                         </div>
                         <div v-if="previewing" class="text-sm text-muted">Leyendo archivo…</div>
                         <div v-if="preview" class="space-y-2 text-sm">
                             <p><strong>{{ preview.row_count }}</strong> filas leídas de la hoja «{{ preview.sheet }}».</p>
                             <p>Añadidas: {{ preview.diff.added.length }} · Modificadas: {{ preview.diff.changed.length }} · Eliminadas: {{ preview.diff.removed.length }} · Sin cambios: {{ preview.diff.unchanged }}.</p>
                         </div>
+                        <UTextarea v-model="uploadForm.notes" label="Observaciones" />
                     </div>
                 </template>
                 <template #footer>
@@ -312,27 +395,37 @@ async function openDetail(table: RetentionTable): Promise<void> {
                 </template>
             </UModal>
 
-            <UModal v-model:open="detailOpen" title="Conceptos de la tabla">
+            <UModal v-model:open="detailOpen" title="Conceptos de la tabla" class="sm:max-w-5xl">
                 <template #body>
-                    <div v-if="selectedTable" class="max-h-96 overflow-auto">
-                        <table class="w-full text-xs">
-                            <thead>
-                                <tr class="text-left">
-                                    <th class="p-1">Código</th>
-                                    <th class="p-1">Campo 103</th>
-                                    <th class="p-1">Tarifa</th>
-                                    <th class="p-1">Concepto</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr v-for="rate in selectedTable.rates" :key="rate.id">
-                                    <td class="p-1 font-mono">{{ rate.code }}</td>
-                                    <td class="p-1">{{ rate.form_103_field }}</td>
-                                    <td class="p-1">{{ rate.rate ?? rate.rate_expression }}</td>
-                                    <td class="p-1">{{ rate.label }}</td>
-                                </tr>
-                            </tbody>
-                        </table>
+                    <div v-if="selectedTable" class="space-y-3">
+                        <div class="grid grid-cols-2 gap-3">
+                            <UInput v-model="detailCodeFilter" placeholder="Filtrar por código ATS" />
+                            <UInput v-model="detailFieldFilter" placeholder="Filtrar por campo 103" />
+                        </div>
+                        <div class="max-h-[60vh] overflow-auto">
+                            <table class="w-full text-xs">
+                                <thead class="sticky top-0 bg-elevated">
+                                    <tr class="text-left">
+                                        <th class="p-2">Código ATS</th>
+                                        <th class="p-2">Campo 103</th>
+                                        <th class="p-2 text-right">Tarifa</th>
+                                        <th class="p-2">Concepto</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="rate in filteredRates" :key="rate.id" class="border-t border-default">
+                                        <td class="p-2 font-mono">{{ rate.code }}</td>
+                                        <td class="p-2 font-mono">{{ rate.form_103_field ?? '—' }}</td>
+                                        <td class="p-2 text-right font-mono tabular-nums">
+                                            <template v-if="rate.rate !== null">{{ Number(rate.rate).toFixed(2) }}</template>
+                                            <template v-else>{{ rate.rate_expression ?? '—' }}</template>
+                                        </td>
+                                        <td class="p-2">{{ rate.label }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <p v-if="filteredRates.length === 0" class="p-2 text-xs text-muted">Sin resultados para el filtro.</p>
+                        </div>
                     </div>
                 </template>
             </UModal>
