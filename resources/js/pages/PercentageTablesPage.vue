@@ -59,6 +59,16 @@ const uploadForm = reactive({
 
 const uploadEffectiveFrom = computed(() => (uploadForm.month && uploadForm.year ? `${uploadForm.year}-${uploadForm.month}-01` : ''));
 
+const uploadDuplicate = computed(() => {
+    if (!uploadForm.month || !uploadForm.year) {
+        return false;
+    }
+
+    const prefix = `${uploadForm.year}-${uploadForm.month}`;
+
+    return store.tables.some((t) => t.effective_from.startsWith(prefix) && t.tax_type === uploadForm.taxType);
+});
+
 const uploadName = computed(() => {
     if (uploadForm.name) {
         return uploadForm.name;
@@ -255,8 +265,7 @@ async function handleDelete(table: RetentionTable): Promise<void> {
 }
 
 async function openDetail(table: RetentionTable): Promise<void> {
-    detailCodeFilter.value = '';
-    detailFieldFilter.value = '';
+    detailFilter.value = '';
     selectedTable.value = await store.fetchOne(table.id);
     detailOpen.value = true;
 }
@@ -341,6 +350,7 @@ async function openDetail(table: RetentionTable): Promise<void> {
                             <USelect v-model="uploadForm.year" :items="availableYears.map((y: string) => ({ label: y, value: y }))" label="Año" placeholder="Año" />
                         </div>
                         <p class="text-xs text-muted">Seleccione el mes y año a los que corresponde el archivo del SRI. El archivo puede contener varias hojas; podrá elegir cuál cargar.</p>
+                        <UAlert v-if="uploadDuplicate" color="warning" variant="soft" title="Ya existe una tabla para ese mes, año y tipo" description="Elija otro mes o año, o elimine la tabla existente antes de cargar." />
 
                         <UInput v-model="uploadForm.name" :placeholder="uploadName" label="Nombre de la tabla (opcional)" />
 
@@ -365,7 +375,7 @@ async function openDetail(table: RetentionTable): Promise<void> {
                 </template>
                 <template #footer>
                     <UButton color="neutral" variant="ghost" @click="uploadOpen = false">Cancelar</UButton>
-                    <UButton color="primary" :loading="committing" :disabled="!preview" @click="handleCommit">Crear borrador</UButton>
+                    <UButton color="primary" :loading="committing" :disabled="!preview || !!uploadDuplicate" @click="handleCommit">Crear borrador</UButton>
                 </template>
             </UModal>
 

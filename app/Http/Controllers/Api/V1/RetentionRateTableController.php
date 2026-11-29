@@ -157,17 +157,23 @@ final class RetentionRateTableController extends Controller
             $request->validated('rows'),
         );
 
-        $table = app(CreateRetentionTable::class)->handle(
-            taxType: $taxType,
-            effectiveFrom: CarbonImmutable::parse($effectiveFrom->toDateString()),
-            name: (string) $request->validated('name'),
-            rows: $rows,
-            sourceFileName: $request->validated('source_file_name'),
-            sourceChecksum: $request->validated('source_checksum'),
-            user: $request->user(),
-            notes: $request->validated('notes'),
-            status: RetentionTableStatus::Draft,
-        );
+        try {
+            $table = app(CreateRetentionTable::class)->handle(
+                taxType: $taxType,
+                effectiveFrom: CarbonImmutable::parse($effectiveFrom->toDateString()),
+                name: (string) $request->validated('name'),
+                rows: $rows,
+                sourceFileName: $request->validated('source_file_name'),
+                sourceChecksum: $request->validated('source_checksum'),
+                user: $request->user(),
+                notes: $request->validated('notes'),
+                status: RetentionTableStatus::Draft,
+            );
+        } catch (\InvalidArgumentException $exception) {
+            return response()->json([
+                'message' => $exception->getMessage(),
+            ], 422);
+        }
 
         return (new RetentionRateTableResource($table->load(['rates.options'])))->response()->setStatusCode(201);
     }
@@ -211,13 +217,19 @@ final class RetentionRateTableController extends Controller
 
         $rows = $parsed['rows'];
 
-        $table = app(ReplaceRetentionTableRows::class)->handle(
-            table: $retentionTable,
-            rows: $rows,
-            sourceFileName: $file->getClientOriginalName(),
-            sourceChecksum: hash_file('sha256', $path) ?: null,
-            user: $request->user(),
-        );
+        try {
+            $table = app(ReplaceRetentionTableRows::class)->handle(
+                table: $retentionTable,
+                rows: $rows,
+                sourceFileName: $file->getClientOriginalName(),
+                sourceChecksum: hash_file('sha256', $path) ?: null,
+                user: $request->user(),
+            );
+        } catch (\InvalidArgumentException $exception) {
+            return response()->json([
+                'message' => $exception->getMessage(),
+            ], 422);
+        }
 
         return (new RetentionRateTableResource($table->load(['rates.options'])))->response();
     }
