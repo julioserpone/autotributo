@@ -66,6 +66,6 @@ final readonly class CopyRetentionTable
 
     private function spanishMonth(int $month): string
     {
-        return ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'][$month - 1] ?? (string) $month;
+        return ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'][$month - 1] ?? (string) $month;
     }
 }
