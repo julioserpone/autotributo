@@ -175,7 +175,7 @@ final class RetentionRateTableController extends Controller
         Gate::authorize('manage', RetentionRateTable::class);
 
         /** @var RetentionRateTable $source */
-        $source = RetentionRateTable::query()->findOrFail($request->validated('source_table_id'));
+        $source = RetentionRateTable::query()->with(['rates.options'])->findOrFail($request->validated('source_table_id'));
         $effectiveFrom = CarbonImmutable::parse($request->validated('effective_from'))->startOfMonth();
 
         $table = app(CopyRetentionTable::class)->handle(

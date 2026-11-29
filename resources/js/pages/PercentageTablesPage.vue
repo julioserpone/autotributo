@@ -287,10 +287,10 @@ async function openDetail(table: RetentionTable): Promise<void> {
                 </template>
             </UModal>
 
-            <UModal v-model:open="copyOpen" title="Copiar tabla a un mes nuevo">
+            <UModal v-model:open="copyOpen" title="Copiar tabla a un mes nuevo" class="sm:max-w-lg">
                 <template #body>
                     <div class="space-y-4">
-                        <USelect v-model="copyForm.sourceTableId" :items="[{ label: '— Seleccione una tabla —', value: 0 }, ...store.tables.map((t) => ({ label: t.name, value: t.id }))]" label="Tabla origen" />
+                        <USelect v-model="copyForm.sourceTableId" :items="[{ label: '— Seleccione una tabla —', value: 0 }, ...store.tables.map((t) => ({ label: t.name, value: t.id }))]" label="Tabla origen" class="w-full" :ui="{ content: 'w-96' }" />
                         <div class="grid grid-cols-2 gap-3">
                             <USelect v-model="copyForm.month" :items="[
                                 { label: 'Enero', value: '01' }, { label: 'Febrero', value: '02' },
