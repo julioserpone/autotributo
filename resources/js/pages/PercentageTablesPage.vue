@@ -352,7 +352,7 @@ async function openDetail(table: RetentionTable): Promise<void> {
                         <p class="text-xs text-muted">Seleccione el mes y año a los que corresponde el archivo del SRI. El archivo puede contener varias hojas; podrá elegir cuál cargar.</p>
                         <UAlert v-if="uploadDuplicate" color="warning" variant="soft" title="Ya existe una tabla para ese mes, año y tipo" description="Elija otro mes o año, o elimine la tabla existente antes de cargar." />
 
-                        <UInput v-model="uploadForm.name" :placeholder="uploadName" label="Nombre de la tabla (opcional)" />
+                        <UInput v-model="uploadForm.name" :placeholder="uploadName" label="Nombre de la tabla (opcional)" class="w-full" />
 
                         <div>
                             <label class="mb-1 block text-sm font-medium">Archivo Excel (.xls o .xlsx)</label>
@@ -407,7 +407,7 @@ async function openDetail(table: RetentionTable): Promise<void> {
             <UModal v-model:open="detailOpen" title="Conceptos de la tabla" class="sm:max-w-5xl">
                 <template #body>
                     <div v-if="selectedTable" class="space-y-3">
-                        <UInput v-model="detailFilter" placeholder="Filtrar por código ATS, campo 103, tarifa o concepto" />
+                        <UInput v-model="detailFilter" placeholder="Filtrar por código ATS, campo 103, tarifa o concepto" class="w-full" />
                         <div class="max-h-[60vh] overflow-auto">
                             <table class="w-full text-xs table-fixed">
                                 <thead class="sticky top-0 bg-elevated">
