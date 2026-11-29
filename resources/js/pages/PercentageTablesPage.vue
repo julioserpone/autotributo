@@ -347,7 +347,7 @@ async function openDetail(table: RetentionTable): Promise<void> {
                         <div>
                             <label class="mb-1 block text-sm font-medium">Archivo Excel (.xls o .xlsx)</label>
                             <div class="flex items-center gap-2">
-                                <input ref="fileInput" type="file" accept=".xls,.xlsx" class="hidden" @change="handlePreview" />
+                                <input ref="fileInput" type="file" accept=".xls,.xlsx" class="sr-only" @change="handlePreview" />
                                 <UButton v-if="!uploadForm.fileName" color="neutral" variant="soft" icon="i-lucide-file-up" @click="fileInput?.click()">Seleccionar archivo</UButton>
                                 <span v-else class="text-sm text-muted">{{ uploadForm.fileName }}</span>
                                 <UButton v-if="uploadForm.fileName" size="xs" color="error" variant="ghost" @click="clearFile">Quitar</UButton>
