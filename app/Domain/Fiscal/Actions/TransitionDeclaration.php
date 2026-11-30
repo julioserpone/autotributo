@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class TransitionDeclaration
 {
+    public function __construct(private ReconcileDeclaration $reconcile) {}
+
     public function handle(
         Company $company,
         TaxDeclaration $declaration,
@@ -51,6 +53,14 @@ final readonly class TransitionDeclaration
 
             if ($target === DeclarationStatus::Filed && $reference === null) {
                 throw DeclarationLifecycleViolation::referenceRequired();
+            }
+
+            if ($target === DeclarationStatus::Approved) {
+                $differences = $this->reconcile->handle($locked);
+
+                if ($differences !== [] && $reason === null) {
+                    throw DeclarationLifecycleViolation::unjustifiedDifferences(count($differences));
+                }
             }
 
             $attributes = ['status' => $target];

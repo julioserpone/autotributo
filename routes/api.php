@@ -163,6 +163,9 @@ Route::middleware(['web', 'tenant.context', 'tenant.active', 'auth', '2fa.setup'
         Route::post('companies/{company}/form-104/{declaration}/file', [Form104Controller::class, 'file'])
             ->name('api.v1.companies.form-104.file');
 
+        Route::get('companies/{company}/form-104/{declaration}/reconciliation', [Form104Controller::class, 'reconciliation'])
+            ->name('api.v1.companies.form-104.reconciliation');
+
         // Credenciales del portal SRI (F1-06). El secreto nunca se devuelve y
         // cada lectura o cambio queda auditado en `sri_credential_accesses`.
         Route::get('companies/{company}/credential', [SriCredentialController::class, 'show'])

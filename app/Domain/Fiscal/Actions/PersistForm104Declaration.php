@@ -9,6 +9,7 @@ use App\Domain\Fiscal\Data\Form104Draft;
 use App\Domain\Fiscal\Enums\DeclarationStatus;
 use App\Domain\Fiscal\Exceptions\DeclarationLifecycleViolation;
 use App\Domain\Fiscal\Exceptions\FiscalDeclarationNotReady;
+use App\Domain\Fiscal\Models\DeclarationLineEntry;
 use App\Domain\Fiscal\Models\DeclarationStatusEvent;
 use App\Domain\Fiscal\Models\FiscalPeriod;
 use App\Domain\Fiscal\Models\TaxDeclaration;
@@ -45,7 +46,7 @@ final readonly class PersistForm104Declaration
         $payload = $draft->toArray();
         $checksum = DeclarationChecksum::of($payload);
 
-        return DB::transaction(function () use ($company, $user, $year, $month, $payload, $checksum, $reason): TaxDeclaration {
+        return DB::transaction(function () use ($company, $user, $year, $month, $draft, $payload, $checksum, $reason): TaxDeclaration {
             $existingDraft = TaxDeclaration::query()
                 ->where('company_id', $company->id)
                 ->where('form_code', Form104Draft::FORM_CODE)
@@ -61,6 +62,8 @@ final readonly class PersistForm104Declaration
                     'checksum' => $checksum,
                     'created_by' => $user->id,
                 ])->save();
+
+                $this->syncLineEntries($existingDraft, $draft);
 
                 return $existingDraft->refresh();
             }
@@ -98,6 +101,8 @@ final readonly class PersistForm104Declaration
 
             $this->recordEvent($declaration, null, DeclarationStatus::Draft, $user, $reason);
 
+            $this->syncLineEntries($declaration, $draft);
+
             if ($latest instanceof TaxDeclaration && $latest->status->isLocked()) {
                 $previousStatus = $latest->status;
 
@@ -126,6 +131,40 @@ final readonly class PersistForm104Declaration
         $trimmed = $reason === null ? '' : trim($reason);
 
         return $trimmed === '' ? null : $trimmed;
+    }
+
+    private function syncLineEntries(TaxDeclaration $declaration, Form104Draft $draft): void
+    {
+        DeclarationLineEntry::query()
+            ->where('tax_declaration_id', $declaration->id)
+            ->delete();
+
+        $period = FiscalPeriod::query()
+            ->where('company_id', $declaration->company_id)
+            ->where('year', $declaration->year)
+            ->where('month', $declaration->month)
+            ->first();
+
+        foreach ($draft->toArray()['lines'] ?? [] as $line) {
+            if (! is_array($line)) {
+                continue;
+            }
+
+            $value = $line['value_cents'] ?? null;
+
+            if (! is_int($value) || $value === 0) {
+                continue;
+            }
+
+            DeclarationLineEntry::query()->create([
+                'tenant_id' => $declaration->tenant_id,
+                'tax_declaration_id' => $declaration->id,
+                'line_code' => (string) ($line['field'] ?? $line['line_code'] ?? ''),
+                'source_type' => 'period_aggregates',
+                'source_id' => $period?->id,
+                'amount_cents' => $value,
+            ]);
+        }
     }
 
     private function recordEvent(

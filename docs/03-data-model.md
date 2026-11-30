@@ -331,6 +331,9 @@ Unique `(tenant_id, company_id, form_code, year, month, version)`. Índices `(te
 Registro append-only de cada transición del ciclo de vida:
 `id`, `tenant_id`, `tax_declaration_id`, `from_status` null, `to_status`, `reason` null (obligatorio al devolver a borrador), `user_id` null, `created_at`. Índice `(tax_declaration_id, created_at)`. Es la evidencia de quién aprobó, presentó o pidió cambios y con qué motivo; no se edita ni se borra.
 
+### `declaration_line_entries`
+Trazabilidad de cada casillero de una declaración persistida hacia sus fuentes (`period_aggregates`): `id`, `tenant_id`, `tax_declaration_id`, `line_code`, `source_type` (`period_aggregates`), `source_id` null (id del período fiscal de origen), `amount_cents`, `created_at`/`updated_at`. Índices `(tenant_id, tax_declaration_id)` y `(tenant_id, source_type, source_id)`. Se regenera al persistir la declaración. Permite el drill-down y la reconciliación (F5-06): una declaración se aprueba solo si no tiene diferencias con el cálculo actual o si se justifican.
+
 ### `declaration_lines`
 `id`, `tenant_id`, `declaration_id`, `line_code`, `section`, `label`, `value_cents`, `value_count`, `display_order`. Unique `(declaration_id, line_code)`.
 
