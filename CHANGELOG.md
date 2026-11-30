@@ -155,6 +155,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - F2-06/F2-07: la importación ya no falla cuando las filas de los XML aún no están registradas en `sri_sync_run_files` (carrera entre reconciliación y jobs de importación); `ImportSriKeys::fromS3()` construye la ruta S3 en memoria a partir de la clave de acceso y sigue verificando manifiesto/período. Además, `AwaitSriRobotResultJob` ahora permite todos los reintentos de sondeo (`tries = attemptsRemaining + 1`), evitando que el run se quede en `downloading` sin recuperar el paquete desde S3.
 - `ReconcileSriRun` ignora un manifiesto generado antes de que se invocara el run (tolerancia de 5 min), evitando que una re-sincronización reutilice archivos viejos de S3 cuando el robot falló en la nueva ejecución. El timer del detalle del run muestra “Tiempo de ejecución del robot” cuando termina.
 
+- F5-07: validación integral del recálculo de agregados. Nueva suite `PeriodAggregateIntegrationTest` (10 tests) con recálculo multi-mes, tarifas mixtas (12/15/0 %) en ventas y compras, notas de crédito/débito, retenciones practicadas, idempotencia sin duplicar filas, código de porcentaje desconocido, comando `fiscal:compute-aggregates` para todos los meses con código de salida correcto y propagación de fallos del `RecomputeSriRunAggregatesJob` para el reintento en cola. `make check` verde (724 tests).
+
 ### Security
 
 - La contraseña SRI se cifra con `sodium_crypto_box_seal`; la clave privada permanece solo en la Lambda.
