@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Form104Line } from '@/stores/form104';
 
 import {
+    declarationStatusLabel,
     form104DrilldownRoute,
     form104Kpis,
     form104LineState,
@@ -147,5 +148,21 @@ describe('formatPercent', () => {
         expect(formatPercent('0.166667')).toBe('16,67 %');
         expect(formatFactor(null)).toBe('—');
         expect(formatPercent('abc')).toBe('abc');
+    });
+});
+
+describe('declarationStatusLabel', () => {
+    it('traduce los estados del ciclo de vida al español', () => {
+        expect(declarationStatusLabel('draft')).toBe('Borrador');
+        expect(declarationStatusLabel('in_review')).toBe('En revisión');
+        expect(declarationStatusLabel('approved')).toBe('Aprobada');
+        expect(declarationStatusLabel('filed')).toBe('Presentada');
+        expect(declarationStatusLabel('superseded')).toBe('Reemplazada');
+    });
+
+    it('tolera estados desconocidos y vacíos', () => {
+        expect(declarationStatusLabel('archived')).toBe('archived');
+        expect(declarationStatusLabel(null)).toBe('—');
+        expect(declarationStatusLabel('')).toBe('—');
     });
 });

@@ -340,7 +340,7 @@ describe("Form104Page", () => {
     const wrapper = mountPage(router, pinia);
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(wrapper.text()).toContain("Borrador guardado · versión 1");
+    expect(wrapper.text()).toContain("Declaración guardada · versión 1");
     expect(wrapper.text()).toContain("Guardar borrador");
   });
 
@@ -401,6 +401,12 @@ describe("Form104Page", () => {
     expect(wrapper.text()).toContain("Solicitar cambios");
     expect(wrapper.text()).toContain("Motivo del cambio");
     expect(wrapper.text()).toContain("Se corrigió una retención.");
+    // El historial usa el diccionario en español, sin identificadores crudos.
+    expect(wrapper.text()).toContain("Borrador → En revisión");
+    expect(wrapper.text()).not.toContain("in_review");
+    // El resumen de la empresa y el período queda fijo bajo la cabecera.
+    expect(wrapper.find("article.sticky").exists()).toBe(true);
+    expect(wrapper.text()).toContain("IVA del período con los casilleros del formulario oficial del SRI.");
   });
 
   it("avisa de los hallazgos abiertos que bloquean el cierre", async () => {

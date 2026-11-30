@@ -34,6 +34,28 @@ export const form104StateLabels: Record<Form104LineState, string> = {
     unavailable: 'Pendiente',
 };
 
+/**
+ * Etiquetas del ciclo de vida de la declaración (F5-05).
+ *
+ * La API devuelve los estados como identificadores en inglés; la UI siempre
+ * los muestra en español.
+ */
+export const declarationStatusLabels: Record<string, string> = {
+    draft: 'Borrador',
+    in_review: 'En revisión',
+    approved: 'Aprobada',
+    filed: 'Presentada',
+    superseded: 'Reemplazada',
+};
+
+export function declarationStatusLabel(status: string | null | undefined): string {
+    if (status === null || status === undefined || status === '') {
+        return '—';
+    }
+
+    return declarationStatusLabels[status] ?? status;
+}
+
 const form104StateColors: Record<Form104LineState, 'success' | 'neutral' | 'warning'> = {
     value: 'success',
     zero: 'neutral',

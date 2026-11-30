@@ -126,7 +126,8 @@ export const useForm104Store = defineStore('form_104', () => {
     const loading = ref(false);
     const recomputing = ref(false);
     const saving = ref(false);
-    const transitioning = ref(false);
+    const transitioningAction = ref<DeclarationTransition | null>(null);
+    const transitioning = computed(() => transitioningAction.value !== null);
     const error = ref<string | null>(null);
     const saveError = ref<string | null>(null);
     const lifecycleError = ref<string | null>(null);
@@ -239,7 +240,7 @@ export const useForm104Store = defineStore('form_104', () => {
         action: DeclarationTransition,
         body: { reason?: string; filed_reference?: string } = {},
     ): Promise<boolean> {
-        transitioning.value = true;
+        transitioningAction.value = action;
         lifecycleError.value = null;
 
         try {
@@ -263,7 +264,7 @@ export const useForm104Store = defineStore('form_104', () => {
 
             return false;
         } finally {
-            transitioning.value = false;
+            transitioningAction.value = null;
         }
     }
 
@@ -296,7 +297,7 @@ export const useForm104Store = defineStore('form_104', () => {
         loading.value = false;
         recomputing.value = false;
         saving.value = false;
-        transitioning.value = false;
+        transitioningAction.value = null;
     }
 
     return {
@@ -306,6 +307,7 @@ export const useForm104Store = defineStore('form_104', () => {
         recomputing,
         saving,
         transitioning,
+        transitioningAction,
         error,
         saveError,
         lifecycleError,

@@ -254,7 +254,32 @@ describe('useForm104Store', () => {
         );
         expect(store.declaration?.status).toBe('approved');
         expect(store.transitioning).toBe(false);
+        expect(store.transitioningAction).toBeNull();
         expect(store.lifecycleError).toBeNull();
+    });
+
+    it('expone la acción en curso para que solo su botón muestre el spinner (F5-05)', async () => {
+        let resolveRequest: (value: { data: { id: number; status: string } }) => void = () => {};
+
+        mockedPostJson.mockReturnValueOnce(
+            new Promise((resolve) => {
+                resolveRequest = resolve;
+            }),
+        );
+
+        const store = useForm104Store();
+        const pending = store.transitionDeclaration('company-1', 10, 'request-changes', {
+            reason: 'Falta una retención.',
+        });
+
+        expect(store.transitioningAction).toBe('request-changes');
+        expect(store.transitioning).toBe(true);
+
+        resolveRequest({ data: { id: 10, status: 'draft' } });
+        await expect(pending).resolves.toBe(true);
+
+        expect(store.transitioningAction).toBeNull();
+        expect(store.transitioning).toBe(false);
     });
 
     it('envía la referencia al registrar la presentación (F5-05)', async () => {

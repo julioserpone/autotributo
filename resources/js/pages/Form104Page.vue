@@ -9,7 +9,7 @@ import Form104SectionTable from '@/components/form104/Form104SectionTable.vue';
 import { useCompanyStore } from '@/stores/company';
 import { useForm104Store, type DeclarationTransition } from '@/stores/form104';
 import { formatCents, periodLabel, periodStatusColor, periodStatusLabel } from '@/lib/dashboard';
-import { form104Kpis, groupForm104Lines } from '@/lib/form104';
+import { declarationStatusLabel, form104Kpis, groupForm104Lines } from '@/lib/form104';
 
 /**
  * Vista del Formulario 104 (F4-09).
@@ -163,7 +163,6 @@ onMounted(async () => {
   <AppShell>
     <AppPage
       title="Formulario 104"
-      :description="`${periodTitle} · IVA del período con los casilleros del formulario oficial del SRI.`"
     >
       <template #actions>
         <UButton
@@ -248,8 +247,8 @@ onMounted(async () => {
           color="success"
           variant="soft"
           icon="i-lucide-save"
-          :title="`Borrador guardado · versión ${store.declaration.version}`"
-          :description="`Estado ${store.declaration.status}. Guardado el ${new Date(store.declaration.updated_at ?? store.declaration.created_at ?? '').toLocaleString('es-EC')}. Regenerarlo actualiza esta misma versión.`"
+          :title="`Declaración guardada · versión ${store.declaration.version}`"
+          :description="`Estado ${declarationStatusLabel(store.declaration.status)}. Guardado el ${new Date(store.declaration.updated_at ?? store.declaration.created_at ?? '').toLocaleString('es-EC')}. Regenerarlo actualiza esta misma versión.`"
         />
 
         <section
@@ -302,7 +301,7 @@ onMounted(async () => {
                 size="sm"
                 icon="i-lucide-send"
                 label="Enviar a revisión"
-                :loading="store.transitioning"
+                :loading="store.transitioningAction === 'submit'"
                 @click="move('submit')"
               />
               <template v-else-if="declaration.status === 'in_review'">
@@ -311,7 +310,7 @@ onMounted(async () => {
                   size="sm"
                   icon="i-lucide-check"
                   label="Aprobar"
-                  :loading="store.transitioning"
+                  :loading="store.transitioningAction === 'approve'"
                   @click="move('approve')"
                 />
                 <UButton
@@ -320,7 +319,7 @@ onMounted(async () => {
                   size="sm"
                   icon="i-lucide-undo-2"
                   label="Solicitar cambios"
-                  :loading="store.transitioning"
+                  :loading="store.transitioningAction === 'request-changes'"
                   @click="move('request-changes')"
                 />
               </template>
@@ -330,7 +329,7 @@ onMounted(async () => {
                 size="sm"
                 icon="i-lucide-file-check-2"
                 label="Registrar presentación"
-                :loading="store.transitioning"
+                :loading="store.transitioningAction === 'file'"
                 @click="move('file')"
               />
               <UBadge
@@ -393,10 +392,10 @@ onMounted(async () => {
               class="flex flex-wrap items-baseline gap-x-2 text-xs text-muted"
             >
               <span class="font-medium text-highlighted">
-                {{ event.to_status === 'draft' && event.from_status !== null ? 'Devuelta a borrador' : event.to_status }}
+                {{ event.to_status === 'draft' && event.from_status !== null ? 'Devuelta a borrador' : declarationStatusLabel(event.to_status) }}
               </span>
               <span v-if="event.from_status">
-                ({{ event.from_status }} → {{ event.to_status }})
+                ({{ declarationStatusLabel(event.from_status) }} → {{ declarationStatusLabel(event.to_status) }})
               </span>
               <span v-if="event.user_name">· {{ event.user_name }}</span>
               <span v-if="event.created_at">· {{ new Date(event.created_at).toLocaleString('es-EC') }}</span>
@@ -410,7 +409,7 @@ onMounted(async () => {
 
         <article
           v-if="draft"
-          class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-default bg-elevated/50 px-4 py-3"
+          class="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-default bg-default/95 px-4 py-3 shadow-sm backdrop-blur"
         >
           <div class="flex items-center gap-3">
             <UIcon
@@ -444,6 +443,10 @@ onMounted(async () => {
             </UBadge>
           </div>
         </article>
+
+        <p class="text-sm text-muted">
+          {{ periodTitle }} · IVA del período con los casilleros del formulario oficial del SRI.
+        </p>
 
         <p
           v-if="draft?.period.computed_at"
