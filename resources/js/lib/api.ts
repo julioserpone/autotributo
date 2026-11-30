@@ -62,6 +62,17 @@ async function toApiError(response: Response): Promise<ApiError> {
         // El cuerpo no es JSON; se conserva el mensaje genérico.
     }
 
+    // Un 5xx puede traer el `detail` de Laravel con SQL, rutas o trazas. El
+    // cliente nunca debe mostrar eso: se conserva el `problem` para depurar,
+    // pero el mensaje visible es siempre genérico.
+    if (response.status >= 500) {
+        return new ApiError(
+            response.status,
+            `La API respondió con estado ${response.status}. Intenta de nuevo en unos segundos.`,
+            problem,
+        );
+    }
+
     const message =
         problem?.detail ??
         (typeof problem?.['message'] === 'string' ? problem['message'] : undefined) ??

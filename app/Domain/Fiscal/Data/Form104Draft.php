@@ -77,4 +77,24 @@ final readonly class Form104Draft
         public array $findings,
         public array $official_form,
     ) {}
+
+    /**
+     * Representación serializable del borrador, usada por la API y como foto
+     * persistida de la declaración (F5-02).
+     *
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
+    {
+        return [
+            'company' => $this->company,
+            'period' => $this->period,
+            'status' => $this->status,
+            'lines' => $this->lines,
+            'proportionality' => $this->proportionality,
+            'previous_periods' => $this->previous_periods,
+            'findings' => $this->findings,
+            'official_form' => $this->official_form,
+        ];
+    }
 }

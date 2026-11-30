@@ -145,6 +145,13 @@ Route::middleware(['web', 'tenant.context', 'tenant.active', 'auth', '2fa.setup'
         Route::get('companies/{company}/form-104', [Form104Controller::class, 'show'])
             ->name('api.v1.companies.form-104.show');
 
+        // Declaración persistida y versionada del 104 (F5-02). El POST genera o
+        // regenera el borrador; el GET devuelve la última versión guardada.
+        Route::get('companies/{company}/form-104/declaration', [Form104Controller::class, 'declaration'])
+            ->name('api.v1.companies.form-104.declaration');
+        Route::post('companies/{company}/form-104', [Form104Controller::class, 'store'])
+            ->name('api.v1.companies.form-104.store');
+
         // Credenciales del portal SRI (F1-06). El secreto nunca se devuelve y
         // cada lectura o cambio queda auditado en `sri_credential_accesses`.
         Route::get('companies/{company}/credential', [SriCredentialController::class, 'show'])
