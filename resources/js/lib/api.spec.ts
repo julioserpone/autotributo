@@ -177,7 +177,28 @@ describe('lib/api', () => {
 
         expect(failure).toBeInstanceOf(ApiError);
         expect((failure as ApiError).status).toBe(500);
-        expect((failure as ApiError).message).toBe('La API respondió con estado 500.');
+        expect((failure as ApiError).message).toBe('La API respondió con estado 500. Intenta de nuevo en unos segundos.');
         expect((failure as ApiError).problem).toBeNull();
+    });
+
+    it('no expone detalles internos de un 500 aunque el cuerpo los traiga', async () => {
+        fetchMock.mockResolvedValueOnce(
+            jsonResponse(
+                {
+                    type: 'https://autotributo.com/problems/server-error',
+                    title: 'Server Error',
+                    detail: 'SQLSTATE[42P01]: Undefined table: relation "tax_declarations" does not exist',
+                },
+                500,
+            ),
+        );
+
+        const failure = await getJson('/api/v1/companies').catch((error: unknown) => error);
+
+        expect(failure).toBeInstanceOf(ApiError);
+        expect((failure as ApiError).message).toBe(
+            'La API respondió con estado 500. Intenta de nuevo en unos segundos.',
+        );
+        expect((failure as ApiError).message).not.toContain('SQLSTATE');
     });
 });

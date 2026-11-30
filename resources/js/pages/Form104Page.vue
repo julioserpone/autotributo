@@ -45,6 +45,23 @@ async function refresh(): Promise<void> {
     }
 
     await store.fetchDraft(companyId);
+    await store.fetchDeclaration(companyId);
+}
+
+/**
+ * F5-02: guarda el borrador como declaración versionada.
+ *
+ * El backend exige un período con agregados completos; si no lo está, la
+ * página muestra el motivo devuelto en `saveError`.
+ */
+async function saveDraft(): Promise<void> {
+    const companyId = companyStore.activeCompany?.id;
+
+    if (companyId === undefined || companyId === null) {
+        return;
+    }
+
+    await store.saveDraft(companyId);
 }
 
 /**
@@ -94,6 +111,17 @@ onMounted(async () => {
       :description="`${periodTitle} · IVA del período con los casilleros del formulario oficial del SRI.`"
     >
       <template #actions>
+        <UButton
+          color="primary"
+          variant="soft"
+          size="sm"
+          icon="i-lucide-save"
+          label="Guardar borrador"
+          class="h-8"
+          :loading="store.saving"
+          :disabled="!companyStore.hasCompany || !draft?.period.has_period || draft?.period.aggregation_status !== 'completed'"
+          @click="saveDraft"
+        />
         <UButton
           color="neutral"
           variant="outline"
@@ -149,6 +177,24 @@ onMounted(async () => {
           icon="i-lucide-file-pen-line"
           title="Borrador, no una declaración"
           :description="draft.status.notice"
+        />
+
+        <UAlert
+          v-if="store.saveError"
+          color="error"
+          variant="soft"
+          icon="i-lucide-triangle-alert"
+          title="No se pudo guardar el borrador"
+          :description="store.saveError"
+        />
+
+        <UAlert
+          v-if="store.declaration"
+          color="success"
+          variant="soft"
+          icon="i-lucide-save"
+          :title="`Borrador guardado · versión ${store.declaration.version}`"
+          :description="`Estado ${store.declaration.status}. Guardado el ${new Date(store.declaration.updated_at ?? store.declaration.created_at ?? '').toLocaleString('es-EC')}. Regenerarlo actualiza esta misma versión.`"
         />
 
         <article
