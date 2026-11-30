@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Fiscal\Exceptions;
+
+use App\Domain\Fiscal\Enums\DeclarationStatus;
+use RuntimeException;
+
+/**
+ * Violación del ciclo de vida de una declaración (F5-05).
+ *
+ * Cubre transiciones no permitidas, versiones nuevas sin motivo y cambios de
+ * contenido sobre una declaración bloqueada. `statusCode()` distingue el
+ * conflicto de estado (409) del dato faltante (422) para la API.
+ */
+final class DeclarationLifecycleViolation extends RuntimeException
+{
+    private function __construct(string $message, private readonly int $statusCode)
+    {
+        parent::__construct($message);
+    }
+
+    public static function invalidTransition(DeclarationStatus $from, DeclarationStatus $to): self
+    {
+        return new self(sprintf(
+            'No se puede pasar de «%s» a «%s».',
+            $from->label(),
+            $to->label(),
+        ), 409);
+    }
+
+    public static function reasonRequired(): self
+    {
+        return new self(
+            'Indica el motivo del cambio: una declaración aprobada o presentada no se modifica sin dejar rastro.',
+            422,
+        );
+    }
+
+    public static function referenceRequired(): self
+    {
+        return new self(
+            'Registra la referencia de la presentación (número de declaración o comprobante del SRI).',
+            422,
+        );
+    }
+
+    public static function immutable(DeclarationStatus $status): self
+    {
+        return new self(sprintf(
+            'La declaración está en estado «%s» y no admite cambios de contenido. Genera una versión nueva.',
+            $status->label(),
+        ), 409);
+    }
+
+    public function statusCode(): int
+    {
+        return $this->statusCode;
+    }
+}

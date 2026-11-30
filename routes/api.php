@@ -152,6 +152,17 @@ Route::middleware(['web', 'tenant.context', 'tenant.active', 'auth', '2fa.setup'
         Route::post('companies/{company}/form-104', [Form104Controller::class, 'store'])
             ->name('api.v1.companies.form-104.store');
 
+        // Ciclo de vida de la declaración (F5-05). Aprobar y presentar
+        // congelan el contenido; corregir exige una versión nueva con motivo.
+        Route::post('companies/{company}/form-104/{declaration}/submit', [Form104Controller::class, 'submit'])
+            ->name('api.v1.companies.form-104.submit');
+        Route::post('companies/{company}/form-104/{declaration}/request-changes', [Form104Controller::class, 'requestChanges'])
+            ->name('api.v1.companies.form-104.request-changes');
+        Route::post('companies/{company}/form-104/{declaration}/approve', [Form104Controller::class, 'approve'])
+            ->name('api.v1.companies.form-104.approve');
+        Route::post('companies/{company}/form-104/{declaration}/file', [Form104Controller::class, 'file'])
+            ->name('api.v1.companies.form-104.file');
+
         // Credenciales del portal SRI (F1-06). El secreto nunca se devuelve y
         // cada lectura o cambio queda auditado en `sri_credential_accesses`.
         Route::get('companies/{company}/credential', [SriCredentialController::class, 'show'])
