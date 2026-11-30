@@ -36,6 +36,7 @@ final class PersistForm104DeclarationRequest extends FormRequest
         return [
             'year' => ['required', 'integer', 'between:2000,2100'],
             'month' => ['required', 'integer', 'between:1,12'],
+            'reason' => ['nullable', 'string', 'max:500'],
         ];
     }
 }

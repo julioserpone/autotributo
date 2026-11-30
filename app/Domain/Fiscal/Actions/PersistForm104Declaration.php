@@ -6,45 +6,59 @@ namespace App\Domain\Fiscal\Actions;
 
 use App\Domain\Companies\Models\Company;
 use App\Domain\Fiscal\Data\Form104Draft;
+use App\Domain\Fiscal\Enums\DeclarationStatus;
+use App\Domain\Fiscal\Exceptions\DeclarationLifecycleViolation;
 use App\Domain\Fiscal\Exceptions\FiscalDeclarationNotReady;
+use App\Domain\Fiscal\Models\DeclarationStatusEvent;
 use App\Domain\Fiscal\Models\FiscalPeriod;
 use App\Domain\Fiscal\Models\TaxDeclaration;
+use App\Domain\Fiscal\Support\DeclarationChecksum;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Genera y persiste el borrador del Formulario 104 (F5-02).
+ * Genera y persiste el borrador del Formulario 104 (F5-02/F5-05).
  *
  * Reutiliza `BuildForm104Draft` para no duplicar el cálculo de los casilleros.
- * Un borrador existente se regenera en el mismo registro; si la última
- * generación ya estaba cerrada, se crea una versión nueva enlazada a la
- * anterior. No cierra el período ni cambia su estado: eso es F5-05.
+ * Mientras la última versión siga en borrador se regenera en el mismo
+ * registro; si ya está en revisión, aprobada o presentada se crea la versión
+ * siguiente, que exige motivo y deja la anterior en `superseded`.
+ *
+ * No cierra el período ni lo presenta ante el SRI: el ciclo de vida de la
+ * declaración vive en `TransitionDeclaration`.
  */
 final readonly class PersistForm104Declaration
 {
     public function __construct(private BuildForm104Draft $build) {}
 
-    public function handle(Company $company, User $user, int $year, int $month): TaxDeclaration
-    {
+    public function handle(
+        Company $company,
+        User $user,
+        int $year,
+        int $month,
+        ?string $reason = null,
+    ): TaxDeclaration {
         $draft = $this->build->handle($company, $year, $month);
 
         $this->assertReady($draft);
 
         $payload = $draft->toArray();
+        $checksum = DeclarationChecksum::of($payload);
 
-        return DB::transaction(function () use ($company, $user, $year, $month, $payload): TaxDeclaration {
+        return DB::transaction(function () use ($company, $user, $year, $month, $payload, $checksum, $reason): TaxDeclaration {
             $existingDraft = TaxDeclaration::query()
                 ->where('company_id', $company->id)
                 ->where('form_code', Form104Draft::FORM_CODE)
                 ->where('year', $year)
                 ->where('month', $month)
-                ->where('status', TaxDeclaration::STATUS_DRAFT)
+                ->where('status', DeclarationStatus::Draft->value)
                 ->lockForUpdate()
                 ->first();
 
             if ($existingDraft instanceof TaxDeclaration) {
                 $existingDraft->forceFill([
                     'payload' => $payload,
+                    'checksum' => $checksum,
                     'created_by' => $user->id,
                 ])->save();
 
@@ -57,22 +71,42 @@ final readonly class PersistForm104Declaration
                 ->where('year', $year)
                 ->where('month', $month)
                 ->orderByDesc('version')
+                ->lockForUpdate()
                 ->first();
+
+            $reason = $this->normalizeReason($reason);
+
+            if ($latest instanceof TaxDeclaration && $reason === null) {
+                throw DeclarationLifecycleViolation::reasonRequired();
+            }
 
             $version = $latest instanceof TaxDeclaration ? (int) $latest->version + 1 : 1;
 
-            return TaxDeclaration::query()->create([
+            $declaration = TaxDeclaration::query()->create([
                 'tenant_id' => $company->tenant_id,
                 'company_id' => $company->id,
                 'form_code' => Form104Draft::FORM_CODE,
                 'year' => $year,
                 'month' => $month,
                 'version' => $version,
-                'status' => TaxDeclaration::STATUS_DRAFT,
+                'status' => DeclarationStatus::Draft,
                 'payload' => $payload,
-                'previous_declaration_id' => $latest?->id,
+                'checksum' => $checksum,
+                'supersedes_id' => $latest?->id,
                 'created_by' => $user->id,
             ]);
+
+            $this->recordEvent($declaration, null, DeclarationStatus::Draft, $user, $reason);
+
+            if ($latest instanceof TaxDeclaration && $latest->status->isLocked()) {
+                $previousStatus = $latest->status;
+
+                $latest->forceFill(['status' => DeclarationStatus::Superseded])->save();
+
+                $this->recordEvent($latest, $previousStatus, DeclarationStatus::Superseded, $user, $reason);
+            }
+
+            return $declaration->refresh();
         });
     }
 
@@ -85,5 +119,29 @@ final readonly class PersistForm104Declaration
         if ($draft->period['aggregation_status'] !== FiscalPeriod::AGGREGATION_COMPLETED) {
             throw FiscalDeclarationNotReady::aggregationFailed($draft->period['aggregation_error']);
         }
+    }
+
+    private function normalizeReason(?string $reason): ?string
+    {
+        $trimmed = $reason === null ? '' : trim($reason);
+
+        return $trimmed === '' ? null : $trimmed;
+    }
+
+    private function recordEvent(
+        TaxDeclaration $declaration,
+        ?DeclarationStatus $from,
+        DeclarationStatus $to,
+        User $user,
+        ?string $reason,
+    ): void {
+        DeclarationStatusEvent::query()->create([
+            'tenant_id' => $declaration->tenant_id,
+            'tax_declaration_id' => $declaration->id,
+            'from_status' => $from,
+            'to_status' => $to,
+            'reason' => $reason,
+            'user_id' => $user->id,
+        ]);
     }
 }

@@ -4365,6 +4365,7 @@
             },
             "post": {
                 "operationId": "v1.companies.form-104.store",
+                "description": "Si la \u00faltima versi\u00f3n ya est\u00e1 en revisi\u00f3n, aprobada o presentada, el\ncuerpo debe traer `reason` y se crea la versi\u00f3n siguiente.",
                 "summary": "Genera y persiste el borrador del 104 para el per\u00edodo indicado",
                 "tags": [
                     "Form104"
@@ -4417,11 +4418,52 @@
                                                     "type": "integer"
                                                 },
                                                 "status": {
-                                                    "type": "string"
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "draft",
+                                                        "in_review",
+                                                        "approved",
+                                                        "filed",
+                                                        "superseded"
+                                                    ]
                                                 },
-                                                "previous_declaration_id": {
+                                                "status_label": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "Borrador",
+                                                        "En revisi\u00f3n",
+                                                        "Aprobada",
+                                                        "Presentada",
+                                                        "Reemplazada"
+                                                    ]
+                                                },
+                                                "checksum": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "supersedes_id": {
                                                     "type": [
                                                         "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "approved_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "filed_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "filed_reference": {
+                                                    "type": [
+                                                        "string",
                                                         "null"
                                                     ]
                                                 },
@@ -4443,6 +4485,63 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "history": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "from_status": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ],
+                                                                "enum": [
+                                                                    "draft",
+                                                                    "in_review",
+                                                                    "approved",
+                                                                    "filed",
+                                                                    "superseded",
+                                                                    null
+                                                                ]
+                                                            },
+                                                            "to_status": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "draft",
+                                                                    "in_review",
+                                                                    "approved",
+                                                                    "filed",
+                                                                    "superseded"
+                                                                ]
+                                                            },
+                                                            "reason": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "user_name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "created_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "from_status",
+                                                            "to_status",
+                                                            "reason",
+                                                            "user_name",
+                                                            "created_at"
+                                                        ]
+                                                    }
+                                                },
                                                 "payload": {
                                                     "type": "object",
                                                     "additionalProperties": {}
@@ -4455,10 +4554,16 @@
                                                 "month",
                                                 "version",
                                                 "status",
-                                                "previous_declaration_id",
+                                                "status_label",
+                                                "checksum",
+                                                "supersedes_id",
+                                                "approved_at",
+                                                "filed_at",
+                                                "filed_reference",
                                                 "locked_at",
                                                 "created_at",
                                                 "updated_at",
+                                                "history",
                                                 "payload"
                                             ]
                                         }
@@ -4466,6 +4571,16 @@
                                     "required": [
                                         "data"
                                     ]
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
                                 }
                             }
                         }
@@ -4557,11 +4672,52 @@
                                                     "type": "integer"
                                                 },
                                                 "status": {
-                                                    "type": "string"
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "draft",
+                                                        "in_review",
+                                                        "approved",
+                                                        "filed",
+                                                        "superseded"
+                                                    ]
                                                 },
-                                                "previous_declaration_id": {
+                                                "status_label": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "Borrador",
+                                                        "En revisi\u00f3n",
+                                                        "Aprobada",
+                                                        "Presentada",
+                                                        "Reemplazada"
+                                                    ]
+                                                },
+                                                "checksum": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "supersedes_id": {
                                                     "type": [
                                                         "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "approved_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "filed_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "filed_reference": {
+                                                    "type": [
+                                                        "string",
                                                         "null"
                                                     ]
                                                 },
@@ -4583,6 +4739,63 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "history": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "from_status": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ],
+                                                                "enum": [
+                                                                    "draft",
+                                                                    "in_review",
+                                                                    "approved",
+                                                                    "filed",
+                                                                    "superseded",
+                                                                    null
+                                                                ]
+                                                            },
+                                                            "to_status": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "draft",
+                                                                    "in_review",
+                                                                    "approved",
+                                                                    "filed",
+                                                                    "superseded"
+                                                                ]
+                                                            },
+                                                            "reason": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "user_name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "created_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "from_status",
+                                                            "to_status",
+                                                            "reason",
+                                                            "user_name",
+                                                            "created_at"
+                                                        ]
+                                                    }
+                                                },
                                                 "payload": {
                                                     "type": "object",
                                                     "additionalProperties": {}
@@ -4595,10 +4808,16 @@
                                                 "month",
                                                 "version",
                                                 "status",
-                                                "previous_declaration_id",
+                                                "status_label",
+                                                "checksum",
+                                                "supersedes_id",
+                                                "approved_at",
+                                                "filed_at",
+                                                "filed_reference",
                                                 "locked_at",
                                                 "created_at",
                                                 "updated_at",
+                                                "history",
                                                 "payload"
                                             ]
                                         }
@@ -4621,6 +4840,974 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/companies/{company}/form-104/{declaration}/submit": {
+            "post": {
+                "operationId": "v1.companies.form-104.submit",
+                "summary": "Env\u00eda el borrador a revisi\u00f3n",
+                "tags": [
+                    "Form104"
+                ],
+                "parameters": [
+                    {
+                        "name": "company",
+                        "in": "path",
+                        "required": true,
+                        "description": "The company public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "declaration",
+                        "in": "path",
+                        "required": true,
+                        "description": "The declaration ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DeclarationTransitionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "form_code": {
+                                                            "type": "string"
+                                                        },
+                                                        "year": {
+                                                            "type": "integer"
+                                                        },
+                                                        "month": {
+                                                            "type": "integer"
+                                                        },
+                                                        "version": {
+                                                            "type": "integer"
+                                                        },
+                                                        "status": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "draft",
+                                                                "in_review",
+                                                                "approved",
+                                                                "filed",
+                                                                "superseded"
+                                                            ]
+                                                        },
+                                                        "status_label": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "Borrador",
+                                                                "En revisi\u00f3n",
+                                                                "Aprobada",
+                                                                "Presentada",
+                                                                "Reemplazada"
+                                                            ]
+                                                        },
+                                                        "checksum": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "supersedes_id": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "approved_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "filed_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "filed_reference": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "locked_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "created_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "updated_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "history": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "from_status": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "enum": [
+                                                                            "draft",
+                                                                            "in_review",
+                                                                            "approved",
+                                                                            "filed",
+                                                                            "superseded",
+                                                                            null
+                                                                        ]
+                                                                    },
+                                                                    "to_status": {
+                                                                        "type": "string",
+                                                                        "enum": [
+                                                                            "draft",
+                                                                            "in_review",
+                                                                            "approved",
+                                                                            "filed",
+                                                                            "superseded"
+                                                                        ]
+                                                                    },
+                                                                    "reason": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "user_name": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "created_at": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "from_status",
+                                                                    "to_status",
+                                                                    "reason",
+                                                                    "user_name",
+                                                                    "created_at"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "payload": {
+                                                            "type": "object",
+                                                            "additionalProperties": {}
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "form_code",
+                                                        "year",
+                                                        "month",
+                                                        "version",
+                                                        "status",
+                                                        "status_label",
+                                                        "checksum",
+                                                        "supersedes_id",
+                                                        "approved_at",
+                                                        "filed_at",
+                                                        "filed_reference",
+                                                        "locked_at",
+                                                        "created_at",
+                                                        "updated_at",
+                                                        "history",
+                                                        "payload"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        },
+                                        {
+                                            "type": "string"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/v1/companies/{company}/form-104/{declaration}/request-changes": {
+            "post": {
+                "operationId": "v1.companies.form-104.request-changes",
+                "summary": "Devuelve la declaraci\u00f3n a borrador (la revisi\u00f3n pide cambios)",
+                "tags": [
+                    "Form104"
+                ],
+                "parameters": [
+                    {
+                        "name": "company",
+                        "in": "path",
+                        "required": true,
+                        "description": "The company public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "declaration",
+                        "in": "path",
+                        "required": true,
+                        "description": "The declaration ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DeclarationTransitionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "form_code": {
+                                                            "type": "string"
+                                                        },
+                                                        "year": {
+                                                            "type": "integer"
+                                                        },
+                                                        "month": {
+                                                            "type": "integer"
+                                                        },
+                                                        "version": {
+                                                            "type": "integer"
+                                                        },
+                                                        "status": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "draft",
+                                                                "in_review",
+                                                                "approved",
+                                                                "filed",
+                                                                "superseded"
+                                                            ]
+                                                        },
+                                                        "status_label": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "Borrador",
+                                                                "En revisi\u00f3n",
+                                                                "Aprobada",
+                                                                "Presentada",
+                                                                "Reemplazada"
+                                                            ]
+                                                        },
+                                                        "checksum": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "supersedes_id": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "approved_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "filed_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "filed_reference": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "locked_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "created_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "updated_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "history": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "from_status": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "enum": [
+                                                                            "draft",
+                                                                            "in_review",
+                                                                            "approved",
+                                                                            "filed",
+                                                                            "superseded",
+                                                                            null
+                                                                        ]
+                                                                    },
+                                                                    "to_status": {
+                                                                        "type": "string",
+                                                                        "enum": [
+                                                                            "draft",
+                                                                            "in_review",
+                                                                            "approved",
+                                                                            "filed",
+                                                                            "superseded"
+                                                                        ]
+                                                                    },
+                                                                    "reason": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "user_name": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "created_at": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "from_status",
+                                                                    "to_status",
+                                                                    "reason",
+                                                                    "user_name",
+                                                                    "created_at"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "payload": {
+                                                            "type": "object",
+                                                            "additionalProperties": {}
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "form_code",
+                                                        "year",
+                                                        "month",
+                                                        "version",
+                                                        "status",
+                                                        "status_label",
+                                                        "checksum",
+                                                        "supersedes_id",
+                                                        "approved_at",
+                                                        "filed_at",
+                                                        "filed_reference",
+                                                        "locked_at",
+                                                        "created_at",
+                                                        "updated_at",
+                                                        "history",
+                                                        "payload"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        },
+                                        {
+                                            "type": "string"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/v1/companies/{company}/form-104/{declaration}/approve": {
+            "post": {
+                "operationId": "v1.companies.form-104.approve",
+                "summary": "Aprueba la declaraci\u00f3n; desde aqu\u00ed el contenido es inmutable",
+                "tags": [
+                    "Form104"
+                ],
+                "parameters": [
+                    {
+                        "name": "company",
+                        "in": "path",
+                        "required": true,
+                        "description": "The company public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "declaration",
+                        "in": "path",
+                        "required": true,
+                        "description": "The declaration ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DeclarationTransitionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "form_code": {
+                                                            "type": "string"
+                                                        },
+                                                        "year": {
+                                                            "type": "integer"
+                                                        },
+                                                        "month": {
+                                                            "type": "integer"
+                                                        },
+                                                        "version": {
+                                                            "type": "integer"
+                                                        },
+                                                        "status": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "draft",
+                                                                "in_review",
+                                                                "approved",
+                                                                "filed",
+                                                                "superseded"
+                                                            ]
+                                                        },
+                                                        "status_label": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "Borrador",
+                                                                "En revisi\u00f3n",
+                                                                "Aprobada",
+                                                                "Presentada",
+                                                                "Reemplazada"
+                                                            ]
+                                                        },
+                                                        "checksum": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "supersedes_id": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "approved_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "filed_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "filed_reference": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "locked_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "created_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "updated_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "history": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "from_status": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "enum": [
+                                                                            "draft",
+                                                                            "in_review",
+                                                                            "approved",
+                                                                            "filed",
+                                                                            "superseded",
+                                                                            null
+                                                                        ]
+                                                                    },
+                                                                    "to_status": {
+                                                                        "type": "string",
+                                                                        "enum": [
+                                                                            "draft",
+                                                                            "in_review",
+                                                                            "approved",
+                                                                            "filed",
+                                                                            "superseded"
+                                                                        ]
+                                                                    },
+                                                                    "reason": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "user_name": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "created_at": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "from_status",
+                                                                    "to_status",
+                                                                    "reason",
+                                                                    "user_name",
+                                                                    "created_at"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "payload": {
+                                                            "type": "object",
+                                                            "additionalProperties": {}
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "form_code",
+                                                        "year",
+                                                        "month",
+                                                        "version",
+                                                        "status",
+                                                        "status_label",
+                                                        "checksum",
+                                                        "supersedes_id",
+                                                        "approved_at",
+                                                        "filed_at",
+                                                        "filed_reference",
+                                                        "locked_at",
+                                                        "created_at",
+                                                        "updated_at",
+                                                        "history",
+                                                        "payload"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        },
+                                        {
+                                            "type": "string"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/v1/companies/{company}/form-104/{declaration}/file": {
+            "post": {
+                "operationId": "v1.companies.form-104.file",
+                "summary": "Registra la presentaci\u00f3n ante el SRI con su referencia",
+                "tags": [
+                    "Form104"
+                ],
+                "parameters": [
+                    {
+                        "name": "company",
+                        "in": "path",
+                        "required": true,
+                        "description": "The company public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "declaration",
+                        "in": "path",
+                        "required": true,
+                        "description": "The declaration ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DeclarationTransitionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "form_code": {
+                                                            "type": "string"
+                                                        },
+                                                        "year": {
+                                                            "type": "integer"
+                                                        },
+                                                        "month": {
+                                                            "type": "integer"
+                                                        },
+                                                        "version": {
+                                                            "type": "integer"
+                                                        },
+                                                        "status": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "draft",
+                                                                "in_review",
+                                                                "approved",
+                                                                "filed",
+                                                                "superseded"
+                                                            ]
+                                                        },
+                                                        "status_label": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "Borrador",
+                                                                "En revisi\u00f3n",
+                                                                "Aprobada",
+                                                                "Presentada",
+                                                                "Reemplazada"
+                                                            ]
+                                                        },
+                                                        "checksum": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "supersedes_id": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "approved_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "filed_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "filed_reference": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "locked_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "created_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "updated_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "history": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "from_status": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "enum": [
+                                                                            "draft",
+                                                                            "in_review",
+                                                                            "approved",
+                                                                            "filed",
+                                                                            "superseded",
+                                                                            null
+                                                                        ]
+                                                                    },
+                                                                    "to_status": {
+                                                                        "type": "string",
+                                                                        "enum": [
+                                                                            "draft",
+                                                                            "in_review",
+                                                                            "approved",
+                                                                            "filed",
+                                                                            "superseded"
+                                                                        ]
+                                                                    },
+                                                                    "reason": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "user_name": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "created_at": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "from_status",
+                                                                    "to_status",
+                                                                    "reason",
+                                                                    "user_name",
+                                                                    "created_at"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "payload": {
+                                                            "type": "object",
+                                                            "additionalProperties": {}
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "form_code",
+                                                        "year",
+                                                        "month",
+                                                        "version",
+                                                        "status",
+                                                        "status_label",
+                                                        "checksum",
+                                                        "supersedes_id",
+                                                        "approved_at",
+                                                        "filed_at",
+                                                        "filed_reference",
+                                                        "locked_at",
+                                                        "created_at",
+                                                        "updated_at",
+                                                        "history",
+                                                        "payload"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        },
+                                        {
+                                            "type": "string"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
                     }
                 }
             }
@@ -7510,6 +8697,27 @@
                 ],
                 "title": "CopyRetentionTableRequest"
             },
+            "DeclarationTransitionRequest": {
+                "type": "object",
+                "description": "Transici\u00f3n del ciclo de vida de una declaraci\u00f3n (F5-05).\n\nEl motivo solo es obligatorio al pedir cambios y la referencia al\npresentar; esa regla vive en la Action para que el mismo error aplique a\ncualquier cliente. Una declaraci\u00f3n de otro tenant responde 404.",
+                "properties": {
+                    "reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 500
+                    },
+                    "filed_reference": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 120
+                    }
+                },
+                "title": "DeclarationTransitionRequest"
+            },
             "ExpenseCategoryResource": {
                 "type": "object",
                 "properties": {
@@ -8278,6 +9486,13 @@
                         "type": "integer",
                         "minimum": 1,
                         "maximum": 12
+                    },
+                    "reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 500
                     }
                 },
                 "required": [

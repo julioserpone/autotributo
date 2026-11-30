@@ -42,7 +42,18 @@ export interface Form104OfficialSection {
     title: string;
 }
 
-/** Declaración persistida y versionada (F5-02). */
+/** Transición registrada del ciclo de vida (F5-05). */
+export interface DeclarationStatusEvent {
+    from_status: string | null;
+    to_status: string;
+    reason: string | null;
+    user_name: string | null;
+    created_at: string | null;
+}
+
+export type DeclarationTransition = 'submit' | 'request-changes' | 'approve' | 'file';
+
+/** Declaración persistida y versionada (F5-02/F5-05). */
 export interface Form104Declaration {
     id: number;
     form_code: string;
@@ -50,10 +61,16 @@ export interface Form104Declaration {
     month: number;
     version: number;
     status: string;
-    previous_declaration_id: number | null;
+    status_label: string;
+    checksum: string | null;
+    supersedes_id: number | null;
+    approved_at: string | null;
+    filed_at: string | null;
+    filed_reference: string | null;
     locked_at: string | null;
     created_at: string | null;
     updated_at: string | null;
+    history: DeclarationStatusEvent[];
     payload: Form104Draft;
 }
 
@@ -109,8 +126,11 @@ export const useForm104Store = defineStore('form_104', () => {
     const loading = ref(false);
     const recomputing = ref(false);
     const saving = ref(false);
+    const transitioningAction = ref<DeclarationTransition | null>(null);
+    const transitioning = computed(() => transitioningAction.value !== null);
     const error = ref<string | null>(null);
     const saveError = ref<string | null>(null);
+    const lifecycleError = ref<string | null>(null);
     const year = ref(new Date().getFullYear());
     const month = ref(new Date().getMonth() + 1);
 
@@ -176,19 +196,24 @@ export const useForm104Store = defineStore('form_104', () => {
     }
 
     /**
-     * F5-02: genera y guarda el borrador del 104 como declaración versionada.
+     * F5-02/F5-05: genera y guarda el borrador del 104 como declaración.
      *
-     * El backend rechaza (422) un período sin agregados completos; el error se
-     * expone en `saveError` para que la página lo muestre.
+     * El backend rechaza (422) un período sin agregados completos. Si la
+     * última versión ya está en revisión, aprobada o presentada, `reason` es
+     * obligatorio y se crea la versión siguiente.
      */
-    async function saveDraft(companyId: string): Promise<boolean> {
+    async function saveDraft(companyId: string, reason?: string): Promise<boolean> {
         saving.value = true;
         saveError.value = null;
 
         try {
             const response = await postJson<{ data: Form104Declaration }>(
                 `/api/v1/companies/${companyId}/form-104`,
-                { year: year.value, month: month.value },
+                {
+                    year: year.value,
+                    month: month.value,
+                    ...(reason !== undefined && reason.trim() !== '' ? { reason } : {}),
+                },
             );
 
             declaration.value = response.data;
@@ -200,6 +225,46 @@ export const useForm104Store = defineStore('form_104', () => {
             return false;
         } finally {
             saving.value = false;
+        }
+    }
+
+    /**
+     * F5-05: mueve la declaración por su ciclo de vida.
+     *
+     * `file` exige la referencia de la presentación; `request-changes` exige
+     * motivo. El error queda en `lifecycleError` para la página.
+     */
+    async function transitionDeclaration(
+        companyId: string,
+        declarationId: number,
+        action: DeclarationTransition,
+        body: { reason?: string; filed_reference?: string } = {},
+    ): Promise<boolean> {
+        transitioningAction.value = action;
+        lifecycleError.value = null;
+
+        try {
+            const response = await postJson<{ data: Form104Declaration }>(
+                `/api/v1/companies/${companyId}/form-104/${declarationId}/${action}`,
+                {
+                    ...(body.reason !== undefined && body.reason.trim() !== '' ? { reason: body.reason } : {}),
+                    ...(body.filed_reference !== undefined && body.filed_reference.trim() !== ''
+                        ? { filed_reference: body.filed_reference }
+                        : {}),
+                },
+            );
+
+            declaration.value = response.data;
+
+            return true;
+        } catch (caught: unknown) {
+            lifecycleError.value = caught instanceof Error
+                ? caught.message
+                : 'No se pudo cambiar el estado de la declaración.';
+
+            return false;
+        } finally {
+            transitioningAction.value = null;
         }
     }
 
@@ -228,9 +293,11 @@ export const useForm104Store = defineStore('form_104', () => {
         declaration.value = null;
         error.value = null;
         saveError.value = null;
+        lifecycleError.value = null;
         loading.value = false;
         recomputing.value = false;
         saving.value = false;
+        transitioningAction.value = null;
     }
 
     return {
@@ -239,8 +306,11 @@ export const useForm104Store = defineStore('form_104', () => {
         loading,
         recomputing,
         saving,
+        transitioning,
+        transitioningAction,
         error,
         saveError,
+        lifecycleError,
         year,
         month,
         lines,
@@ -253,6 +323,7 @@ export const useForm104Store = defineStore('form_104', () => {
         fetchDeclaration,
         recompute,
         saveDraft,
+        transitionDeclaration,
         setPeriod,
         reset,
     };

@@ -1,6 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { createPinia, setActivePinia } from "pinia";
+import { nextTick } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import Form104Page from "@/pages/Form104Page.vue";
@@ -318,10 +319,16 @@ describe("Form104Page", () => {
       month: 9,
       version: 1,
       status: "draft",
-      previous_declaration_id: null,
+      status_label: "Borrador",
+      checksum: "a".repeat(64),
+      supersedes_id: null,
+      approved_at: null,
+      filed_at: null,
+      filed_reference: null,
       locked_at: null,
       created_at: "2026-11-30T10:00:00Z",
       updated_at: "2026-11-30T10:00:00Z",
+      history: [],
       payload: draft(),
     } as never;
     vi.spyOn(store, "fetchDraft").mockResolvedValue(undefined);
@@ -334,8 +341,142 @@ describe("Form104Page", () => {
     const wrapper = mountPage(router, pinia);
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(wrapper.text()).toContain("Borrador guardado · versión 1");
+    expect(wrapper.text()).toContain("Declaración guardada · versión 1");
     expect(wrapper.text()).toContain("Guardar borrador");
+  });
+
+  it("acopla el resumen al scroll y lo devuelve a su tarjeta al volver arriba (F5-05)", async () => {
+    flags.hasCompany = true;
+    flags.activeCompany = { id: "company-1", legal_name: "ACME C.A." };
+
+    const store = useForm104Store();
+    store.setPeriod(2026, 9);
+    store.draft = draft() as never;
+    vi.spyOn(store, "fetchDraft").mockResolvedValue(undefined);
+    vi.spyOn(store, "fetchDeclaration").mockResolvedValue(undefined);
+
+    const router = buildRouter();
+    await router.push("/declarations/104");
+    await router.isReady();
+
+    const wrapper = mountPage(router, pinia);
+
+    const rect = (top: number) =>
+      ({
+        top,
+        bottom: top + 64,
+        left: 0,
+        right: 800,
+        width: 800,
+        height: 64,
+        x: 0,
+        y: top,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    const dispatchScroll = (element: Element): void => {
+      window.dispatchEvent(new Event("scroll"));
+
+      let node: Element | null = element.parentElement;
+
+      while (node !== null) {
+        node.dispatchEvent(new Event("scroll"));
+        node = node.parentElement;
+      }
+    };
+
+    // Sin scroll, el resumen conserva su tarjeta gris.
+    wrapper.find("article").element.getBoundingClientRect = () => rect(120);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const article = wrapper.find("article");
+    expect(article.exists()).toBe(true);
+    expect(article.classes()).toContain("bg-elevated/50");
+
+    article.element.getBoundingClientRect = () => rect(0);
+    dispatchScroll(article.element);
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+    await nextTick();
+
+    expect(wrapper.find("article").classes()).toContain("bg-elevated");
+    expect(wrapper.find("article").classes()).toContain("-mx-4");
+    expect(wrapper.find("article").classes()).toContain("-translate-y-4");
+    expect(wrapper.find("article").classes()).not.toContain("rounded-lg");
+
+    wrapper.find("article").element.getBoundingClientRect = () => rect(120);
+    dispatchScroll(wrapper.find("article").element);
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+    await nextTick();
+
+    expect(wrapper.find("article").classes()).toContain("bg-elevated/50");
+  });
+
+  it("muestra el ciclo de vida de la declaración (F5-05)", async () => {
+    flags.hasCompany = true;
+    flags.activeCompany = { id: "company-1", legal_name: "ACME C.A." };
+
+    const store = useForm104Store();
+    store.setPeriod(2026, 9);
+    store.draft = draft() as never;
+    store.declaration = {
+      id: 10,
+      form_code: "104",
+      year: 2026,
+      month: 9,
+      version: 2,
+      status: "in_review",
+      status_label: "En revisión",
+      checksum: "b".repeat(64),
+      supersedes_id: null,
+      approved_at: null,
+      filed_at: null,
+      filed_reference: null,
+      locked_at: null,
+      created_at: "2026-11-30T10:00:00Z",
+      updated_at: "2026-11-30T10:00:00Z",
+      history: [
+        {
+          from_status: null,
+          to_status: "draft",
+          reason: "Se corrigió una retención.",
+          user_name: "Contadora",
+          created_at: "2026-11-30T10:00:00Z",
+        },
+        {
+          from_status: "draft",
+          to_status: "in_review",
+          reason: null,
+          user_name: "Contadora",
+          created_at: "2026-11-30T11:00:00Z",
+        },
+      ],
+      payload: draft(),
+    } as never;
+    vi.spyOn(store, "fetchDraft").mockResolvedValue(undefined);
+    vi.spyOn(store, "fetchDeclaration").mockResolvedValue(undefined);
+
+    const router = buildRouter();
+    await router.push("/declarations/104");
+    await router.isReady();
+
+    const wrapper = mountPage(router, pinia);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(wrapper.text()).toContain("Ciclo de vida de la declaración");
+    expect(wrapper.text()).toContain("En revisión");
+    expect(wrapper.text()).toContain("Aprobar");
+    expect(wrapper.text()).toContain("Solicitar cambios");
+    expect(wrapper.text()).toContain("Motivo del cambio");
+    expect(wrapper.text()).toContain("Se corrigió una retención.");
+    // El historial usa el diccionario en español, sin identificadores crudos.
+    expect(wrapper.text()).toContain("Borrador → En revisión");
+    expect(wrapper.text()).not.toContain("in_review");
+    // El resumen de la empresa y el período queda fijo bajo la cabecera.
+    expect(wrapper.find("article.sticky").exists()).toBe(true);
+    expect(wrapper.text()).toContain("IVA del período con los casilleros del formulario oficial del SRI.");
+    // Los avisos van debajo del resumen, no encima.
+    const html = wrapper.html();
+    expect(html.indexOf("ACME C.A.")).toBeLessThan(html.indexOf("Borrador, no una declaración"));
   });
 
   it("avisa de los hallazgos abiertos que bloquean el cierre", async () => {

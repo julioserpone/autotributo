@@ -7,12 +7,17 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domain\Companies\Models\Company;
 use App\Domain\Fiscal\Actions\BuildForm104Draft;
 use App\Domain\Fiscal\Actions\PersistForm104Declaration;
+use App\Domain\Fiscal\Actions\TransitionDeclaration;
 use App\Domain\Fiscal\Data\Form104Draft;
+use App\Domain\Fiscal\Enums\DeclarationStatus;
+use App\Domain\Fiscal\Exceptions\DeclarationLifecycleViolation;
 use App\Domain\Fiscal\Exceptions\FiscalDeclarationNotReady;
+use App\Domain\Fiscal\Models\DeclarationStatusEvent;
 use App\Domain\Fiscal\Models\FormLine;
 use App\Domain\Fiscal\Models\TaxDeclaration;
 use App\Domain\Tenancy\Permissions\RolePermissions;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Fiscal\DeclarationTransitionRequest;
 use App\Http\Requests\Fiscal\PersistForm104DeclarationRequest;
 use App\Models\User;
 use App\Support\Http\ProblemDetails;
@@ -23,15 +28,16 @@ use Illuminate\Support\Facades\Gate;
 /**
  * Formulario 104.
  *
- * `GET` devuelve el borrador derivado de `period_aggregates` (F4-09) y `POST`
- * genera y persiste la declaración versionada (F5-02). El cierre del período,
- * el ciclo de vida y las exportaciones son de F5-05.
+ * `GET` devuelve el borrador recalculado desde `period_aggregates`; `POST`
+ * genera la declaración versionada (F5-02) y las rutas anidadas mueven su
+ * ciclo de vida (F5-05). La exportación y el cierre del período son de F5-08.
  */
 final class Form104Controller extends Controller
 {
     public function __construct(
         private readonly BuildForm104Draft $build,
         private readonly PersistForm104Declaration $persist,
+        private readonly TransitionDeclaration $transition,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -50,6 +56,9 @@ final class Form104Controller extends Controller
 
     /**
      * Genera y persiste el borrador del 104 para el período indicado.
+     *
+     * Si la última versión ya está en revisión, aprobada o presentada, el
+     * cuerpo debe traer `reason` y se crea la versión siguiente.
      */
     public function store(PersistForm104DeclarationRequest $request, Company $company): JsonResponse
     {
@@ -65,6 +74,7 @@ final class Form104Controller extends Controller
                 $user,
                 (int) $validated['year'],
                 (int) $validated['month'],
+                $validated['reason'] ?? null,
             );
         } catch (FiscalDeclarationNotReady $exception) {
             return ProblemDetails::make(
@@ -73,9 +83,43 @@ final class Form104Controller extends Controller
                 'El período no está listo',
                 $exception->getMessage(),
             );
+        } catch (DeclarationLifecycleViolation $exception) {
+            return $this->lifecycleProblem($exception);
         }
 
         return response()->json(['data' => $this->declarationPayload($declaration)], 201);
+    }
+
+    /**
+     * Envía el borrador a revisión.
+     */
+    public function submit(DeclarationTransitionRequest $request, Company $company, TaxDeclaration $declaration): JsonResponse
+    {
+        return $this->applyTransition($request, $company, $declaration, DeclarationStatus::InReview);
+    }
+
+    /**
+     * Devuelve la declaración a borrador (la revisión pide cambios).
+     */
+    public function requestChanges(DeclarationTransitionRequest $request, Company $company, TaxDeclaration $declaration): JsonResponse
+    {
+        return $this->applyTransition($request, $company, $declaration, DeclarationStatus::Draft);
+    }
+
+    /**
+     * Aprueba la declaración; desde aquí el contenido es inmutable.
+     */
+    public function approve(DeclarationTransitionRequest $request, Company $company, TaxDeclaration $declaration): JsonResponse
+    {
+        return $this->applyTransition($request, $company, $declaration, DeclarationStatus::Approved);
+    }
+
+    /**
+     * Registra la presentación ante el SRI con su referencia.
+     */
+    public function file(DeclarationTransitionRequest $request, Company $company, TaxDeclaration $declaration): JsonResponse
+    {
+        return $this->applyTransition($request, $company, $declaration, DeclarationStatus::Filed);
     }
 
     /**
@@ -107,6 +151,32 @@ final class Form104Controller extends Controller
                 ? $this->declarationPayload($declaration)
                 : null,
         ]);
+    }
+
+    private function applyTransition(
+        DeclarationTransitionRequest $request,
+        Company $company,
+        TaxDeclaration $declaration,
+        DeclarationStatus $target,
+    ): JsonResponse {
+        $user = $request->user();
+
+        abort_unless($user instanceof User, 401);
+
+        try {
+            $updated = $this->transition->handle(
+                $company,
+                $declaration,
+                $user,
+                $target,
+                $request->string('reason')->toString() ?: null,
+                $request->string('filed_reference')->toString() ?: null,
+            );
+        } catch (DeclarationLifecycleViolation $exception) {
+            return $this->lifecycleProblem($exception);
+        }
+
+        return response()->json(['data' => $this->declarationPayload($updated)]);
     }
 
     private function buildFor(Request $request, Company $company): JsonResponse
@@ -141,19 +211,46 @@ final class Form104Controller extends Controller
      */
     private function declarationPayload(TaxDeclaration $declaration): array
     {
+        $declaration->loadMissing('statusEvents.user');
+
         return [
             'id' => $declaration->id,
             'form_code' => $declaration->form_code,
             'year' => (int) $declaration->year,
             'month' => (int) $declaration->month,
             'version' => (int) $declaration->version,
-            'status' => $declaration->status,
-            'previous_declaration_id' => $declaration->previous_declaration_id,
+            'status' => $declaration->status->value,
+            'status_label' => $declaration->status->label(),
+            'checksum' => $declaration->checksum,
+            'supersedes_id' => $declaration->supersedes_id,
+            'approved_at' => $declaration->approved_at?->toIso8601String(),
+            'filed_at' => $declaration->filed_at?->toIso8601String(),
+            'filed_reference' => $declaration->filed_reference,
             'locked_at' => $declaration->locked_at?->toIso8601String(),
             'created_at' => $declaration->created_at?->toIso8601String(),
             'updated_at' => $declaration->updated_at?->toIso8601String(),
+            'history' => $declaration->statusEvents
+                ->map(static fn (DeclarationStatusEvent $event): array => [
+                    'from_status' => $event->from_status?->value,
+                    'to_status' => $event->to_status->value,
+                    'reason' => $event->reason,
+                    'user_name' => $event->user?->name,
+                    'created_at' => $event->created_at?->toIso8601String(),
+                ])
+                ->values()
+                ->all(),
             'payload' => $declaration->payload,
         ];
+    }
+
+    private function lifecycleProblem(DeclarationLifecycleViolation $exception): JsonResponse
+    {
+        return ProblemDetails::make(
+            $exception->statusCode(),
+            'declaration-lifecycle-violation',
+            'El ciclo de vida no permite esta acción',
+            $exception->getMessage(),
+        );
     }
 
     private function resolveCompany(Request $request): ?Company

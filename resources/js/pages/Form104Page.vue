@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import AppShell from '@/layouts/AppShell.vue';
 import AppPage from '@/components/layout/AppPage.vue';
@@ -7,9 +7,9 @@ import CompanyRequiredEmptyState from '@/components/companies/CompanyRequiredEmp
 import DashboardPeriodPicker from '@/components/dashboard/DashboardPeriodPicker.vue';
 import Form104SectionTable from '@/components/form104/Form104SectionTable.vue';
 import { useCompanyStore } from '@/stores/company';
-import { useForm104Store } from '@/stores/form104';
+import { useForm104Store, type DeclarationTransition } from '@/stores/form104';
 import { formatCents, periodLabel, periodStatusColor, periodStatusLabel } from '@/lib/dashboard';
-import { form104Kpis, groupForm104Lines } from '@/lib/form104';
+import { declarationStatusLabel, form104Kpis, groupForm104Lines } from '@/lib/form104';
 
 /**
  * Vista del Formulario 104 (F4-09).
@@ -35,6 +35,29 @@ const kpis = computed(() => (draft.value === null ? null : form104Kpis(draft.val
 const groups = computed(() => groupForm104Lines(store.lines, store.sections));
 const aggregationFailed = computed(() => draft.value?.period.aggregation_status === 'failed');
 
+const declaration = computed(() => store.declaration);
+/** Una declaración fuera de borrador no se regenera sin motivo (F5-05). */
+const requiresReason = computed(
+    () => declaration.value !== null && declaration.value.status !== 'draft',
+);
+const changeReason = ref('');
+const filedReference = ref('');
+
+const declarationColor = computed((): 'primary' | 'success' | 'info' | 'warning' | 'neutral' => {
+    switch (declaration.value?.status) {
+        case 'approved':
+            return 'success';
+        case 'filed':
+            return 'primary';
+        case 'in_review':
+            return 'warning';
+        case 'superseded':
+            return 'neutral';
+        default:
+            return 'info';
+    }
+});
+
 async function refresh(): Promise<void> {
     const companyId = companyStore.activeCompany?.id;
 
@@ -49,10 +72,10 @@ async function refresh(): Promise<void> {
 }
 
 /**
- * F5-02: guarda el borrador como declaración versionada.
+ * F5-02/F5-05: guarda el borrador como declaración versionada.
  *
- * El backend exige un período con agregados completos; si no lo está, la
- * página muestra el motivo devuelto en `saveError`.
+ * El backend exige un período con agregados completos; si la última versión
+ * ya está cerrada, pide el motivo y genera la versión siguiente.
  */
 async function saveDraft(): Promise<void> {
     const companyId = companyStore.activeCompany?.id;
@@ -61,7 +84,39 @@ async function saveDraft(): Promise<void> {
         return;
     }
 
-    await store.saveDraft(companyId);
+    if (requiresReason.value && changeReason.value.trim() === '') {
+        store.lifecycleError = 'Indica el motivo del cambio para generar una versión nueva.';
+
+        return;
+    }
+
+    const ok = await store.saveDraft(companyId, changeReason.value);
+
+    if (ok) {
+        changeReason.value = '';
+    }
+}
+
+/**
+ * F5-05: mueve la declaración por su ciclo de vida.
+ */
+async function move(action: DeclarationTransition): Promise<void> {
+    const companyId = companyStore.activeCompany?.id;
+
+    if (companyId === undefined || companyId === null || declaration.value === null) {
+        return;
+    }
+
+    const ok = await store.transitionDeclaration(companyId, declaration.value.id, action, {
+        reason: changeReason.value,
+        ...(action === 'file' ? { filed_reference: filedReference.value } : {}),
+    });
+
+    if (ok) {
+        changeReason.value = '';
+        filedReference.value = '';
+        await store.fetchDraft(companyId);
+    }
 }
 
 /**
@@ -88,6 +143,107 @@ function changePeriod(payload: { year: number; month: number }): void {
     store.setPeriod(payload.year, payload.month);
 }
 
+/**
+ * Resumen de empresa y período (F5-05).
+ *
+ * Se acopla bajo la cabecera de la página cuando el scroll lo alcanza: allí
+ * pierde los márgenes laterales y el redondeo, y pega con el contenedor; al
+ * volver arriba recupera su tarjeta gris original.
+ */
+const summary = ref<HTMLElement | null>(null);
+const pinned = ref(false);
+let scrollContainer: HTMLElement | null = null;
+let scrollTarget: HTMLElement | Window | null = null;
+/** Posición del bloque dentro del contenido desplazable, con el scroll arriba. */
+let restTop = 0;
+let frame = 0;
+
+function findScrollContainer(element: HTMLElement | null): HTMLElement | null {
+    let node = element?.parentElement ?? null;
+
+    while (node !== null) {
+        const overflow = getComputedStyle(node).overflowY;
+
+        if (overflow === 'auto' || overflow === 'scroll') {
+            return node;
+        }
+
+        node = node.parentElement;
+    }
+
+    return null;
+}
+
+function updatePinned(): void {
+    const element = summary.value;
+
+    if (element === null) {
+        pinned.value = false;
+
+        return;
+    }
+
+    if (scrollContainer === null) {
+        pinned.value = element.getBoundingClientRect().top <= 1;
+
+        return;
+    }
+
+    if (scrollContainer.scrollTop <= 0) {
+        pinned.value = false;
+        restTop = Math.max(
+            0,
+            element.getBoundingClientRect().top - scrollContainer.getBoundingClientRect().top,
+        );
+
+        return;
+    }
+
+    // Acoplado cuando el scroll ya recorrió el espacio que había sobre el bloque.
+    pinned.value = scrollContainer.scrollTop >= restTop - 1;
+}
+
+function onScroll(): void {
+    if (frame !== 0) {
+        return;
+    }
+
+    frame = requestAnimationFrame(() => {
+        frame = 0;
+        updatePinned();
+    });
+}
+
+function bindScrollListener(): void {
+    scrollTarget?.removeEventListener('scroll', onScroll);
+    scrollContainer = findScrollContainer(summary.value);
+    scrollTarget = scrollContainer ?? window;
+    scrollTarget.addEventListener('scroll', onScroll, { passive: true });
+    updatePinned();
+}
+
+watch(summary, () => bindScrollListener());
+
+onMounted(async () => {
+    window.addEventListener('resize', onScroll, { passive: true });
+
+    if (!companyStore.loaded) {
+        await companyStore.fetchCompanies();
+    }
+
+    await refresh();
+    bindScrollListener();
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('resize', onScroll);
+    scrollTarget?.removeEventListener('scroll', onScroll);
+
+    if (frame !== 0) {
+        cancelAnimationFrame(frame);
+    }
+});
+
 watch(
     () => [companyStore.activeCompany?.id, store.year, store.month],
     () => {
@@ -108,7 +264,6 @@ onMounted(async () => {
   <AppShell>
     <AppPage
       title="Formulario 104"
-      :description="`${periodTitle} · IVA del período con los casilleros del formulario oficial del SRI.`"
     >
       <template #actions>
         <UButton
@@ -116,7 +271,7 @@ onMounted(async () => {
           variant="soft"
           size="sm"
           icon="i-lucide-save"
-          label="Guardar borrador"
+          :label="requiresReason ? 'Guardar nueva versión' : 'Guardar borrador'"
           class="h-8"
           :loading="store.saving"
           :disabled="!companyStore.hasCompany || !draft?.period.has_period || draft?.period.aggregation_status !== 'completed'"
@@ -151,6 +306,57 @@ onMounted(async () => {
       />
 
       <template v-else>
+        <article
+          v-if="draft"
+          ref="summary"
+          class="relative sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border border-default px-4 py-3 transition-all duration-200 ease-out"
+          :class="pinned
+            ? '-mx-4 -translate-y-4 border-x-0 border-t-0 bg-elevated shadow-sm sm:-mx-6 sm:-translate-y-6'
+            : 'rounded-lg bg-elevated/50'"
+        >
+          <div class="flex items-center gap-3">
+            <UIcon
+              name="i-lucide-building-2"
+              class="size-5 text-muted"
+            />
+            <div>
+              <p class="text-sm font-medium text-highlighted">
+                {{ draft.company.legal_name }}
+              </p>
+              <p class="font-mono text-2xs text-muted">
+                RUC {{ draft.company.ruc }} · Formulario {{ draft.period.form_code }} ({{ draft.period.resolution }})
+              </p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs text-muted">
+            <DashboardPeriodPicker
+              :year="draft.period.year"
+              :month="draft.period.month"
+              :loading="store.loading"
+              @change-period="changePeriod"
+            />
+            <UBadge
+              :color="statusColor"
+              variant="subtle"
+              size="md"
+              class="gap-1.5 font-medium"
+            >
+              <span class="size-1.5 rounded-full bg-current" />
+              {{ statusLabel }}
+            </UBadge>
+          </div>
+
+          <div
+            v-if="pinned"
+            class="pointer-events-none absolute inset-x-0 top-full h-6 bg-gradient-to-b from-elevated to-transparent"
+          />
+        </article>
+
+
+        <p class="text-sm text-muted">
+          {{ periodTitle }} · IVA del período con los casilleros del formulario oficial del SRI.
+        </p>
+
         <UAlert
           v-if="store.error"
           color="error"
@@ -193,46 +399,166 @@ onMounted(async () => {
           color="success"
           variant="soft"
           icon="i-lucide-save"
-          :title="`Borrador guardado · versión ${store.declaration.version}`"
-          :description="`Estado ${store.declaration.status}. Guardado el ${new Date(store.declaration.updated_at ?? store.declaration.created_at ?? '').toLocaleString('es-EC')}. Regenerarlo actualiza esta misma versión.`"
+          :title="`Declaración guardada · versión ${store.declaration.version}`"
+          :description="`Estado ${declarationStatusLabel(store.declaration.status)}. Guardado el ${new Date(store.declaration.updated_at ?? store.declaration.created_at ?? '').toLocaleString('es-EC')}. Regenerarlo actualiza esta misma versión.`"
         />
 
-        <article
-          v-if="draft"
-          class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-default bg-elevated/50 px-4 py-3"
+        <section
+          v-if="declaration"
+          class="rounded-lg border border-default bg-elevated/50 p-4"
         >
-          <div class="flex items-center gap-3">
-            <UIcon
-              name="i-lucide-building-2"
-              class="size-5 text-muted"
-            />
+          <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p class="text-sm font-medium text-highlighted">
-                {{ draft.company.legal_name }}
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-sm font-medium text-highlighted">
+                  Ciclo de vida de la declaración
+                </h2>
+                <UBadge
+                  :color="declarationColor"
+                  variant="subtle"
+                  size="sm"
+                >
+                  {{ declaration.status_label }}
+                </UBadge>
+                <span class="text-2xs text-muted">Versión {{ declaration.version }}</span>
+              </div>
+              <p
+                v-if="declaration.checksum"
+                class="mt-1 font-mono text-2xs text-dimmed"
+              >
+                Huella {{ declaration.checksum.slice(0, 16) }}…
               </p>
-              <p class="font-mono text-2xs text-muted">
-                RUC {{ draft.company.ruc }} · Formulario {{ draft.period.form_code }} ({{ draft.period.resolution }})
+              <p
+                v-if="declaration.status === 'filed' && declaration.filed_at"
+                class="mt-1 text-xs text-muted"
+              >
+                Presentada el {{ new Date(declaration.filed_at).toLocaleString('es-EC') }}
+                <template v-if="declaration.filed_reference">
+                  · referencia {{ declaration.filed_reference }}
+                </template>
+              </p>
+              <p
+                v-else-if="declaration.status === 'approved' && declaration.approved_at"
+                class="mt-1 text-xs text-muted"
+              >
+                Aprobada el {{ new Date(declaration.approved_at).toLocaleString('es-EC') }}. Su contenido ya no se
+                puede modificar: un cambio genera una versión nueva.
               </p>
             </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <UButton
+                v-if="declaration.status === 'draft'"
+                color="primary"
+                size="sm"
+                icon="i-lucide-send"
+                label="Enviar a revisión"
+                :loading="store.transitioningAction === 'submit'"
+                @click="move('submit')"
+              />
+              <template v-else-if="declaration.status === 'in_review'">
+                <UButton
+                  color="success"
+                  size="sm"
+                  icon="i-lucide-check"
+                  label="Aprobar"
+                  :loading="store.transitioningAction === 'approve'"
+                  @click="move('approve')"
+                />
+                <UButton
+                  color="neutral"
+                  variant="outline"
+                  size="sm"
+                  icon="i-lucide-undo-2"
+                  label="Solicitar cambios"
+                  :loading="store.transitioningAction === 'request-changes'"
+                  @click="move('request-changes')"
+                />
+              </template>
+              <UButton
+                v-else-if="declaration.status === 'approved'"
+                color="primary"
+                size="sm"
+                icon="i-lucide-file-check-2"
+                label="Registrar presentación"
+                :loading="store.transitioningAction === 'file'"
+                @click="move('file')"
+              />
+              <UBadge
+                v-else-if="declaration.status === 'superseded'"
+                color="neutral"
+                variant="subtle"
+                size="sm"
+              >
+                Reemplazada por una versión posterior
+              </UBadge>
+            </div>
           </div>
-          <div class="flex flex-wrap items-center gap-3 text-xs text-muted">
-            <DashboardPeriodPicker
-              :year="draft.period.year"
-              :month="draft.period.month"
-              :loading="store.loading"
-              @change-period="changePeriod"
-            />
-            <UBadge
-              :color="statusColor"
-              variant="subtle"
-              size="md"
-              class="gap-1.5 font-medium"
+
+          <div
+            v-if="declaration.status !== 'draft'"
+            class="mt-4 grid gap-3 sm:grid-cols-2"
+          >
+            <UFormField
+              label="Motivo del cambio"
+              help="Obligatorio al generar una versión nueva o al solicitar cambios."
             >
-              <span class="size-1.5 rounded-full bg-current" />
-              {{ statusLabel }}
-            </UBadge>
+              <UInput
+                v-model="changeReason"
+                class="w-full"
+                placeholder="Ej.: se corrigió una retención del período"
+                maxlength="500"
+              />
+            </UFormField>
+            <UFormField
+              v-if="declaration.status === 'approved'"
+              label="Referencia de la presentación"
+              help="Número de declaración o comprobante del SRI."
+            >
+              <UInput
+                v-model="filedReference"
+                class="w-full"
+                placeholder="Ej.: 104-2026-09-000123"
+                maxlength="120"
+              />
+            </UFormField>
           </div>
-        </article>
+
+          <UAlert
+            v-if="store.lifecycleError"
+            color="error"
+            variant="soft"
+            icon="i-lucide-triangle-alert"
+            class="mt-3"
+            title="No se pudo cambiar el estado"
+            :description="store.lifecycleError"
+          />
+
+          <ol
+            v-if="declaration.history.length > 0"
+            class="mt-4 space-y-2 border-t border-default pt-3"
+          >
+            <li
+              v-for="(event, index) in declaration.history"
+              :key="`${event.to_status}-${index}`"
+              class="flex flex-wrap items-baseline gap-x-2 text-xs text-muted"
+            >
+              <span class="font-medium text-highlighted">
+                {{ event.to_status === 'draft' && event.from_status !== null ? 'Devuelta a borrador' : declarationStatusLabel(event.to_status) }}
+              </span>
+              <span v-if="event.from_status">
+                ({{ declarationStatusLabel(event.from_status) }} → {{ declarationStatusLabel(event.to_status) }})
+              </span>
+              <span v-if="event.user_name">· {{ event.user_name }}</span>
+              <span v-if="event.created_at">· {{ new Date(event.created_at).toLocaleString('es-EC') }}</span>
+              <span
+                v-if="event.reason"
+                class="basis-full text-dimmed"
+              >{{ event.reason }}</span>
+            </li>
+          </ol>
+        </section>
+
 
         <p
           v-if="draft?.period.computed_at"

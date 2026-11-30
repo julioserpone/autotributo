@@ -10,11 +10,12 @@ use App\Domain\Tenancy\Permissions\RolePermissions;
 use App\Models\User;
 
 /**
- * Acceso a las declaraciones tributarias (F5-02).
+ * Acceso y ciclo de vida de las declaraciones tributarias (F5-02/F5-05).
  *
  * Ver es de solo lectura para todos los roles con acceso a declaraciones;
- * generar o actualizar el borrador exige la habilidad de aprobación
- * (`owner` y `accountant`). El asistente no altera cifras fiscales.
+ * generar, enviar a revisión, aprobar y presentar exigen la habilidad de
+ * aprobación (`owner` y `accountant`). El asistente no altera cifras fiscales
+ * ni firma el ciclo de vida.
  */
 final class TaxDeclarationPolicy
 {
@@ -36,5 +37,10 @@ final class TaxDeclarationPolicy
     public function update(User $user, TaxDeclaration $declaration): bool
     {
         return $this->create($user) && RolePermissions::sameTenant($declaration);
+    }
+
+    public function transition(User $user, TaxDeclaration $declaration): bool
+    {
+        return $this->update($user, $declaration);
     }
 }

@@ -5,17 +5,22 @@ declare(strict_types=1);
 namespace App\Domain\Fiscal\Models;
 
 use App\Domain\Companies\Models\Company;
+use App\Domain\Fiscal\Enums\DeclarationStatus;
+use App\Domain\Fiscal\Exceptions\DeclarationLifecycleViolation;
 use App\Domain\Tenancy\Models\Concerns\BelongsToTenant;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
- * Declaración tributaria versionada (F5-02).
+ * Declaración tributaria versionada (F5-02 y F5-05).
  *
- * Guarda una foto del formulario calculado en `payload`. El estado y el
- * versionado se usan en F5-05 (ciclo de vida); en esta tarea solo se generan y
- * actualizan borradores (`draft`).
+ * Guarda una foto del formulario calculado en `payload` y su `checksum`. El
+ * ciclo de vida es `draft → in_review → approved → filed`; una declaración
+ * aprobada o presentada es inmutable y cualquier cambio genera la versión
+ * siguiente, enlazada por `supersedes_id`.
  *
  * @property int $id
  * @property int $tenant_id
@@ -24,21 +29,22 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $year
  * @property int $month
  * @property int $version
- * @property string $status
+ * @property DeclarationStatus $status
  * @property array<string, mixed> $payload
- * @property int|null $previous_declaration_id
+ * @property string|null $checksum
+ * @property int|null $supersedes_id
+ * @property int|null $created_by
+ * @property int|null $approved_by
+ * @property Carbon|null $approved_at
+ * @property Carbon|null $filed_at
+ * @property string|null $filed_reference
+ * @property Carbon|null $locked_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  */
 final class TaxDeclaration extends Model
 {
     use BelongsToTenant;
-
-    public const STATUS_DRAFT = 'draft';
-
-    public const STATUS_IN_REVIEW = 'in_review';
-
-    public const STATUS_APPROVED = 'approved';
-
-    public const STATUS_FILED = 'filed';
 
     protected $table = 'tax_declarations';
 
@@ -50,9 +56,39 @@ final class TaxDeclaration extends Model
         'year' => 'integer',
         'month' => 'integer',
         'version' => 'integer',
+        'status' => DeclarationStatus::class,
         'payload' => 'array',
+        'approved_at' => 'datetime',
+        'filed_at' => 'datetime',
         'locked_at' => 'datetime',
     ];
+
+    /**
+     * Una declaración aprobada o presentada solo puede cambiar de estado.
+     *
+     * El contenido (payload, huella, versión, período) queda congelado: la vía
+     * legítima para corregirlo es generar la versión siguiente.
+     */
+    protected static function booted(): void
+    {
+        self::updating(function (self $declaration): void {
+            $original = DeclarationStatus::from((string) $declaration->getRawOriginal('status'));
+
+            if (! $original->isLocked()) {
+                return;
+            }
+
+            $allowed = $original === DeclarationStatus::Approved
+                ? ['status', 'filed_at', 'filed_reference', 'updated_at']
+                : ['status', 'updated_at'];
+
+            $changed = array_diff(array_keys($declaration->getDirty()), $allowed);
+
+            if ($changed !== []) {
+                throw DeclarationLifecycleViolation::immutable($original);
+            }
+        });
+    }
 
     /**
      * @return BelongsTo<Company, $this>
@@ -65,9 +101,25 @@ final class TaxDeclaration extends Model
     /**
      * @return BelongsTo<TaxDeclaration, $this>
      */
-    public function previousDeclaration(): BelongsTo
+    public function supersedes(): BelongsTo
     {
-        return $this->belongsTo(self::class, 'previous_declaration_id');
+        return $this->belongsTo(self::class, 'supersedes_id');
+    }
+
+    /**
+     * @return HasMany<TaxDeclaration, $this>
+     */
+    public function supersededBy(): HasMany
+    {
+        return $this->hasMany(self::class, 'supersedes_id');
+    }
+
+    /**
+     * @return HasMany<DeclarationStatusEvent, $this>
+     */
+    public function statusEvents(): HasMany
+    {
+        return $this->hasMany(DeclarationStatusEvent::class, 'tax_declaration_id')->orderBy('id');
     }
 
     /**
@@ -76,5 +128,18 @@ final class TaxDeclaration extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function isEditable(): bool
+    {
+        return ! $this->status->isLocked();
     }
 }

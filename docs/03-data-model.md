@@ -307,24 +307,29 @@ Agregados materializados por período y dimensión:
 
 Unique `(fiscal_period_id, direction, document_type, tax_code, sri_percentage_code)`. Se recalculan completos (idempotente) cuando cambia un comprobante del período.
 
-### `declarations`
+### `tax_declarations`
+Implementada en F5-02/F5-05 como tabla del formulario 104 (el modelo sigue sirviendo a 103/102/101).
 | Columna | Tipo | Notas |
 |---|---|---|
-| id / public_id | | |
-| tenant_id / company_id / fiscal_period_id | FK | |
-| form_code | varchar(4) | `104`,`103`,`102`,`101` |
+| id | bigint | Sin `public_id`: el acceso siempre es por empresa y el scope de tenant |
+| tenant_id / company_id | FK | |
+| form_code | varchar(8) | `104` (103/102/101 se añaden en F5-03/F5-04) |
+| year / month | smallint / tinyint | Período declarado |
 | status | varchar(16) | `draft`,`in_review`,`approved`,`filed`,`superseded` |
 | version | smallint | 1..n |
-| totals | jsonb | Resumen para listados |
-| snapshot | jsonb | Entrada congelada del cálculo (auditoría) |
-| checksum | char(64) | Hash del snapshot + líneas |
-| supersedes_id | bigint null | |
-| created_by / approved_by / approved_at | | |
-| filed_at / filed_reference | | Presentación manual |
-| pdf_path / xlsx_path | varchar(512) | |
+| payload | jsonb | Foto del formulario calculado (`Form104Draft::toArray()`) |
+| checksum | char(64) | SHA-256 del `payload` con claves ordenadas (`DeclarationChecksum`) |
+| supersedes_id | bigint null | Versión anterior que reemplaza |
+| created_by / approved_by / approved_at | | Autoría y aprobación interna |
+| filed_at / filed_reference | | Presentación manual ante el SRI |
+| locked_at | timestamptz | Momento en que el contenido se congeló (aprobación) |
 | timestamps | | |
 
-Unique `(company_id, fiscal_period_id, form_code, version)`. Índice `(tenant_id, status)`.
+Unique `(tenant_id, company_id, form_code, year, month, version)`. Índices `(tenant_id, company_id, form_code, year, month)` y `(tenant_id, status)`. `pdf_path`/`xlsx_path` llegan con F5-08.
+
+### `declaration_status_events`
+Registro append-only de cada transición del ciclo de vida:
+`id`, `tenant_id`, `tax_declaration_id`, `from_status` null, `to_status`, `reason` null (obligatorio al devolver a borrador), `user_id` null, `created_at`. Índice `(tax_declaration_id, created_at)`. Es la evidencia de quién aprobó, presentó o pidió cambios y con qué motivo; no se edita ni se borra.
 
 ### `declaration_lines`
 `id`, `tenant_id`, `declaration_id`, `line_code`, `section`, `label`, `value_cents`, `value_count`, `display_order`. Unique `(declaration_id, line_code)`.

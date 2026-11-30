@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domain\Companies\Models\Company;
 use App\Domain\Fiscal\Actions\SyncFiscalCatalogs;
+use App\Domain\Fiscal\Enums\DeclarationStatus;
 use App\Domain\Fiscal\Models\FiscalPeriod;
 use App\Domain\Fiscal\Models\PeriodAggregate;
 use App\Domain\Fiscal\Models\TaxDeclaration;
@@ -142,7 +143,7 @@ it('crea una versión nueva cuando la anterior ya no es un borrador', function (
         'year' => 2026,
         'month' => 9,
         'version' => 1,
-        'status' => TaxDeclaration::STATUS_APPROVED,
+        'status' => DeclarationStatus::Approved,
         'payload' => [],
         'locked_at' => now(),
     ]);
@@ -151,11 +152,38 @@ it('crea una versión nueva cuando la anterior ya no es un borrador', function (
         ->postJson('/api/v1/companies/'.$this->company->public_id.'/form-104', [
             'year' => 2026,
             'month' => 9,
+            'reason' => 'Se corrigió una factura de compras del período.',
         ]);
 
     $response->assertCreated()
         ->assertJsonPath('data.version', 2)
-        ->assertJsonPath('data.previous_declaration_id', $first->id);
+        ->assertJsonPath('data.supersedes_id', $first->id);
+
+    expect($first->refresh()->status)->toBe(DeclarationStatus::Superseded);
+});
+
+it('exige motivo para generar una versión nueva sobre una declaración cerrada', function (): void {
+    TaxDeclaration::query()->create([
+        'tenant_id' => $this->tenant->id,
+        'company_id' => $this->company->id,
+        'form_code' => '104',
+        'year' => 2026,
+        'month' => 9,
+        'version' => 1,
+        'status' => DeclarationStatus::Approved,
+        'payload' => [],
+        'locked_at' => now(),
+    ]);
+
+    $this->actingAs($this->owner)
+        ->postJson('/api/v1/companies/'.$this->company->public_id.'/form-104', [
+            'year' => 2026,
+            'month' => 9,
+        ])
+        ->assertStatus(422)
+        ->assertJsonPath('type', 'https://autotributo.com/problems/declaration-lifecycle-violation');
+
+    expect(TaxDeclaration::query()->count())->toBe(1);
 });
 
 it('rechaza generar el borrador cuando el período no tiene comprobantes', function (): void {
