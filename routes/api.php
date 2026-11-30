@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\FiscalCatalogController;
 use App\Http\Controllers\Api\V1\FiscalDocumentController;
 use App\Http\Controllers\Api\V1\FiscalFindingController;
 use App\Http\Controllers\Api\V1\FiscalSignoffController;
+use App\Http\Controllers\Api\V1\Form103Controller;
 use App\Http\Controllers\Api\V1\Form104Controller;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\InvitationController;
@@ -165,6 +166,22 @@ Route::middleware(['web', 'tenant.context', 'tenant.active', 'auth', '2fa.setup'
 
         Route::get('companies/{company}/form-104/{declaration}/reconciliation', [Form104Controller::class, 'reconciliation'])
             ->name('api.v1.companies.form-104.reconciliation');
+
+        // Formulario 103 (F5-03).
+        Route::get('companies/{company}/form-103', [Form103Controller::class, 'show'])
+            ->name('api.v1.companies.form-103.show');
+        Route::get('companies/{company}/form-103/declaration', [Form103Controller::class, 'declaration'])
+            ->name('api.v1.companies.form-103.declaration');
+        Route::post('companies/{company}/form-103', [Form103Controller::class, 'store'])
+            ->name('api.v1.companies.form-103.store');
+        Route::post('companies/{company}/form-103/{declaration}/submit', [Form103Controller::class, 'submit'])
+            ->name('api.v1.companies.form-103.submit');
+        Route::post('companies/{company}/form-103/{declaration}/request-changes', [Form103Controller::class, 'requestChanges'])
+            ->name('api.v1.companies.form-103.request-changes');
+        Route::post('companies/{company}/form-103/{declaration}/approve', [Form103Controller::class, 'approve'])
+            ->name('api.v1.companies.form-103.approve');
+        Route::post('companies/{company}/form-103/{declaration}/file', [Form103Controller::class, 'file'])
+            ->name('api.v1.companies.form-103.file');
 
         // Credenciales del portal SRI (F1-06). El secreto nunca se devuelve y
         // cada lectura o cambio queda auditado en `sri_credential_accesses`.
