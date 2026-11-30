@@ -172,10 +172,16 @@ describe('useForm104Store', () => {
                 month: 9,
                 version: 1,
                 status: 'draft',
-                previous_declaration_id: null,
+                status_label: 'Borrador',
+                checksum: 'a'.repeat(64),
+                supersedes_id: null,
+                approved_at: null,
+                filed_at: null,
+                filed_reference: null,
                 locked_at: null,
                 created_at: '2026-11-30T10:00:00Z',
                 updated_at: '2026-11-30T10:00:00Z',
+                history: [],
                 payload: payload.data,
             },
         });
@@ -192,6 +198,20 @@ describe('useForm104Store', () => {
         expect(store.declaration?.version).toBe(1);
         expect(store.saving).toBe(false);
         expect(store.saveError).toBeNull();
+    });
+
+    it('envía el motivo al generar una versión nueva (F5-05)', async () => {
+        mockedPostJson.mockResolvedValueOnce({ data: { id: 11 } });
+
+        const store = useForm104Store();
+        store.setPeriod(2026, 9);
+
+        await store.saveDraft('company-1', '  Se corrigió una retención.  ');
+
+        expect(mockedPostJson).toHaveBeenCalledWith(
+            '/api/v1/companies/company-1/form-104',
+            { year: 2026, month: 9, reason: '  Se corrigió una retención.  ' },
+        );
     });
 
     it('expone el error cuando el período no está listo para guardar', async () => {
@@ -217,5 +237,49 @@ describe('useForm104Store', () => {
             '/api/v1/companies/company-1/form-104/declaration?year=2026&month=9',
         );
         expect(store.declaration).toBeNull();
+    });
+
+    it('mueve la declaración por su ciclo de vida (F5-05)', async () => {
+        mockedPostJson.mockResolvedValueOnce({
+            data: { id: 10, status: 'approved', status_label: 'Aprobada', history: [] },
+        });
+
+        const store = useForm104Store();
+
+        await expect(store.transitionDeclaration('company-1', 10, 'approve')).resolves.toBe(true);
+
+        expect(mockedPostJson).toHaveBeenCalledWith(
+            '/api/v1/companies/company-1/form-104/10/approve',
+            {},
+        );
+        expect(store.declaration?.status).toBe('approved');
+        expect(store.transitioning).toBe(false);
+        expect(store.lifecycleError).toBeNull();
+    });
+
+    it('envía la referencia al registrar la presentación (F5-05)', async () => {
+        mockedPostJson.mockResolvedValueOnce({ data: { id: 10, status: 'filed' } });
+
+        const store = useForm104Store();
+
+        await store.transitionDeclaration('company-1', 10, 'file', {
+            filed_reference: '104-2026-09-000123',
+        });
+
+        expect(mockedPostJson).toHaveBeenCalledWith(
+            '/api/v1/companies/company-1/form-104/10/file',
+            { filed_reference: '104-2026-09-000123' },
+        );
+    });
+
+    it('expone el error de una transición no permitida (F5-05)', async () => {
+        mockedPostJson.mockRejectedValueOnce(new Error('No se puede pasar de «Borrador» a «Aprobada».'));
+
+        const store = useForm104Store();
+
+        await expect(store.transitionDeclaration('company-1', 10, 'approve')).resolves.toBe(false);
+
+        expect(store.lifecycleError).toBe('No se puede pasar de «Borrador» a «Aprobada».');
+        expect(store.transitioning).toBe(false);
     });
 });

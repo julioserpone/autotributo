@@ -318,10 +318,16 @@ describe("Form104Page", () => {
       month: 9,
       version: 1,
       status: "draft",
-      previous_declaration_id: null,
+      status_label: "Borrador",
+      checksum: "a".repeat(64),
+      supersedes_id: null,
+      approved_at: null,
+      filed_at: null,
+      filed_reference: null,
       locked_at: null,
       created_at: "2026-11-30T10:00:00Z",
       updated_at: "2026-11-30T10:00:00Z",
+      history: [],
       payload: draft(),
     } as never;
     vi.spyOn(store, "fetchDraft").mockResolvedValue(undefined);
@@ -336,6 +342,65 @@ describe("Form104Page", () => {
 
     expect(wrapper.text()).toContain("Borrador guardado · versión 1");
     expect(wrapper.text()).toContain("Guardar borrador");
+  });
+
+  it("muestra el ciclo de vida de la declaración (F5-05)", async () => {
+    flags.hasCompany = true;
+    flags.activeCompany = { id: "company-1", legal_name: "ACME C.A." };
+
+    const store = useForm104Store();
+    store.setPeriod(2026, 9);
+    store.draft = draft() as never;
+    store.declaration = {
+      id: 10,
+      form_code: "104",
+      year: 2026,
+      month: 9,
+      version: 2,
+      status: "in_review",
+      status_label: "En revisión",
+      checksum: "b".repeat(64),
+      supersedes_id: null,
+      approved_at: null,
+      filed_at: null,
+      filed_reference: null,
+      locked_at: null,
+      created_at: "2026-11-30T10:00:00Z",
+      updated_at: "2026-11-30T10:00:00Z",
+      history: [
+        {
+          from_status: null,
+          to_status: "draft",
+          reason: "Se corrigió una retención.",
+          user_name: "Contadora",
+          created_at: "2026-11-30T10:00:00Z",
+        },
+        {
+          from_status: "draft",
+          to_status: "in_review",
+          reason: null,
+          user_name: "Contadora",
+          created_at: "2026-11-30T11:00:00Z",
+        },
+      ],
+      payload: draft(),
+    } as never;
+    vi.spyOn(store, "fetchDraft").mockResolvedValue(undefined);
+    vi.spyOn(store, "fetchDeclaration").mockResolvedValue(undefined);
+
+    const router = buildRouter();
+    await router.push("/declarations/104");
+    await router.isReady();
+
+    const wrapper = mountPage(router, pinia);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(wrapper.text()).toContain("Ciclo de vida de la declaración");
+    expect(wrapper.text()).toContain("En revisión");
+    expect(wrapper.text()).toContain("Aprobar");
+    expect(wrapper.text()).toContain("Solicitar cambios");
+    expect(wrapper.text()).toContain("Motivo del cambio");
+    expect(wrapper.text()).toContain("Se corrigió una retención.");
   });
 
   it("avisa de los hallazgos abiertos que bloquean el cierre", async () => {
