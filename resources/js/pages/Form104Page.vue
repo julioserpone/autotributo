@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import AppShell from '@/layouts/AppShell.vue';
 import AppPage from '@/components/layout/AppPage.vue';
@@ -143,6 +143,107 @@ function changePeriod(payload: { year: number; month: number }): void {
     store.setPeriod(payload.year, payload.month);
 }
 
+/**
+ * Resumen de empresa y período (F5-05).
+ *
+ * Se acopla bajo la cabecera de la página cuando el scroll lo alcanza: allí
+ * pierde los márgenes laterales y el redondeo, y pega con el contenedor; al
+ * volver arriba recupera su tarjeta gris original.
+ */
+const summary = ref<HTMLElement | null>(null);
+const pinned = ref(false);
+let scrollContainer: HTMLElement | null = null;
+let scrollTarget: HTMLElement | Window | null = null;
+/** Posición del bloque dentro del contenido desplazable, con el scroll arriba. */
+let restTop = 0;
+let frame = 0;
+
+function findScrollContainer(element: HTMLElement | null): HTMLElement | null {
+    let node = element?.parentElement ?? null;
+
+    while (node !== null) {
+        const overflow = getComputedStyle(node).overflowY;
+
+        if (overflow === 'auto' || overflow === 'scroll') {
+            return node;
+        }
+
+        node = node.parentElement;
+    }
+
+    return null;
+}
+
+function updatePinned(): void {
+    const element = summary.value;
+
+    if (element === null) {
+        pinned.value = false;
+
+        return;
+    }
+
+    if (scrollContainer === null) {
+        pinned.value = element.getBoundingClientRect().top <= 1;
+
+        return;
+    }
+
+    if (scrollContainer.scrollTop <= 0) {
+        pinned.value = false;
+        restTop = Math.max(
+            0,
+            element.getBoundingClientRect().top - scrollContainer.getBoundingClientRect().top,
+        );
+
+        return;
+    }
+
+    // Acoplado cuando el scroll ya recorrió el espacio que había sobre el bloque.
+    pinned.value = scrollContainer.scrollTop >= restTop - 1;
+}
+
+function onScroll(): void {
+    if (frame !== 0) {
+        return;
+    }
+
+    frame = requestAnimationFrame(() => {
+        frame = 0;
+        updatePinned();
+    });
+}
+
+function bindScrollListener(): void {
+    scrollTarget?.removeEventListener('scroll', onScroll);
+    scrollContainer = findScrollContainer(summary.value);
+    scrollTarget = scrollContainer ?? window;
+    scrollTarget.addEventListener('scroll', onScroll, { passive: true });
+    updatePinned();
+}
+
+watch(summary, () => bindScrollListener());
+
+onMounted(async () => {
+    window.addEventListener('resize', onScroll, { passive: true });
+
+    if (!companyStore.loaded) {
+        await companyStore.fetchCompanies();
+    }
+
+    await refresh();
+    bindScrollListener();
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('resize', onScroll);
+    scrollTarget?.removeEventListener('scroll', onScroll);
+
+    if (frame !== 0) {
+        cancelAnimationFrame(frame);
+    }
+});
+
 watch(
     () => [companyStore.activeCompany?.id, store.year, store.month],
     () => {
@@ -205,6 +306,57 @@ onMounted(async () => {
       />
 
       <template v-else>
+        <article
+          v-if="draft"
+          ref="summary"
+          class="relative sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border border-default px-4 py-3 transition-all duration-200 ease-out"
+          :class="pinned
+            ? '-mx-4 -translate-y-4 border-x-0 border-t-0 bg-elevated shadow-sm sm:-mx-6 sm:-translate-y-6'
+            : 'rounded-lg bg-elevated/50'"
+        >
+          <div class="flex items-center gap-3">
+            <UIcon
+              name="i-lucide-building-2"
+              class="size-5 text-muted"
+            />
+            <div>
+              <p class="text-sm font-medium text-highlighted">
+                {{ draft.company.legal_name }}
+              </p>
+              <p class="font-mono text-2xs text-muted">
+                RUC {{ draft.company.ruc }} · Formulario {{ draft.period.form_code }} ({{ draft.period.resolution }})
+              </p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs text-muted">
+            <DashboardPeriodPicker
+              :year="draft.period.year"
+              :month="draft.period.month"
+              :loading="store.loading"
+              @change-period="changePeriod"
+            />
+            <UBadge
+              :color="statusColor"
+              variant="subtle"
+              size="md"
+              class="gap-1.5 font-medium"
+            >
+              <span class="size-1.5 rounded-full bg-current" />
+              {{ statusLabel }}
+            </UBadge>
+          </div>
+
+          <div
+            v-if="pinned"
+            class="pointer-events-none absolute inset-x-0 top-full h-6 bg-gradient-to-b from-elevated to-transparent"
+          />
+        </article>
+
+
+        <p class="text-sm text-muted">
+          {{ periodTitle }} · IVA del período con los casilleros del formulario oficial del SRI.
+        </p>
+
         <UAlert
           v-if="store.error"
           color="error"
@@ -407,46 +559,6 @@ onMounted(async () => {
           </ol>
         </section>
 
-        <article
-          v-if="draft"
-          class="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-default bg-default/95 px-4 py-3 shadow-sm backdrop-blur"
-        >
-          <div class="flex items-center gap-3">
-            <UIcon
-              name="i-lucide-building-2"
-              class="size-5 text-muted"
-            />
-            <div>
-              <p class="text-sm font-medium text-highlighted">
-                {{ draft.company.legal_name }}
-              </p>
-              <p class="font-mono text-2xs text-muted">
-                RUC {{ draft.company.ruc }} · Formulario {{ draft.period.form_code }} ({{ draft.period.resolution }})
-              </p>
-            </div>
-          </div>
-          <div class="flex flex-wrap items-center gap-3 text-xs text-muted">
-            <DashboardPeriodPicker
-              :year="draft.period.year"
-              :month="draft.period.month"
-              :loading="store.loading"
-              @change-period="changePeriod"
-            />
-            <UBadge
-              :color="statusColor"
-              variant="subtle"
-              size="md"
-              class="gap-1.5 font-medium"
-            >
-              <span class="size-1.5 rounded-full bg-current" />
-              {{ statusLabel }}
-            </UBadge>
-          </div>
-        </article>
-
-        <p class="text-sm text-muted">
-          {{ periodTitle }} · IVA del período con los casilleros del formulario oficial del SRI.
-        </p>
 
         <p
           v-if="draft?.period.computed_at"
