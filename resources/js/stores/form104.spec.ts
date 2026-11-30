@@ -162,4 +162,60 @@ describe('useForm104Store', () => {
         expect(store.error).toBe('La agregación falló');
         expect(store.recomputing).toBe(false);
     });
+
+    it('guarda el borrador como declaración versionada (F5-02)', async () => {
+        mockedPostJson.mockResolvedValueOnce({
+            data: {
+                id: 10,
+                form_code: '104',
+                year: 2026,
+                month: 9,
+                version: 1,
+                status: 'draft',
+                previous_declaration_id: null,
+                locked_at: null,
+                created_at: '2026-11-30T10:00:00Z',
+                updated_at: '2026-11-30T10:00:00Z',
+                payload: payload.data,
+            },
+        });
+
+        const store = useForm104Store();
+        store.setPeriod(2026, 9);
+
+        await expect(store.saveDraft('company-1')).resolves.toBe(true);
+
+        expect(mockedPostJson).toHaveBeenCalledWith(
+            '/api/v1/companies/company-1/form-104',
+            { year: 2026, month: 9 },
+        );
+        expect(store.declaration?.version).toBe(1);
+        expect(store.saving).toBe(false);
+        expect(store.saveError).toBeNull();
+    });
+
+    it('expone el error cuando el período no está listo para guardar', async () => {
+        mockedPostJson.mockRejectedValueOnce(new Error('La agregación del período no está completa.'));
+
+        const store = useForm104Store();
+
+        await expect(store.saveDraft('company-1')).resolves.toBe(false);
+
+        expect(store.saveError).toBe('La agregación del período no está completa.');
+        expect(store.saving).toBe(false);
+    });
+
+    it('lee la última declaración guardada del período (F5-02)', async () => {
+        mockedGetJson.mockResolvedValueOnce({ data: null });
+
+        const store = useForm104Store();
+        store.setPeriod(2026, 9);
+
+        await store.fetchDeclaration('company-1');
+
+        expect(mockedGetJson).toHaveBeenCalledWith(
+            '/api/v1/companies/company-1/form-104/declaration?year=2026&month=9',
+        );
+        expect(store.declaration).toBeNull();
+    });
 });

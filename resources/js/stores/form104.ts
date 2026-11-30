@@ -42,6 +42,21 @@ export interface Form104OfficialSection {
     title: string;
 }
 
+/** Declaración persistida y versionada (F5-02). */
+export interface Form104Declaration {
+    id: number;
+    form_code: string;
+    year: number;
+    month: number;
+    version: number;
+    status: string;
+    previous_declaration_id: number | null;
+    locked_at: string | null;
+    created_at: string | null;
+    updated_at: string | null;
+    payload: Form104Draft;
+}
+
 export interface Form104Draft {
     company: {
         public_id: string;
@@ -90,9 +105,12 @@ export interface Form104Draft {
 
 export const useForm104Store = defineStore('form_104', () => {
     const draft = ref<Form104Draft | null>(null);
+    const declaration = ref<Form104Declaration | null>(null);
     const loading = ref(false);
     const recomputing = ref(false);
+    const saving = ref(false);
     const error = ref<string | null>(null);
+    const saveError = ref<string | null>(null);
     const year = ref(new Date().getFullYear());
     const month = ref(new Date().getMonth() + 1);
 
@@ -157,6 +175,49 @@ export const useForm104Store = defineStore('form_104', () => {
         }
     }
 
+    /**
+     * F5-02: genera y guarda el borrador del 104 como declaración versionada.
+     *
+     * El backend rechaza (422) un período sin agregados completos; el error se
+     * expone en `saveError` para que la página lo muestre.
+     */
+    async function saveDraft(companyId: string): Promise<boolean> {
+        saving.value = true;
+        saveError.value = null;
+
+        try {
+            const response = await postJson<{ data: Form104Declaration }>(
+                `/api/v1/companies/${companyId}/form-104`,
+                { year: year.value, month: month.value },
+            );
+
+            declaration.value = response.data;
+
+            return true;
+        } catch (caught: unknown) {
+            saveError.value = caught instanceof Error ? caught.message : 'No se pudo guardar el borrador del 104.';
+
+            return false;
+        } finally {
+            saving.value = false;
+        }
+    }
+
+    /** F5-02: lee la última declaración persistida del período. */
+    async function fetchDeclaration(companyId: string): Promise<void> {
+        try {
+            const response = await getJson<{ data: Form104Declaration | null }>(
+                `/api/v1/companies/${companyId}/form-104/declaration?year=${year.value}&month=${month.value}`,
+            );
+
+            declaration.value = response.data;
+        } catch {
+            // La declaración guardada es informativa: un fallo no impide ver el
+            // borrador recalculado.
+            declaration.value = null;
+        }
+    }
+
     function setPeriod(nextYear: number, nextMonth: number): void {
         year.value = nextYear;
         month.value = nextMonth;
@@ -164,16 +225,22 @@ export const useForm104Store = defineStore('form_104', () => {
 
     function reset(): void {
         draft.value = null;
+        declaration.value = null;
         error.value = null;
+        saveError.value = null;
         loading.value = false;
         recomputing.value = false;
+        saving.value = false;
     }
 
     return {
         draft,
+        declaration,
         loading,
         recomputing,
+        saving,
         error,
+        saveError,
         year,
         month,
         lines,
@@ -183,7 +250,9 @@ export const useForm104Store = defineStore('form_104', () => {
         computedFields,
         pendingFields,
         fetchDraft,
+        fetchDeclaration,
         recompute,
+        saveDraft,
         setPeriod,
         reset,
     };
