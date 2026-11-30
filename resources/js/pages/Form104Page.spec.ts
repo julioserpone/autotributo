@@ -280,6 +280,7 @@ describe("Form104Page", () => {
     store.draft = draft() as never;
 
     const fetchSpy = vi.spyOn(store, "fetchDraft").mockResolvedValue(undefined);
+    vi.spyOn(store, "fetchDeclaration").mockResolvedValue(undefined);
 
     const router = buildRouter();
     await router.push("/declarations/104");
@@ -303,6 +304,40 @@ describe("Form104Page", () => {
     expect(wrapper.text()).toContain("Ver comprobantes");
   });
 
+  it("muestra la versión guardada del borrador (F5-02)", async () => {
+    flags.hasCompany = true;
+    flags.activeCompany = { id: "company-1", legal_name: "ACME C.A." };
+
+    const store = useForm104Store();
+    store.setPeriod(2026, 9);
+    store.draft = draft() as never;
+    store.declaration = {
+      id: 10,
+      form_code: "104",
+      year: 2026,
+      month: 9,
+      version: 1,
+      status: "draft",
+      previous_declaration_id: null,
+      locked_at: null,
+      created_at: "2026-11-30T10:00:00Z",
+      updated_at: "2026-11-30T10:00:00Z",
+      payload: draft(),
+    } as never;
+    vi.spyOn(store, "fetchDraft").mockResolvedValue(undefined);
+    vi.spyOn(store, "fetchDeclaration").mockResolvedValue(undefined);
+
+    const router = buildRouter();
+    await router.push("/declarations/104");
+    await router.isReady();
+
+    const wrapper = mountPage(router, pinia);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(wrapper.text()).toContain("Borrador guardado · versión 1");
+    expect(wrapper.text()).toContain("Guardar borrador");
+  });
+
   it("avisa de los hallazgos abiertos que bloquean el cierre", async () => {
     flags.hasCompany = true;
     flags.activeCompany = { id: "company-1", legal_name: "ACME C.A." };
@@ -319,6 +354,7 @@ describe("Form104Page", () => {
       ],
     }) as never;
     vi.spyOn(store, "fetchDraft").mockResolvedValue(undefined);
+    vi.spyOn(store, "fetchDeclaration").mockResolvedValue(undefined);
 
     const router = buildRouter();
     await router.push("/declarations/104");
@@ -339,6 +375,7 @@ describe("Form104Page", () => {
       period: { ...draft().period, has_period: false, status: null },
     }) as never;
     vi.spyOn(store, "fetchDraft").mockResolvedValue(undefined);
+    vi.spyOn(store, "fetchDeclaration").mockResolvedValue(undefined);
 
     const router = buildRouter();
     await router.push("/declarations/104");
@@ -357,6 +394,7 @@ describe("Form104Page", () => {
     const store = useForm104Store();
     store.error = "No se pudo cargar el borrador del 104.";
     vi.spyOn(store, "fetchDraft").mockResolvedValue(undefined);
+    vi.spyOn(store, "fetchDeclaration").mockResolvedValue(undefined);
 
     const router = buildRouter();
     await router.push("/declarations/104");

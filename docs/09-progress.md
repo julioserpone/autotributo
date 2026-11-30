@@ -13,7 +13,7 @@
 | F2 · Ingesta SRI | Completado | 12/12 + F2-13 | F2-13 · Carga manual de XML (`US-14`) |
 | F3 · Motor fiscal + IA | En curso | 7/9 | F3-06 · Riesgos fiscales y hallazgos (#97) |
 | F4 · Frontend | En curso | 8/11 + F4-08b/F4-13 | F4-09 · Vista del Formulario 104 (estructura) |
-| F5 · Declaraciones | En curso | 2/9 + F5-01b | F5-07 · corrección implementada; validación integral pendiente |
+| F5 · Declaraciones | En curso | 3/9 + F5-01b | F5-02 · base del 104 persistida y versionada |
 | F6 · Hardening y beta | Pendiente | 0/8 | — |
 
 > El recuento usa las tareas de `docs/02-implementation-plan.md`. Las slices de F1-03 y F4-03 y las tareas nuevas (F1-03e/f/g, F2-13/14/15, F4-03a/b/c, F4-08b, F4-12, F4-13) se detallan abajo y no alteran el denominador de la fase.
@@ -99,7 +99,7 @@
 |---|---|---|---|
 | F3 · Motor fiscal + IA | F3-01…F3-09 | En curso (8/9) | P2 (F3-08 evaluación, bloqueada por dataset) · pendiente firma del contador |
 | F4 · Frontend | F4-01…F4-11 (+ F4-08b, F4-12, F4-13) | En curso (8/11 + F4-08b/F4-13) | P2 (F4-10/11/12) |
-| F5 · Declaraciones | F5-01…F5-09 | En curso (2/9 + F5-01b) | **P1.5:** F5-07 (agregados fiables) · P2: F5-02/F5-09; habilitado flujo de aprobación interna |
+| F5 · Declaraciones | F5-01…F5-09 | En curso (3/9 + F5-01b) | **P1:** F5-02 base completada · **P1.5:** F5-07 (validación integral) · P2: F5-02/F5-09 resto; habilitado flujo de aprobación interna |
 | F6 · Hardening y beta | F6-01…F6-08 | Pendiente | P3 (lanzamiento) |
 
 ## Registro de PRs recientes (2026-11-06 → 2026-11-23)
@@ -169,6 +169,7 @@
 |---|---|---|---|---|
 | F5-01 | Agregados por período | Completado | **P0** | `fiscal_periods`, `period_aggregates`, `ComputePeriodAggregates`, comando y endpoint. (#106) |
 | F5-01b | Dirección por RUC y datos de panel | Completado | **P1** | `fiscal_documents.direction`, retenciones, recálculo al cerrar el run, `GET /api/v1/dashboard` |
+| F5-02 | Formulario 104 (base) | Completado (base) | **P1** | `tax_declarations` versionada + `PersistForm104Declaration`; `POST /api/v1/companies/{company}/form-104` genera/regenera el borrador y `GET .../form-104/declaration` devuelve la última versión. Exige `aggregation_status = completed` (422 si no), reutiliza `BuildForm104Draft`, regenera el mismo borrador y crea versión nueva si la anterior está cerrada. Arrastre de crédito, NC/ND completos y naturaleza IVA quedan para F5-05/F5-09 |
 | F5-02a | Validación contable en la aplicación | Completado (flujo, guía y visor de código) | P1 | `/fiscal-signoffs`, catálogo de etapas/versiones con huella SHA-256, decisiones append-only, comentarios e historial; guía general y guía por etapa para la contadora; visor controlado de archivos fuente permitidos por etapa (`FiscalSignoffSourceCatalog`, `FiscalSignoffController::sourceFiles/sourceFile`) con allowlist, validación de ruta y límite de tamaño. Las guías identifican evidencia faltante. No es firma electrónica legal ni habilita cálculos sin validar |
 | F5-07 | Confiabilidad de los agregados (fase 0 del 104) | En curso (implementación lista; validación integral pendiente) | **P1.5** | Implementados estado/error/contador de intentos, alineación de índice y resolución por catálogo, reintento encolado ante fallos, endpoint y botón de recálculo, y código de salida no cero del comando. Pasan las pruebas backend focalizadas. Falta validar en integración la sincronización multi-mes con mezcla de tarifas, retenciones y notas de crédito, además del reintento en cola |
 | F5-08 | Exportaciones y validación contable | Pendiente | P2 | PDF/Excel/CSV ATS + 12 escenarios dorados firmados |
@@ -221,3 +222,13 @@
   563/564 vacíos hasta la clasificación de naturaleza IVA (F5-09). La etapa
   `form104-proportionality` sube a v2 y queda validada por la contadora.
 - **Plan:** `docs/16-retention-rate-tables.md`.
+
+---
+
+## Revisión 2026-11-30 — declaración 104 persistida (F5-02 base)
+
+- **Nueva tabla `tax_declarations`** con `payload` (foto del formulario), `version`, `status`, `previous_declaration_id` y `created_by`; índice único por `(tenant, company, form_code, year, month, version)`.
+- **`PersistForm104Declaration`** reutiliza `BuildForm104Draft`, exige `fiscal_periods.aggregation_status = completed` y rechaza con 422 (`fiscal-declaration-not-ready`) un período sin comprobantes o con agregación fallida.
+- **API:** `POST /api/v1/companies/{company}/form-104` genera/regenera el borrador (mismo registro si sigue en `draft`; versión nueva enlazada si la anterior ya no es borrador) y `GET .../form-104/declaration` devuelve la última versión. Autorización: ver con `declarations.view`, generar con `declarations.approve` (assistant solo lectura).
+- **UI:** botón «Guardar borrador» y aviso de versión guardada en `/declarations/104`.
+- **Pendiente:** arrastre de crédito, ajustes NC/ND completos, casilleros de naturaleza IVA (F5-09) y ciclo de vida/cierre (F5-05). F5-07 mantiene pendiente la validación integral de agregados multi-mes.
