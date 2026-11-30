@@ -3935,22 +3935,13 @@
                                                             "const": 0
                                                         },
                                                         "proportionality_factor": {
-                                                            "type": [
-                                                                "string",
-                                                                "null"
-                                                            ]
+                                                            "type": "null"
                                                         },
                                                         "proportionality_complement": {
-                                                            "type": [
-                                                                "string",
-                                                                "null"
-                                                            ]
+                                                            "type": "null"
                                                         },
                                                         "purchases_common_tax_to_credit": {
-                                                            "type": [
-                                                                "integer",
-                                                                "null"
-                                                            ]
+                                                            "type": "null"
                                                         }
                                                     },
                                                     "required": [
@@ -4228,22 +4219,13 @@
                                                             "const": 0
                                                         },
                                                         "proportionality_factor": {
-                                                            "type": [
-                                                                "string",
-                                                                "null"
-                                                            ]
+                                                            "type": "null"
                                                         },
                                                         "proportionality_complement": {
-                                                            "type": [
-                                                                "string",
-                                                                "null"
-                                                            ]
+                                                            "type": "null"
                                                         },
                                                         "purchases_common_tax_to_credit": {
-                                                            "type": [
-                                                                "integer",
-                                                                "null"
-                                                            ]
+                                                            "type": "null"
                                                         }
                                                     },
                                                     "required": [
@@ -5114,6 +5096,563 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/retention-tables": {
+            "get": {
+                "operationId": "v1.retention-tables.index",
+                "tags": [
+                    "RetentionRateTable"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `RetentionRateTableResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/RetentionRateTableResource"
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "count": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "count"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "v1.retention-tables.store",
+                "tags": [
+                    "RetentionRateTable"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreRetentionTableRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`RetentionRateTableResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/RetentionRateTableResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/retention-tables/preview": {
+            "post": {
+                "operationId": "v1.retention-tables.preview",
+                "tags": [
+                    "RetentionRateTable"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PreviewRetentionTableRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "tax_type": {
+                                                    "type": "string"
+                                                },
+                                                "effective_from": {
+                                                    "type": "string"
+                                                },
+                                                "sheet": {
+                                                    "type": "string"
+                                                },
+                                                "sheets": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                },
+                                                "notes": {
+                                                    "type": "string"
+                                                },
+                                                "row_count": {
+                                                    "type": "integer"
+                                                },
+                                                "rows": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                },
+                                                "diff": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "added": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "changed": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "code": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "label": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "from": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "rate": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "kind": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "expression": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "label": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "form_103_field": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "rate",
+                                                                            "kind",
+                                                                            "expression",
+                                                                            "label",
+                                                                            "form_103_field"
+                                                                        ]
+                                                                    },
+                                                                    "to": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "rate": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "kind": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "expression": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "label": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "form_103_field": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "rate",
+                                                                            "kind",
+                                                                            "expression",
+                                                                            "label",
+                                                                            "form_103_field"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "code",
+                                                                    "label",
+                                                                    "from",
+                                                                    "to"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "removed": {
+                                                            "type": "array",
+                                                            "items": {}
+                                                        },
+                                                        "unchanged": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "added",
+                                                        "changed",
+                                                        "removed",
+                                                        "unchanged"
+                                                    ]
+                                                },
+                                                "baseline_table_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "source_file_name": {
+                                                    "type": "string"
+                                                },
+                                                "source_checksum": {
+                                                    "type": [
+                                                        "string",
+                                                        "object"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "tax_type",
+                                                "effective_from",
+                                                "sheet",
+                                                "sheets",
+                                                "notes",
+                                                "row_count",
+                                                "rows",
+                                                "diff",
+                                                "baseline_table_id",
+                                                "source_file_name",
+                                                "source_checksum"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/retention-tables/copy": {
+            "post": {
+                "operationId": "v1.retention-tables.copy",
+                "tags": [
+                    "RetentionRateTable"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CopyRetentionTableRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`RetentionRateTableResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/RetentionRateTableResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/retention-tables/{retentionTable}": {
+            "get": {
+                "operationId": "v1.retention-tables.show",
+                "tags": [
+                    "RetentionRateTable"
+                ],
+                "parameters": [
+                    {
+                        "name": "retentionTable",
+                        "in": "path",
+                        "required": true,
+                        "description": "The retention table ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`RetentionRateTableResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/RetentionRateTableResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "v1.retention-tables.destroy",
+                "tags": [
+                    "RetentionRateTable"
+                ],
+                "parameters": [
+                    {
+                        "name": "retentionTable",
+                        "in": "path",
+                        "required": true,
+                        "description": "The retention table ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "deleted": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "deleted"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/retention-tables/{retentionTable}/source": {
+            "put": {
+                "operationId": "v1.retention-tables.source",
+                "tags": [
+                    "RetentionRateTable"
+                ],
+                "parameters": [
+                    {
+                        "name": "retentionTable",
+                        "in": "path",
+                        "required": true,
+                        "description": "The retention table ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateRetentionTableSourceRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`RetentionRateTableResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/RetentionRateTableResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/retention-tables/{retentionTable}/activate": {
+            "post": {
+                "operationId": "v1.retention-tables.activate",
+                "tags": [
+                    "RetentionRateTable"
+                ],
+                "parameters": [
+                    {
+                        "name": "retentionTable",
+                        "in": "path",
+                        "required": true,
+                        "description": "The retention table ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`RetentionRateTableResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/RetentionRateTableResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
@@ -6532,6 +7071,30 @@
                 ],
                 "title": "CompanyResource"
             },
+            "CopyRetentionTableRequest": {
+                "type": "object",
+                "properties": {
+                    "source_table_id": {
+                        "type": "integer"
+                    },
+                    "effective_from": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 160
+                    }
+                },
+                "required": [
+                    "source_table_id",
+                    "effective_from"
+                ],
+                "title": "CopyRetentionTableRequest"
+            },
             "ExpenseCategoryResource": {
                 "type": "object",
                 "properties": {
@@ -7337,6 +7900,49 @@
                 },
                 "title": "PreviewClassificationRuleRequest"
             },
+            "PreviewRetentionTableRequest": {
+                "type": "object",
+                "properties": {
+                    "file": {
+                        "type": "string",
+                        "format": "binary",
+                        "contentMediaType": "application/octet-stream",
+                        "description": "Maximum file size: 10240 kilobytes."
+                    },
+                    "tax_type": {
+                        "type": "string",
+                        "enum": [
+                            "IR",
+                            "IVA"
+                        ]
+                    },
+                    "effective_from": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date"
+                    },
+                    "baseline_table_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "sheet": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 64
+                    }
+                },
+                "required": [
+                    "file",
+                    "tax_type"
+                ],
+                "title": "PreviewRetentionTableRequest"
+            },
             "ResetPasswordRequest": {
                 "type": "object",
                 "properties": {
@@ -7363,6 +7969,276 @@
                     "password_confirmation"
                 ],
                 "title": "ResetPasswordRequest"
+            },
+            "RetentionRateTableResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "tax_type": {
+                        "type": "string",
+                        "enum": [
+                            "IR",
+                            "IVA"
+                        ]
+                    },
+                    "tax_type_label": {
+                        "type": "string",
+                        "enum": [
+                            "Impuesto a la Renta",
+                            "Impuesto al Valor Agregado"
+                        ]
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "effective_from": {
+                        "type": "string"
+                    },
+                    "effective_to": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "draft",
+                            "active",
+                            "superseded"
+                        ]
+                    },
+                    "status_label": {
+                        "type": "string",
+                        "enum": [
+                            "Borrador",
+                            "Activa",
+                            "Reemplazada"
+                        ]
+                    },
+                    "revision": {
+                        "type": "integer"
+                    },
+                    "published_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "source_file_name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "source_checksum": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "row_count": {
+                        "type": "integer"
+                    },
+                    "imported_by": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "imported_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "activated_by": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "activated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "notes": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "rates": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "code": {
+                                    "type": "string"
+                                },
+                                "form_103_field": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "rate": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "rate_kind": {
+                                    "type": "string",
+                                    "enum": [
+                                        "fixed",
+                                        "conditional",
+                                        "none"
+                                    ]
+                                },
+                                "rate_kind_label": {
+                                    "type": "string",
+                                    "enum": [
+                                        "Tarifa \u00fanica",
+                                        "Seg\u00fan el caso",
+                                        "No aplica"
+                                    ]
+                                },
+                                "rate_expression": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "changed_in_publication": {
+                                    "type": "boolean"
+                                },
+                                "label": {
+                                    "type": "string"
+                                },
+                                "legal_basis": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "valid_from": {
+                                    "type": "string"
+                                },
+                                "valid_to": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "options": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "integer"
+                                            },
+                                            "rate": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ]
+                                            },
+                                            "condition_key": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ]
+                                            },
+                                            "condition_label": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ]
+                                            },
+                                            "legal_basis": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ]
+                                            },
+                                            "display_order": {
+                                                "type": "integer"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "rate",
+                                            "condition_key",
+                                            "condition_label",
+                                            "legal_basis",
+                                            "display_order"
+                                        ]
+                                    }
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "code",
+                                "form_103_field",
+                                "rate",
+                                "rate_kind",
+                                "rate_kind_label",
+                                "rate_expression",
+                                "changed_in_publication",
+                                "label",
+                                "legal_basis",
+                                "valid_from",
+                                "valid_to",
+                                "options"
+                            ]
+                        }
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "tax_type",
+                    "tax_type_label",
+                    "name",
+                    "effective_from",
+                    "effective_to",
+                    "status",
+                    "status_label",
+                    "revision",
+                    "published_at",
+                    "source_file_name",
+                    "source_checksum",
+                    "row_count",
+                    "imported_by",
+                    "imported_at",
+                    "activated_by",
+                    "activated_at",
+                    "notes",
+                    "rates",
+                    "created_at",
+                    "updated_at"
+                ],
+                "title": "RetentionRateTableResource"
             },
             "ReviewClassificationRequest": {
                 "type": "object",
@@ -7882,6 +8758,163 @@
                 ],
                 "title": "StoreManualFiscalDocumentRequest"
             },
+            "StoreRetentionTableRequest": {
+                "type": "object",
+                "properties": {
+                    "tax_type": {
+                        "type": "string",
+                        "enum": [
+                            "IR",
+                            "IVA"
+                        ]
+                    },
+                    "effective_from": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 160
+                    },
+                    "notes": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 2000
+                    },
+                    "source_file_name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "source_checksum": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "minLength": 64,
+                        "maxLength": 64
+                    },
+                    "rows": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "code": {
+                                    "type": "string",
+                                    "maxLength": 16
+                                },
+                                "label": {
+                                    "type": "string",
+                                    "maxLength": 500
+                                },
+                                "form_103_field": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "maxLength": 64
+                                },
+                                "rate": {
+                                    "type": [
+                                        "number",
+                                        "null"
+                                    ],
+                                    "minimum": 0,
+                                    "maximum": 100
+                                },
+                                "kind": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "enum": [
+                                        "fixed",
+                                        "conditional",
+                                        "none",
+                                        null
+                                    ]
+                                },
+                                "rate_expression": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "maxLength": 200
+                                },
+                                "changed": {
+                                    "type": [
+                                        "boolean",
+                                        "null"
+                                    ]
+                                },
+                                "legal_basis": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "maxLength": 512
+                                },
+                                "options": {
+                                    "type": [
+                                        "array",
+                                        "null"
+                                    ],
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "rate": {
+                                                "type": [
+                                                    "number",
+                                                    "null"
+                                                ],
+                                                "minimum": 0,
+                                                "maximum": 100
+                                            },
+                                            "condition_key": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 32
+                                            },
+                                            "condition_label": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 160
+                                            },
+                                            "legal_basis": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 512
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            "required": [
+                                "code",
+                                "label"
+                            ]
+                        },
+                        "minItems": 1
+                    }
+                },
+                "required": [
+                    "tax_type",
+                    "effective_from",
+                    "name",
+                    "rows"
+                ],
+                "title": "StoreRetentionTableRequest"
+            },
             "StoreSriCredentialRequest": {
                 "type": "object",
                 "description": "Valida la carga y la rotaci\u00f3n de credenciales del portal.\n\nEl nombre de usuario debe ser el RUC de la empresa: el robot descarga en el\ncontexto de ese contribuyente y una credencial cruzada solo produce errores\nopacos en el portal. La contrase\u00f1a nunca se registra ni se devuelve.",
@@ -8093,6 +9126,35 @@
                     "status"
                 ],
                 "title": "UpdateFiscalFindingRequest"
+            },
+            "UpdateRetentionTableSourceRequest": {
+                "type": "object",
+                "properties": {
+                    "file": {
+                        "type": "string",
+                        "format": "binary",
+                        "contentMediaType": "application/octet-stream",
+                        "description": "Maximum file size: 10240 kilobytes."
+                    },
+                    "effective_from": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date"
+                    },
+                    "sheet": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 64
+                    }
+                },
+                "required": [
+                    "file"
+                ],
+                "title": "UpdateRetentionTableSourceRequest"
             }
         },
         "responses": {

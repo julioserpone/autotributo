@@ -34,7 +34,7 @@ it('lists versioned stages and lets the viewer inspect pending approvals', funct
         ->assertOk()
         ->assertJsonCount(9, 'data')
         ->assertJsonPath('data.0.status', 'pending')
-        ->assertJsonPath('data.0.version', 1)
+        ->assertJsonPath('data.0.version', 2)
         ->assertJsonPath('data.0.latest_review', null);
 });
 

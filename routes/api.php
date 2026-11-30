@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\V1\ManualFiscalDocumentController;
 use App\Http\Controllers\Api\V1\PasswordResetController;
 use App\Http\Controllers\Api\V1\PeriodAggregateController;
 use App\Http\Controllers\Api\V1\RealtimeStatusController;
+use App\Http\Controllers\Api\V1\RetentionRateTableController;
 use App\Http\Controllers\Api\V1\SriCredentialController;
 use App\Http\Controllers\Api\V1\SyncRunController;
 use App\Http\Controllers\Api\V1\TwoFactorController;
@@ -187,6 +188,24 @@ Route::middleware(['web', 'tenant.context', 'tenant.active', 'auth', '2fa.setup'
             ->name('api.v1.catalogs.tax-rates');
         Route::get('catalogs/retention-rates', [FiscalCatalogController::class, 'retentionRates'])
             ->name('api.v1.catalogs.retention-rates');
+
+        // Tablas de porcentajes de retención gestionadas por la contadora (ADR-0010).
+        Route::get('retention-tables', [RetentionRateTableController::class, 'index'])
+            ->name('api.v1.retention-tables.index');
+        Route::post('retention-tables', [RetentionRateTableController::class, 'store'])
+            ->name('api.v1.retention-tables.store');
+        Route::post('retention-tables/preview', [RetentionRateTableController::class, 'preview'])
+            ->name('api.v1.retention-tables.preview');
+        Route::post('retention-tables/copy', [RetentionRateTableController::class, 'copy'])
+            ->name('api.v1.retention-tables.copy');
+        Route::get('retention-tables/{retentionTable}', [RetentionRateTableController::class, 'show'])
+            ->name('api.v1.retention-tables.show');
+        Route::put('retention-tables/{retentionTable}/source', [RetentionRateTableController::class, 'updateSource'])
+            ->name('api.v1.retention-tables.source');
+        Route::post('retention-tables/{retentionTable}/activate', [RetentionRateTableController::class, 'activate'])
+            ->name('api.v1.retention-tables.activate');
+        Route::delete('retention-tables/{retentionTable}', [RetentionRateTableController::class, 'destroy'])
+            ->name('api.v1.retention-tables.destroy');
         Route::get('catalogs/form-lines', [FiscalCatalogController::class, 'formLines'])
             ->name('api.v1.catalogs.form-lines');
         Route::get('catalogs/personal-expense-caps', [FiscalCatalogController::class, 'personalExpenseCaps'])

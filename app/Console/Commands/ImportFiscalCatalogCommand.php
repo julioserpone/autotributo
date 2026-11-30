@@ -20,7 +20,7 @@ use RuntimeException;
 final class ImportFiscalCatalogCommand extends Command
 {
     protected $signature = 'catalogs:import
-        {catalog : tax_rates | retention_rates | form_lines | personal_expense_caps}
+        {catalog : tax_rates | form_lines | personal_expense_caps}
         {file : Ruta del CSV (relativa a la raíz del proyecto o absoluta)}
         {--dry-run : Valida y cuenta sin escribir nada}
         {--validate : Solo valida el CSV y el resultado de la carga}';

@@ -305,15 +305,16 @@ onMounted(async () => {
         />
 
         <section
-          v-if="draft?.proportionality.proportionality_factor"
+          v-if="draft && (draft.proportionality.sales_zero > 0 || draft.proportionality.sales_general > 0)"
           class="rounded-lg border border-default bg-elevated/50 p-4"
         >
           <h2 class="text-sm font-medium text-highlighted">
             Proporcionalidad de IVA
           </h2>
           <p class="mt-0.5 text-xs text-muted">
-            Factor del campo 563: ventas con tarifa 0 % sobre el total de ventas. Convención pendiente de firma
-            del contador.
+            El casillero 563 mide la proporción de ventas con derecho a crédito sobre el total. El borrador
+            todavía no distingue las ventas 0 % con y sin derecho a crédito, por lo que el factor se deja
+            vacío hasta la clasificación de naturaleza IVA (F5-09).
           </p>
           <dl class="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
             <div>
@@ -337,7 +338,7 @@ onMounted(async () => {
                 Factor
               </dt>
               <dd class="mt-0.5 font-mono tabular-nums text-highlighted">
-                {{ draft.proportionality.proportionality_factor }}
+                {{ draft.proportionality.proportionality_factor ?? '—' }}
               </dd>
             </div>
             <div>

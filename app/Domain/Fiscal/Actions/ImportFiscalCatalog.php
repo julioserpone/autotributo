@@ -26,7 +26,6 @@ final readonly class ImportFiscalCatalog
      */
     public const CATALOGS = [
         'tax_rates' => ['code', 'sri_percentage_code', 'rate', 'label', 'applies_to', 'valid_from', 'valid_to', 'legal_basis', 'source', 'published_at'],
-        'retention_rates' => ['tax_type', 'code', 'rate', 'label', 'applies_to', 'valid_from', 'valid_to', 'legal_basis', 'source', 'published_at'],
         'form_lines' => ['form_code', 'line_code', 'section', 'label', 'data_type', 'is_required', 'display_order', 'valid_from', 'valid_to', 'source', 'published_at'],
         'personal_expense_caps' => ['fiscal_year', 'category_code', 'dependents', 'cap_cents', 'baskets', 'basic_food_basket_cents', 'valid_from', 'valid_to', 'source', 'published_at'],
     ];

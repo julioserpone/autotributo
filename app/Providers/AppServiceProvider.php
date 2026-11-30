@@ -20,10 +20,12 @@ use App\Domain\Fiscal\Models\FiscalSignoffReview;
 use App\Domain\Fiscal\Models\FormLine;
 use App\Domain\Fiscal\Models\PersonalExpenseCap;
 use App\Domain\Fiscal\Models\RetentionRate;
+use App\Domain\Fiscal\Models\RetentionRateTable;
 use App\Domain\Fiscal\Models\TaxRate;
 use App\Domain\Fiscal\Policies\FiscalCatalogPolicy;
 use App\Domain\Fiscal\Policies\FiscalFindingPolicy;
 use App\Domain\Fiscal\Policies\FiscalSignoffPolicy;
+use App\Domain\Fiscal\Policies\RetentionRateTablePolicy;
 use App\Domain\FiscalDocuments\Models\FiscalDocument;
 use App\Domain\FiscalDocuments\Policies\FiscalDocumentPolicy;
 use App\Domain\Sri\Models\SriSyncRun;
@@ -73,6 +75,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Classification::class, ClassificationPolicy::class);
         Gate::policy(TaxRate::class, FiscalCatalogPolicy::class);
         Gate::policy(RetentionRate::class, FiscalCatalogPolicy::class);
+        Gate::policy(RetentionRateTable::class, RetentionRateTablePolicy::class);
         Gate::policy(FormLine::class, FiscalCatalogPolicy::class);
         Gate::policy(PersonalExpenseCap::class, FiscalCatalogPolicy::class);
 

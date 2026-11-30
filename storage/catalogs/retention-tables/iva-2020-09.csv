@@ -1,0 +1,7 @@
+code,form_103_field,rate_raw,label,changed
+721,721,10,Retención de IVA en adquisición de bienes muebles,false
+723,723,20,Retención de IVA en prestación de servicios,false
+725,725,30,Retención de IVA en honorarios de personas naturales,false
+727,727,50,Retención de IVA en servicios donde predomina la mano de obra,false
+729,729,70,Retención de IVA en liquidaciones de compra,false
+731,731,100,Retención de IVA en importación de servicios y bienes,false

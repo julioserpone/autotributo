@@ -8,7 +8,6 @@ use App\Domain\Fiscal\Catalogs\FiscalCatalogData;
 use App\Domain\Fiscal\Data\CatalogSyncResult;
 use App\Domain\Fiscal\Models\FormLine;
 use App\Domain\Fiscal\Models\PersonalExpenseCap;
-use App\Domain\Fiscal\Models\RetentionRate;
 use App\Domain\Fiscal\Models\TaxRate;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +27,6 @@ final readonly class SyncFiscalCatalogs
      */
     private const REQUIRED_COLUMNS = [
         'tax_rates' => ['code', 'sri_percentage_code', 'rate', 'valid_from'],
-        'retention_rates' => ['tax_type', 'code', 'rate', 'valid_from'],
         'form_lines' => ['form_code', 'line_code', 'section', 'label', 'data_type', 'valid_from'],
         'personal_expense_caps' => ['fiscal_year', 'category_code', 'dependents', 'cap_cents', 'valid_from'],
     ];
@@ -49,7 +47,7 @@ final readonly class SyncFiscalCatalogs
     {
         $target = match ($catalog) {
             'tax_rates' => [TaxRate::class, ['code', 'sri_percentage_code', 'valid_from']],
-            'retention_rates' => [RetentionRate::class, ['tax_type', 'code', 'valid_from']],
+            'retention_rates' => throw new RuntimeException('Las retenciones se gestionan por tablas: use el módulo de tablas de retención (ADR-0010).'),
             'form_lines' => [FormLine::class, ['form_code', 'line_code', 'valid_from']],
             'personal_expense_caps' => [PersonalExpenseCap::class, ['fiscal_year', 'category_code', 'dependents', 'valid_from']],
             default => throw new RuntimeException("Catálogo no soportado: {$catalog}"),
@@ -77,12 +75,7 @@ final readonly class SyncFiscalCatalogs
                 ['code', 'sri_percentage_code', 'valid_from'],
                 'tax_rates',
             ),
-            'retention_rates' => $this->sync(
-                RetentionRate::class,
-                $this->data->retentionRates(),
-                ['tax_type', 'code', 'valid_from'],
-                'retention_rates',
-            ),
+            // retention_rates se gestionan por tablas (ADR-0010): ver RetentionTableSeeder.
             'form_lines' => $this->sync(
                 FormLine::class,
                 $this->data->formLines(),

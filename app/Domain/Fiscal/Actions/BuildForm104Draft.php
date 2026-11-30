@@ -13,9 +13,7 @@ use App\Domain\Fiscal\Models\FiscalFinding;
 use App\Domain\Fiscal\Models\FiscalPeriod;
 use App\Domain\Fiscal\Models\FormLine;
 use App\Domain\Fiscal\Models\PeriodAggregate;
-use App\Domain\Fiscal\Services\Proportionality;
 use App\Domain\FiscalDocuments\Models\FiscalDocument;
-use App\Domain\Shared\Values\Money;
 use App\Domain\Sri\Enums\SriDocumentType;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -188,13 +186,14 @@ final readonly class BuildForm104Draft
         $comprasIva = $purchases['general']['tax_cents'] + $purchases['five']['tax_cents'];
 
         $salesGeneralBase = $sales['general']['base_cents'] + $sales['five']['base_cents'];
-        $factor = ($zeroWithCredit + $salesGeneralBase) === 0
-            ? null
-            : Proportionality::factor(Money::cents($zeroWithCredit), Money::cents($salesGeneralBase));
 
-        $credito = $factor === null
-            ? null
-            : Proportionality::apply(Money::cents($comprasIva), Proportionality::complement($factor))->toCents();
+        // El casillero 563 requiere distinguir las ventas 0 % con derecho a
+        // crédito (405/415) de las que no lo tienen (403/404) y de las
+        // exportaciones (407/408), y la base del 564 requiere la naturaleza IVA
+        // de las compras (520-526). El borrador no tiene esos datos, por lo que
+        // no calcula el factor ni el crédito: quedan `unavailable` hasta F5-09.
+        $factor = null;
+        $credito = null;
 
         return [
             'sales' => $sales,
@@ -208,11 +207,9 @@ final readonly class BuildForm104Draft
             'proportionality' => [
                 'sales_zero' => $zeroWithCredit,
                 'sales_general' => $salesGeneralBase,
-                'proportionality_factor' => $factor === null ? null : (string) $factor->toScale(Proportionality::SCALE),
-                'proportionality_complement' => $factor === null
-                    ? null
-                    : (string) Proportionality::complement($factor)->toScale(Proportionality::SCALE),
-                'purchases_common_tax_to_credit' => $credito,
+                'proportionality_factor' => null,
+                'proportionality_complement' => null,
+                'purchases_common_tax_to_credit' => null,
             ],
         ];
     }
@@ -283,8 +280,8 @@ final readonly class BuildForm104Draft
             '526' => $this->unavailable($base, 'Diferencia entre adquisiciones y notas de crédito con distinta tarifa: F5-02.'),
             '519' => $this->unavailable($base, 'El total neto depende de clasificar las adquisiciones y ajustar notas de crédito (F5-02/F5-09).'),
             '529' => $this->amount($base, $values['compras_iva'], 'compras', $periodFilter, 'Total IVA generado en adquisiciones y pagos.'),
-            '563' => $this->factor($base, $values),
-            '564' => $this->amount($base, $values['credito'] ?? 0, 'compras', $periodFilter, 'Crédito tributario aplicable: IVA de compras por el factor de proporcionalidad. La convención exacta la firma el contador.', requiresSignoff: true),
+            '563' => $this->unavailable($base, 'El factor requiere distinguir ventas 0 % con/sin derecho a crédito (403/404) y exportaciones (407/408): clasificación de naturaleza IVA (F5-09).'),
+            '564' => $this->unavailable($base, 'El crédito requiere la naturaleza IVA de las compras (520-526) y el factor 563: clasificación de naturaleza IVA (F5-09).'),
 
             // Resumen impositivo.
             '601', '602', '620', '699' => $this->unavailable($base, 'El resumen impositivo depende de la liquidación del mes, los saldos del mes anterior y la firma del contador (F5-02).'),
@@ -338,27 +335,6 @@ final readonly class BuildForm104Draft
             ],
             'requires_signoff' => $requiresSignoff,
             'note' => $note,
-        ];
-    }
-
-    /**
-     * @param  array<string, mixed>  $base
-     * @param  array<string, mixed>  $values
-     * @return array<string, mixed>
-     */
-    private function factor(array $base, array $values): array
-    {
-        $factor = $values['proportionality']['proportionality_factor'];
-
-        return [
-            ...$base,
-            'value_cents' => null,
-            'rate' => $factor,
-            'applies_to' => 'compras',
-            'requires_signoff' => true,
-            'note' => $factor === null
-                ? 'Sin ventas en el período no hay factor que aplicar.'
-                : 'Factor de proporcionalidad (6 decimales, redondeo HALF_UP). El formulario lo informa como porcentaje.',
         ];
     }
 

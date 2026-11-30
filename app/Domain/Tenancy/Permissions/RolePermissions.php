@@ -44,6 +44,7 @@ final class RolePermissions
                 Ability::DeclarationsApprove,
                 Ability::DeclarationsExport,
                 Ability::FiscalSignoffsReview,
+                Ability::CatalogsManage,
                 Ability::MembersView,
                 Ability::MembersInvite,
                 Ability::AuditView,

@@ -18,8 +18,6 @@ final class FiscalCatalogData
 
     private const SOURCE_IVA = 'SRI - LRTI arts. 52-56, Ley Orgánica para enfrentar el conflicto armado interno (2024)';
 
-    private const SOURCE_RETENTIONS = 'SRI - Resolución NAC-DGERCGC26-00000009 y tabla de retenciones 2026';
-
     private const SOURCE_FORM_104 = 'SRI - Guía para el llenado del Formulario 104 (IVA)';
 
     private const SOURCE_CAPS_2026 = 'SRI/INEC - Canasta Básica Familiar enero 2026 (USD 821,80)';
@@ -149,58 +147,6 @@ final class FiscalCatalogData
     }
 
     /**
-     * @return list<array<string, mixed>>
-     */
-    public function retentionRates(): array
-    {
-        $rows = [
-            ['tax_type' => 'IR', 'code' => '303', 'rate' => '10.000000', 'label' => 'Honorarios profesionales y dietas', 'applies_to' => 'professional'],
-            ['tax_type' => 'IR', 'code' => '304', 'rate' => '8.000000', 'label' => 'Servicios donde predomina el intelecto no relacionados con el título profesional', 'applies_to' => 'services'],
-            ['tax_type' => 'IR', 'code' => '307', 'rate' => '2.000000', 'label' => 'Servicios donde predomina la mano de obra', 'applies_to' => 'services'],
-            ['tax_type' => 'IR', 'code' => '308', 'rate' => '10.000000', 'label' => 'Utilización o aprovechamiento de la imagen o renombre', 'applies_to' => 'other'],
-            ['tax_type' => 'IR', 'code' => '309', 'rate' => '1.750000', 'label' => 'Servicios prestados por medios de comunicación y agencias de publicidad', 'applies_to' => 'services'],
-            ['tax_type' => 'IR', 'code' => '310', 'rate' => '1.000000', 'label' => 'Transporte privado de pasajeros o transporte público o privado de carga', 'applies_to' => 'services'],
-            ['tax_type' => 'IR', 'code' => '311', 'rate' => '2.000000', 'label' => 'Pagos a través de liquidación de compra (nivel cultural o rusticidad)', 'applies_to' => 'goods'],
-            ['tax_type' => 'IR', 'code' => '312', 'rate' => '1.750000', 'label' => 'Transferencia de bienes muebles de naturaleza corporal', 'applies_to' => 'goods'],
-            ['tax_type' => 'IR', 'code' => '314', 'rate' => '8.000000', 'label' => 'Regalías, cánones, derechos de autor, marcas, patentes y similares', 'applies_to' => 'other'],
-            ['tax_type' => 'IR', 'code' => '319', 'rate' => '1.750000', 'label' => 'Cuotas de arrendamiento mercantil (leasing)', 'applies_to' => 'leasing'],
-            ['tax_type' => 'IR', 'code' => '320', 'rate' => '8.000000', 'label' => 'Arrendamiento de bienes inmuebles', 'applies_to' => 'rent'],
-            ['tax_type' => 'IR', 'code' => '322', 'rate' => '1.750000', 'label' => 'Seguros y reaseguros (primas y cesiones)', 'applies_to' => 'insurance'],
-            ['tax_type' => 'IR', 'code' => '323', 'rate' => '2.000000', 'label' => 'Rendimientos financieros', 'applies_to' => 'financial'],
-            ['tax_type' => 'IR', 'code' => '332', 'rate' => '0.000000', 'label' => 'Otras compras de bienes y servicios no sujetas a retención', 'applies_to' => 'other'],
-            ['tax_type' => 'IR', 'code' => '343', 'rate' => '1.000000', 'label' => 'Otras retenciones aplicables el 1%', 'applies_to' => 'other'],
-            ['tax_type' => 'IR', 'code' => '344', 'rate' => '2.000000', 'label' => 'Otras retenciones aplicables el 2%', 'applies_to' => 'other'],
-            ['tax_type' => 'IR', 'code' => '345', 'rate' => '8.000000', 'label' => 'Otras retenciones aplicables el 8%', 'applies_to' => 'other'],
-            ['tax_type' => 'IVA', 'code' => '721', 'rate' => '10.000000', 'label' => 'Retención de IVA en adquisición de bienes muebles', 'applies_to' => 'goods'],
-            ['tax_type' => 'IVA', 'code' => '723', 'rate' => '20.000000', 'label' => 'Retención de IVA en prestación de servicios', 'applies_to' => 'services'],
-            ['tax_type' => 'IVA', 'code' => '725', 'rate' => '50.000000', 'label' => 'Retención de IVA en honorarios de personas naturales', 'applies_to' => 'professional'],
-            ['tax_type' => 'IVA', 'code' => '727', 'rate' => '70.000000', 'label' => 'Retención de IVA en servicios donde predomina la mano de obra', 'applies_to' => 'services'],
-            ['tax_type' => 'IVA', 'code' => '729', 'rate' => '100.000000', 'label' => 'Retención de IVA en liquidaciones de compra', 'applies_to' => 'goods'],
-        ];
-
-        return array_map(
-            fn (array $row): array => self::withMetadata(
-                $row + [
-                    'valid_from' => '2026-01-01',
-                    'valid_to' => null,
-                    'legal_basis' => 'Resolución NAC-DGERCGC26-00000009',
-                ],
-                self::SOURCE_RETENTIONS,
-                '2026-01-01',
-            ),
-            $rows,
-        );
-    }
-
-    /**
-     * Casilleros del Formulario 104 (Resolución NAC-DGERCGC16-00000210).
-     *
-     * Corresponde a las filas del formulario oficial en PDF/XLS: 401-431 y
-     * 480-499 para ventas; 500-563/564 para adquisiciones; 601-620/699 para el
-     * resumen impositivo; 721-799/801 para agente de retención y 859/902-999
-     * para el pago. Los casilleros que se suman en el formulario oficial se
-     * guardan solo si tienen valor propio: los subtotales se calculan.
-     *
      * @return list<array<string, mixed>>
      */
     public function formLines(): array

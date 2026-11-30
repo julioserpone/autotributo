@@ -21,7 +21,7 @@ final class FiscalSignoffStageCatalog
         $stages = [
             [
                 'key' => 'iva-and-retention-catalogs',
-                'version' => 1,
+                'version' => 2,
                 'title' => 'Catálogos de tarifas y retenciones',
                 'summary' => 'Validar códigos, porcentajes y períodos de vigencia de IVA y retenciones frente a las tablas ATS y normativa aplicable.',
                 'references' => ['app/Domain/Fiscal/Catalogs/FiscalCatalogData.php', 'Ficha Técnica ATS, tablas de IVA y retenciones'],
@@ -35,7 +35,7 @@ final class FiscalSignoffStageCatalog
             ],
             [
                 'key' => 'form104-proportionality',
-                'version' => 1,
+                'version' => 2,
                 'title' => 'Proporcionalidad y crédito tributario',
                 'summary' => 'Validar la fórmula del factor de proporcionalidad del Formulario 104 y su aplicación al IVA de compras.',
                 'references' => ['app/Domain/Fiscal/Services/Proportionality.php', 'docs/02-implementation-plan.md §7.2'],

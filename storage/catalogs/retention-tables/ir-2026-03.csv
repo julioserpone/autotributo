@@ -1,0 +1,142 @@
+code,form_103_field,rate_raw,label,changed
+303,303,10,Honorarios profesionales y demás pagos por servicios relacionados con el título profesional,false
+303A,3030,5,Servicios profesionales prestados por sociedades residentes,true
+304,304,10,Servicios predomina el intelecto no relacionados con el título profesional,false
+304A,304,10,Comisiones y demás pagos por servicios predomina intelecto no relacionados con el título profesional,false
+304B,304,10,Pagos a notarios y registradores de la propiedad y mercantil por sus actividades ejercidas como tales,false
+304C,304,10,"Pagos a deportistas, entrenadores, árbitros, miembros del cuerpo técnico por sus actividades ejercidas como tales",true
+304D,304,10,Pagos a artistas por sus actividades ejercidas como tales,true
+304E,304,10,Honorarios y demás pagos por servicios de docencia,false
+307,307,3,Servicios predomina la mano de obra,true
+308,308,10,"Utilización o aprovechamiento de la imagen o renombre (personas naturales, sociedades,"" influencers"")",false
+309,309,3,Servicios prestados por medios de comunicación y agencias de publicidad,true
+310,310,1,Servicio de transporte privado de pasajeros o transporte público o privado de carga,false
+311,311,3,Pagos a través de liquidación de compra (nivel cultural o rusticidad),true
+312,312,2,Transferencia de bienes muebles de naturaleza corporal,true
+312A,3120,1,"COMPRAS AL PRODUCTOR: de bienes de origen bioacuático, forestal y los descritos  el art.27.1 de LRTI",false
+312C,3121,1.75,"COMPRAS AL COMERCIALIZADOR: de bienes de origen bioacuático, forestal y los descritos  el art.27.1 de LRTI",false
+314A,314,10,Regalías por concepto de franquicias de acuerdo al Código INGENIOS (COESCCI) - pago a personas naturales,false
+314B,314,10,"Cánones, derechos de autor,  marcas, patentes y similares de acuerdo  al Código INGENIOS (COESCCI) – pago a personas naturales",false
+314C,314,10,Regalías por concepto de franquicias de acuerdo al Código INGENIOS (COESCCI) - pago a sociades,false
+314D,314,10,"Cánones, derechos de autor,  marcas, patentes y similares de acuerdo  al Código INGENIOS (COESCCI)",false
+319,319,2,"Cuotas de arrendamiento mercantil (prestado por sociedades), inclusive la de opción de compra",false
+320,320,10,Arrendamiento bienes inmuebles,false
+322,322,2,Seguros y reaseguros (primas y cesiones),true
+323,323,3,Rendimientos financieros pagados a naturales y sociedades  (No a IFIs),true
+323A,323,3,Rendimientos financieros depósitos Cta. Corriente,true
+323B1,323,3,Rendimientos financieros  depósitos Cta. Ahorros Sociedades,true
+323E,323,3,Rendimientos financieros depósito a plazo fijo  gravados,true
+323E2,3230,0,Rendimientos financieros depósito a plazo fijo exentos,false
+323F,323,3,Rendimientos financieros operaciones de reporto - repos,true
+323G,323,3,Inversiones (captaciones) rendimientos distintos de aquellos pagados a IFIs,true
+323H,323,3,Rendimientos financieros  obligaciones,true
+323I,323,3,Rendimientos financieros  bonos convertible en acciones,true
+323M,42,3,Rendimientos financieros : Inversiones en títulos valores en renta fija gravados,true
+323N,42,0,Rendimientos financieros  Inversiones en títulos valores en renta fija exentos,false
+323O,42,0,Intereses y demás rendimientos financieros pagados a bancos y otras entidades sometidas al control de la Superintendencia de Bancos y de la Economía Popular y Solidaria,false
+323P,42,3,Intereses pagados por entidades del sector público a favor de sujetos pasivos,true
+323Q,323,3,Otros intereses y rendimientos financieros gravados,true
+323R,3230,0,Otros intereses y rendimientos financieros exentos,false
+323S,323,3,"Pagos y créditos en cuenta efectuados por el BCE y los depósitos centralizados de valores, en calidad de intermediarios, a instituciones del sistema financiero por cuenta de otras personas naturales y sociedades",true
+323T,3230,0,Rendimientos financieros originados en la deuda pública ecuatoriana,false
+323U,3230,0,Rendimientos financieros originados en títulos valores de obligaciones de 360 días o más para el financiamiento de proyectos públicos en asociación público-privada,false
+324A,324,2,Intereses en operaciones de crédito entre instituciones del sistema financiero y entidades economía popular y solidaria.,true
+324B,324,2,Inversiones entre instituciones del sistema financiero y entidades economía popular y solidaria,true
+324C,324,2,"Pagos y créditos en cuenta efectuados por el BCE y los depósitos centralizados de valores, en calidad de intermediarios, a instituciones del sistema financiero por cuenta de otras instituciones del sistema financiero",true
+325,325,25,Anticipo dividendos,false
+325A,325,25,"Préstamos accionistas, beneficiarios o partícipes residentes o establecidos en el Ecuador",false
+3250,42,0,Dividendos exentos (por no llegar a franja exenta o beneficio de otras leyes),false
+326,326,12 o 14,Dividendos distribuidos que correspondan al impuesto a la renta único establecido en el art. 27 de la LRTI,false
+327,327,12 o 14,Dividendos distribuidos a personas naturales residentes,false
+328,328,0,Dividendos distribuidos a sociedades residentes,false
+329,329,0,Dividendos distribuidos a fideicomisos residentes,false
+331,331,0,Dividendos en acciones (capitalización de utilidades),false
+332,332,0,"Otras compras de bienes y servicios no sujetas a retención (incluye régimen RIMPE - Negocios Populares, para este caso aplica con cualquier forma de pago inclusive los pagos que deban realizar las tarjetas de crédito/débito)",false
+332B,332,0,Compra de bienes inmuebles,false
+332C,332,0,Transporte público de pasajeros,false
+332D,332,0,"Pagos en el país por transporte de pasajeros o transporte internacional de carga, a compañías nacionales o extranjeras de aviación o marítimas",false
+332E,3230,0,Valores entregados por las cooperativas de transporte a sus socios,false
+332F,3230,0,Compraventa de divisas distintas al dólar de los Estados Unidos de América,false
+332G,332,0,Pagos con tarjeta de crédito,false
+332H,332,0,"Pago al exterior tarjeta de crédito reportada por la Emisora de tarjeta de crédito, solo recap",false
+332I,332,0,Pago a través de convenio de debito (Clientes IFI`s),false
+333,333,10,"Ganancia en la enajenación de derechos representativos de capital u otros derechos que permitan la exploración, explotación, concesión o similares de sociedades, que se coticen en bolsa de valores del Ecuador",false
+334,334,2,"Contraprestación producida por la enajenación de derechos representativos de capital u otros derechos que permitan la exploración, explotación, concesión o similares de sociedades, no cotizados en bolsa de valores del Ecuador",true
+335,335,15,"Loterías, rifas, pronósticos deportivos, apuestas y similares",false
+336,336,2/mil,Venta de combustibles a comercializadoras,false
+337,337,3/mil,Venta de combustibles a distribuidores,false
+338,3380,1 a 2,Producción y venta local de banano producido o no por el mismo sujeto pasivo,false
+340,3400,3,Impuesto único a la exportación de banano,false
+343,343,1,"Otras retenciones aplicables el 1% (incluye régimen RIMPE - Emprendedores, para este caso aplica con cualquier forma de pago inclusive los pagos que deban realizar las tarjetas de crédito/débito)",false
+343A,343,2,Energía eléctrica,true
+343B,3430,2,"Actividades de construcción de obra material inmueble, urbanización, lotización o actividades similares",true
+343C,344,2,Recepción de botellas plásticas no retornables de PET,false
+3440,3440,3,Otras retenciones aplicables el 3%,true
+344A,344,2,Pago local tarjeta de crédito /débito reportada por la Emisora de tarjeta de crédito / entidades del sistema financiero/sistemas auxiliares de pago,false
+344B,344,2,Adquisición de sustancias minerales dentro del territorio nacional,false
+346,346,varios porcentajes,Otras retenciones aplicables a otros porcentajes,false
+346A,42,varios porcentajes,Otras ganancias de capital distintas de enajenación de derechos representativos de capital,false
+346B,346,Conforme Art 36 LRTI literal d),Donaciones en dinero -Impuesto a las donaciones,false
+346C,ATS-123NO103,0 a 10 (NAC-DGERCGC16-00000217 y sus reformas),Retención a cargo del propio sujeto pasivo por la producción y/o comercialización de minerales y otros bienes,false
+346D,3370,0 o 10,Retención a cargo del propio sujeto pasivo por la comercialización de productos forestales,false
+350,350,"1,50 o 1,75",Otras autorretenciones (inciso 1 y 2 Art.92.1 RLRTI),false
+3480,3480,15,Impuesto a la renta único sobre los ingresos percibidos por los operadores de pronósticos deportivos,false
+3481,0,varios porcentajes (Conforme  RESOLUCIÓN No. NAC-DGERCGC24-00000024 y sus reformas),Autorretenciones Sociedades Grandes Contribuyentes,false
+3482,3140,5,"Comisiones  a sociedades, nacionales o extranjeras residentes y establecimientos permanentes domiciliados en el país",true
+500,"411,422,432",25 o 37,Pago a no residentes - Rentas Inmobiliarias,false
+501,"411,422,432",25 o 37,Pago a no residentes - Beneficios/Servicios  Empresariales,false
+501A,"410,421,431","3, 5, 8, 10, 15, 25, 37 (Las tarifas 3 y 8 solo en pagos de Regalías bajo el CDI con China)","Pago a no residentes - Servicios técnicos, administrativos o de consultoría y regalías",false
+503,"411,422,432",0 o 25 o 37,Pago a no residentes- Navegación Marítima y/o aérea,false
+504,"4050,4160,4260","3, 5, 8, 10  (5 es por la tarifa de CDI
+Las tarifas 3 y 8 aplica únicamente  bajo el CDI con China)",Pago a no residentes- Dividendos distribuidos a personas naturales (domiciliados o no en paraíso fiscal) o a sociedades sin beneficiario efectivo persona natural residente en Ecuador,false
+504A,"4060,4170","3, 5, 8, 10, 12  (5 y 10 es por la tarifa de CDI.
+Las tarifas 3 y 8 aplica únicamente  bajo el CDI con China",Dividendos a sociedades con beneficiario efectivo persona natural residente en el Ecuador,false
+504B,"4070,4180,4280","3, 5, 8, 10, 14  (5 y 10 es por la tarifa de CDI.
+Las tarifas 3 y 8 aplica únicamente  bajo el CDI con China",Dividendos a no residentes incumpliendo el deber de informar la composición societaria,false
+504C,4270,"3, 5, 8, 10, 14  (5 y 10 es por la tarifa de CDI.
+Las tarifas 3 y 8 aplica únicamente  bajo el CDI con China",Dividendos a residentes o establecidos en paraísos fiscales o regímenes de menor imposición (con beneficiario Persona Natural residente en Ecuador),false
+504D,4270,"3, 5, 8, 10, 14  (5 y 10 es por la tarifa de CDI.
+Las tarifas 3 y 8 aplica únicamente  bajo el CDI con China",Dividendos a fideicomisos o establecidos en paraísos fiscales o regímenes de menor imposición (con beneficiario Persona Natural residente en Ecuador),false
+504E,404.415,25,Pago a no residentes - Anticipo dividendos (no domiciliada en paraísos fiscales o regímenes de menor imposición),false
+504F,425,25,Pago a no residentes - Anticipo dividendos (domiciliadas en paraísos fiscales o regímenes de menor imposición),false
+504G,404.415,25,"Pago a no residentes - Préstamos accionistas, beneficiarios o partícipes (no domiciliadas en paraísos fiscales o regímenes de menor imposición)",false
+504H,425,25,"Pago a no residentes - Préstamos accionistas, beneficiarios o partícipes (domiciliadas en paraísos fiscales o regímenes de menor imposición)",false
+504I,404.415,25,Pago a no residentes - Préstamos no comerciales a partes relacionadas  (no domiciliadas en paraísos fiscales o regímenes de menor imposición),false
+504J,425,25,Pago a no residentes - Préstamos no comerciales a partes relacionadas  (domiciliadas en paraísos fiscales o regímenes de menor imposición),false
+505,"411,422,432","3,5,8,10,15,25 (5, 10 y 15 es por la tarifa de CDI
+Las tarifas 3 y 8 aplica únicamente bajo el CDI con China)",Pago a no residentes - Rendimientos financieros,false
+505A,"403,414,424","0, 3,5,8,10,15,25 (5, 10 y 15 es por la tarifa de CDI
+Las tarifas 3 y 8 aplica únicamente bajo el CDI con China; 0 o 25 art.13  LRTI)",Pago a no residentes – Intereses de créditos de Instituciones Financieras del exterior,false
+505B,"403,414,424","0, 3,5,8,10,15,25 (5, 10 y 15 es por la tarifa de CDI
+Las tarifas 3 y 8 aplica únicamente bajo el CDI con China; 0 o 25 art.13  LRTI)",Pago a no residentes – Intereses de créditos de gobierno a gobierno,false
+505C,"403,414,424","0, 3,5,8,10,15,25 (5, 10 y 15 es por la tarifa de CDI
+Las tarifas 3 y 8 aplica únicamente bajo el CDI con China; 0 o 25 art.13  LRTI)",Pago a no residentes – Intereses de créditos de organismos multilaterales,false
+505D,"402,413,424","3,5,8,10,15,25 (5, 10 y 15 es por la tarifa de CDI
+Las tarifas 3 y 8 aplica únicamente bajo el CDI con China)",Pago a no residentes - Intereses por financiamiento de proveedores externos,false
+505E,"411,422,432","3,5,8,10,15,25 (5, 10 y 15 es por la tarifa de CDI
+Las tarifas 3 y 8 aplica únicamente bajo el CDI con China)",Pago a no residentes - Intereses de otros créditos externos,false
+505F,"411,422,432","3,5,8,10,15,25 (5, 10 y 15 es por la tarifa de CDI
+Las tarifas 3 y 8 aplica únicamente bajo el CDI con China)",Pago a no residentes - Otros Intereses y Rendimientos Financieros,false
+509,"411,422,432","3,5,8,10,15,25,37 (5, 10 y 15 es por la tarifa de CDI
+Las tarifas 3 y 8 aplica únicamente bajo el CDI con China)","Pago a no residentes- Cánones, derechos de autor,  marcas, patentes y similares",false
+509A,"411,422,432","3,5,8,10,15,25,37 (5, 10 y 15 es por la tarifa de CDI
+Las tarifas 3 y 8 aplica únicamente bajo el CDI con China)",Pago a no residentes - Regalías por concepto de franquicias,false
+510,"411,422,432","0, 25, 37",Pago a no residentes - Otras ganancias de capital distintas de enajenación de derechos representativos de capital,false
+511,"411,422,432","0, 25, 37",Pago a no residentes - Servicios profesionales independientes,false
+512,"411,422,432","0, 25, 37",Pago a no residentes - Servicios profesionales dependientes,false
+513A,"411,422,432","0, 25, 37",Pago a no residentes - Deportistas,false
+514,"411,422,432",25 o 37,Pago a no residentes - Participación de consejeros,false
+515,"411,422,432","15, 25, 37;  según Art. 39.3 LRTI y  la Resolución NAC-DGERCGC24-00000008","Pago a no residentes- Artistas y relacionados a  organización, producción y espectáculos artísticos y culturales en Ecuador",false
+516,"411,422,432","0, 25, 37 (0 por casuística de CDI)",Pago a no residentes - Pensiones,false
+517,"411,422,432",0 al 37,Pago a no residentes- Reembolso de Gastos,false
+518,"411,422,432","0, 25, 37 (0 por casuística de CDI)",Pago a no residentes- Funciones Públicas,false
+519,"411,422,432",25 o 37,Pago a no residentes - Estudiantes,false
+520A,"411,422,432",25 o 37,Pago a no residentes - Pago a proveedores de servicios hoteleros y turísticos en el exterior,false
+520B,"411,422,432","0, 25, 37",Pago a no residentes - Arrendamientos mercantil internacional,false
+520D,"411,422,432","0, 25, 37",Pago a no residentes - Comisiones por exportaciones y por promoción de turismo receptivo,false
+520E,"411,422,432",0,"Pago a no residentes - Por las empresas de transporte marítimo o aéreo y por empresas pesqueras de alta mar, por su actividad.",false
+520F,"411,422,432","0, 25, 37",Pago a no residentes - Por las agencias internacionales de prensa,false
+520G,"411,422,432","0, 25, 37",Pago a no residentes - Contratos de fletamento de naves para empresas de transporte aéreo o marítimo internacional,false
+521,"408,419,429","0,  10 (0 por casuística de CDI)","Pago a no residentes - Enajenación de derechos representativos de capital u otros derechos que permitan la exploración, explotación, concesión o similares de sociedades",false
+523A,"409,420,430","0 ,25 ,37",Pago a no residentes - Seguros y reaseguros (primas y cesiones),false
+525,"411,422,432",Según art 36 LRTI literal d),Pago a no residentes- Donaciones en dinero -Impuesto a las donaciones,false
