@@ -3800,34 +3800,23 @@
                                             "type": "object",
                                             "properties": {
                                                 "company": {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "public_id": {
-                                                            "type": "string"
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/Company"
                                                         },
-                                                        "legal_name": {
-                                                            "type": "string"
-                                                        },
-                                                        "ruc": {
-                                                            "type": "string"
+                                                        {
+                                                            "type": "null"
                                                         }
-                                                    },
-                                                    "required": [
-                                                        "public_id",
-                                                        "legal_name",
-                                                        "ruc"
                                                     ]
                                                 },
                                                 "period": {
                                                     "type": "object",
                                                     "properties": {
                                                         "form_code": {
-                                                            "type": "string",
-                                                            "const": "104"
+                                                            "type": "string"
                                                         },
                                                         "resolution": {
-                                                            "type": "string",
-                                                            "const": "NAC-DGERCGC16-00000210"
+                                                            "type": "string"
                                                         },
                                                         "year": {
                                                             "type": "integer"
@@ -3853,13 +3842,17 @@
                                                                 "null"
                                                             ]
                                                         },
-                                                        "computed_at": {},
+                                                        "computed_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "has_period": {
-                                                            "type": "string"
+                                                            "type": "boolean"
                                                         },
                                                         "aggregation_status": {
-                                                            "type": "string",
-                                                            "description": "F5-07a: un per\u00edodo sin agregados no es lo mismo que un fallo\nde agregaci\u00f3n; la UI debe poder decirlo."
+                                                            "type": "string"
                                                         },
                                                         "aggregation_error": {
                                                             "type": [
@@ -3900,15 +3893,13 @@
                                                             "type": "boolean"
                                                         },
                                                         "source": {
-                                                            "type": "string",
-                                                            "const": "period_aggregates"
+                                                            "type": "string"
                                                         },
                                                         "requires_signoff": {
                                                             "type": "boolean"
                                                         },
                                                         "notice": {
-                                                            "type": "string",
-                                                            "const": "Borrador derivado de los comprobantes importados. No es una declaraci\u00f3n: el cierre, el arrastre de cr\u00e9dito y la presentaci\u00f3n llegan en F5-02/F5-05 y requieren la firma del contador."
+                                                            "type": "string"
                                                         }
                                                     },
                                                     "required": [
@@ -3921,27 +3912,37 @@
                                                 },
                                                 "lines": {
                                                     "type": "array",
-                                                    "items": {}
+                                                    "items": {
+                                                        "type": "object",
+                                                        "additionalProperties": {}
+                                                    }
                                                 },
                                                 "proportionality": {
                                                     "type": "object",
                                                     "properties": {
                                                         "sales_zero": {
-                                                            "type": "integer",
-                                                            "const": 0
+                                                            "type": "integer"
                                                         },
                                                         "sales_general": {
-                                                            "type": "integer",
-                                                            "const": 0
+                                                            "type": "integer"
                                                         },
                                                         "proportionality_factor": {
-                                                            "type": "null"
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
                                                         },
                                                         "proportionality_complement": {
-                                                            "type": "null"
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
                                                         },
                                                         "purchases_common_tax_to_credit": {
-                                                            "type": "null"
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
                                                         }
                                                     },
                                                     "required": [
@@ -3964,7 +3965,10 @@
                                                                 "type": "integer"
                                                             },
                                                             "status": {
-                                                                "type": "string"
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
                                                             },
                                                             "complete": {
                                                                 "type": "boolean"
@@ -4008,16 +4012,28 @@
                                                     "type": "object",
                                                     "properties": {
                                                         "form_code": {
-                                                            "type": "string",
-                                                            "const": "104"
+                                                            "type": "string"
                                                         },
                                                         "resolution": {
-                                                            "type": "string",
-                                                            "const": "NAC-DGERCGC16-00000210"
+                                                            "type": "string"
                                                         },
                                                         "sections": {
                                                             "type": "array",
-                                                            "items": {}
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "key": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "title": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "key",
+                                                                    "title"
+                                                                ]
+                                                            }
                                                         }
                                                     },
                                                     "required": [
@@ -4084,34 +4100,16 @@
                                             "type": "object",
                                             "properties": {
                                                 "company": {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "public_id": {
-                                                            "type": "string"
-                                                        },
-                                                        "legal_name": {
-                                                            "type": "string"
-                                                        },
-                                                        "ruc": {
-                                                            "type": "string"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "public_id",
-                                                        "legal_name",
-                                                        "ruc"
-                                                    ]
+                                                    "$ref": "#/components/schemas/Company"
                                                 },
                                                 "period": {
                                                     "type": "object",
                                                     "properties": {
                                                         "form_code": {
-                                                            "type": "string",
-                                                            "const": "104"
+                                                            "type": "string"
                                                         },
                                                         "resolution": {
-                                                            "type": "string",
-                                                            "const": "NAC-DGERCGC16-00000210"
+                                                            "type": "string"
                                                         },
                                                         "year": {
                                                             "type": "integer"
@@ -4137,13 +4135,17 @@
                                                                 "null"
                                                             ]
                                                         },
-                                                        "computed_at": {},
+                                                        "computed_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "has_period": {
-                                                            "type": "string"
+                                                            "type": "boolean"
                                                         },
                                                         "aggregation_status": {
-                                                            "type": "string",
-                                                            "description": "F5-07a: un per\u00edodo sin agregados no es lo mismo que un fallo\nde agregaci\u00f3n; la UI debe poder decirlo."
+                                                            "type": "string"
                                                         },
                                                         "aggregation_error": {
                                                             "type": [
@@ -4184,15 +4186,13 @@
                                                             "type": "boolean"
                                                         },
                                                         "source": {
-                                                            "type": "string",
-                                                            "const": "period_aggregates"
+                                                            "type": "string"
                                                         },
                                                         "requires_signoff": {
                                                             "type": "boolean"
                                                         },
                                                         "notice": {
-                                                            "type": "string",
-                                                            "const": "Borrador derivado de los comprobantes importados. No es una declaraci\u00f3n: el cierre, el arrastre de cr\u00e9dito y la presentaci\u00f3n llegan en F5-02/F5-05 y requieren la firma del contador."
+                                                            "type": "string"
                                                         }
                                                     },
                                                     "required": [
@@ -4205,27 +4205,37 @@
                                                 },
                                                 "lines": {
                                                     "type": "array",
-                                                    "items": {}
+                                                    "items": {
+                                                        "type": "object",
+                                                        "additionalProperties": {}
+                                                    }
                                                 },
                                                 "proportionality": {
                                                     "type": "object",
                                                     "properties": {
                                                         "sales_zero": {
-                                                            "type": "integer",
-                                                            "const": 0
+                                                            "type": "integer"
                                                         },
                                                         "sales_general": {
-                                                            "type": "integer",
-                                                            "const": 0
+                                                            "type": "integer"
                                                         },
                                                         "proportionality_factor": {
-                                                            "type": "null"
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
                                                         },
                                                         "proportionality_complement": {
-                                                            "type": "null"
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
                                                         },
                                                         "purchases_common_tax_to_credit": {
-                                                            "type": "null"
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
                                                         }
                                                     },
                                                     "required": [
@@ -4248,7 +4258,10 @@
                                                                 "type": "integer"
                                                             },
                                                             "status": {
-                                                                "type": "string"
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
                                                             },
                                                             "complete": {
                                                                 "type": "boolean"
@@ -4292,16 +4305,28 @@
                                                     "type": "object",
                                                     "properties": {
                                                         "form_code": {
-                                                            "type": "string",
-                                                            "const": "104"
+                                                            "type": "string"
                                                         },
                                                         "resolution": {
-                                                            "type": "string",
-                                                            "const": "NAC-DGERCGC16-00000210"
+                                                            "type": "string"
                                                         },
                                                         "sections": {
                                                             "type": "array",
-                                                            "items": {}
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "key": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "title": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "key",
+                                                                    "title"
+                                                                ]
+                                                            }
                                                         }
                                                     },
                                                     "required": [
@@ -4332,6 +4357,267 @@
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "v1.companies.form-104.store",
+                "summary": "Genera y persiste el borrador del 104 para el per\u00edodo indicado",
+                "tags": [
+                    "Form104"
+                ],
+                "parameters": [
+                    {
+                        "name": "company",
+                        "in": "path",
+                        "required": true,
+                        "description": "The company public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PersistForm104DeclarationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "form_code": {
+                                                    "type": "string"
+                                                },
+                                                "year": {
+                                                    "type": "integer"
+                                                },
+                                                "month": {
+                                                    "type": "integer"
+                                                },
+                                                "version": {
+                                                    "type": "integer"
+                                                },
+                                                "status": {
+                                                    "type": "string"
+                                                },
+                                                "previous_declaration_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "locked_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "created_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "updated_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "payload": {
+                                                    "type": "object",
+                                                    "additionalProperties": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "form_code",
+                                                "year",
+                                                "month",
+                                                "version",
+                                                "status",
+                                                "previous_declaration_id",
+                                                "locked_at",
+                                                "created_at",
+                                                "updated_at",
+                                                "payload"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/v1/companies/{company}/form-104/declaration": {
+            "get": {
+                "operationId": "v1.companies.form-104.declaration",
+                "summary": "\u00daltima declaraci\u00f3n persistida del per\u00edodo (o `null` si no existe)",
+                "tags": [
+                    "Form104"
+                ],
+                "parameters": [
+                    {
+                        "name": "company",
+                        "in": "path",
+                        "required": true,
+                        "description": "The company public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "year",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 2000,
+                            "maximum": 2100
+                        }
+                    },
+                    {
+                        "name": "month",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 12
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": [
+                                                "object",
+                                                "null"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "form_code": {
+                                                    "type": "string"
+                                                },
+                                                "year": {
+                                                    "type": "integer"
+                                                },
+                                                "month": {
+                                                    "type": "integer"
+                                                },
+                                                "version": {
+                                                    "type": "integer"
+                                                },
+                                                "status": {
+                                                    "type": "string"
+                                                },
+                                                "previous_declaration_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "locked_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "created_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "updated_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "payload": {
+                                                    "type": "object",
+                                                    "additionalProperties": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "form_code",
+                                                "year",
+                                                "month",
+                                                "version",
+                                                "status",
+                                                "previous_declaration_id",
+                                                "locked_at",
+                                                "created_at",
+                                                "updated_at",
+                                                "payload"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -6949,6 +7235,135 @@
                 ],
                 "title": "ClassificationRuleResource"
             },
+            "Company": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "public_id": {
+                        "type": "string"
+                    },
+                    "tenant_id": {
+                        "type": "integer"
+                    },
+                    "ruc": {
+                        "type": "string"
+                    },
+                    "legal_name": {
+                        "type": "string"
+                    },
+                    "trade_name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "regime": {
+                        "$ref": "#/components/schemas/TaxRegime"
+                    },
+                    "is_accounting_required": {
+                        "type": "boolean"
+                    },
+                    "is_withholding_agent": {
+                        "type": "boolean"
+                    },
+                    "withholding_resolution": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "economic_activity_code": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "address": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "email": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "phone": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "fiscal_year_start_month": {
+                        "type": "integer"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "settings": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "additionalProperties": {}
+                    },
+                    "created_by": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "deleted_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "public_id",
+                    "tenant_id",
+                    "ruc",
+                    "legal_name",
+                    "trade_name",
+                    "regime",
+                    "is_accounting_required",
+                    "is_withholding_agent",
+                    "withholding_resolution",
+                    "economic_activity_code",
+                    "address",
+                    "email",
+                    "phone",
+                    "fiscal_year_start_month",
+                    "status",
+                    "settings",
+                    "created_by",
+                    "created_at",
+                    "updated_at",
+                    "deleted_at"
+                ],
+                "title": "Company"
+            },
             "CompanyResource": {
                 "type": "object",
                 "properties": {
@@ -7849,6 +8264,27 @@
                     "updated_at"
                 ],
                 "title": "PeriodAggregate"
+            },
+            "PersistForm104DeclarationRequest": {
+                "type": "object",
+                "description": "Generaci\u00f3n del borrador persistido del Formulario 104 (F5-02).\n\nSolo `owner` y `accountant` pueden generar la declaraci\u00f3n; el asistente\nmantiene acceso de lectura. Una empresa de otro tenant responde 404.",
+                "properties": {
+                    "year": {
+                        "type": "integer",
+                        "minimum": 2000,
+                        "maximum": 2100
+                    },
+                    "month": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12
+                    }
+                },
+                "required": [
+                    "year",
+                    "month"
+                ],
+                "title": "PersistForm104DeclarationRequest"
             },
             "PreviewClassificationRuleRequest": {
                 "type": "object",
