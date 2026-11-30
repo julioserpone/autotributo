@@ -13,7 +13,7 @@
 | F2 · Ingesta SRI | Completado | 12/12 + F2-13 | F2-13 · Carga manual de XML (`US-14`) |
 | F3 · Motor fiscal + IA | En curso | 7/9 | F3-06 · Riesgos fiscales y hallazgos (#97) |
 | F4 · Frontend | En curso | 8/11 + F4-08b/F4-13 | F4-09 · Vista del Formulario 104 (estructura) |
-| F5 · Declaraciones | En curso | 7/9 + F5-01b | F5-03 · Formulario 103 |
+| F5 · Declaraciones | En curso | 8/9 + F5-01b | F5-04 · Formulario 102/101 |
 | F6 · Hardening y beta | Pendiente | 0/8 | — |
 
 > El recuento usa las tareas de `docs/02-implementation-plan.md`. Las slices de F1-03 y F4-03 y las tareas nuevas (F1-03e/f/g, F2-13/14/15, F4-03a/b/c, F4-08b, F4-12, F4-13) se detallan abajo y no alteran el denominador de la fase.
@@ -99,7 +99,7 @@
 |---|---|---|---|
 | F3 · Motor fiscal + IA | F3-01…F3-09 | En curso (8/9) | P2 (F3-08 evaluación, bloqueada por dataset) · pendiente firma del contador |
 | F4 · Frontend | F4-01…F4-11 (+ F4-08b, F4-12, F4-13) | En curso (8/11 + F4-08b/F4-13) | P2 (F4-10/11/12) |
-| F5 · Declaraciones | F5-01…F5-09 | En curso (7/9 + F5-01b) | **P1:** F5-02 base y F5-05 ciclo de vida completados · **P1.5:** F5-07 validación integral completada · **P2:** F5-06 reconciliación y F5-03 Formulario 103 completados · resto F5-04/F5-08/F5-09 tras firma; flujo de aprobación interna operativo |
+| F5 · Declaraciones | F5-01…F5-09 | En curso (8/9 + F5-01b) | **P1:** F5-02 base y F5-05 ciclo de vida completados · **P1.5:** F5-07 validación integral completada · **P2:** F5-06 reconciliación, F5-03 Formulario 103 y F5-04 Formulario 102/101 completados · resto F5-08/F5-09 tras firma; flujo de aprobación interna operativo |
 | F6 · Hardening y beta | F6-01…F6-08 | Pendiente | P3 (lanzamiento) |
 
 ## Registro de PRs recientes (2026-11-06 → 2026-11-23)
@@ -173,6 +173,7 @@
 | F5-05 | Ciclo de vida de la declaración | Completado | **P1** | `DeclarationStatus` (`draft`, `in_review`, `approved`, `filed`, `superseded`) con transiciones validadas y `declaration_status_events` append-only. `checksum` SHA-256 del payload; aprobar congela el contenido (guard en el modelo) y presentar exige `filed_reference`. Una corrección sobre una declaración cerrada exige motivo, crea la versión n+1 (`supersedes_id`) y deja la anterior en `superseded`. Endpoints `POST .../form-104/{declaration}/{submit|request-changes|approve|file}`; solo `owner`/`accountant`, el asistente lee. UI con estado, acciones, motivo, referencia e historial. 8 tests de feature + 5 de frontend |
 | F5-06 | Drill-down y reconciliación | Completado | **P2** | `declaration_line_entries` con trazabilidad a `period_aggregates`; `ReconcileDeclaration` compara la declaración persistida con el cálculo actual; endpoint `GET .../form-104/{declaration}/reconciliation` (`has_differences` + `differences`); la aprobación se bloquea (422) si hay diferencias sin justificación y se registra la justificación en el historial. 5 tests de feature + OpenAPI regenerado |
 | F5-03 | Formulario 103 | Completado (base) | P2 | `BuildForm103Draft` consolida retenciones practicadas (tipo 07 emitido) por tipo de impuesto y código; `PersistForm103Declaration` versiona la declaración; endpoints `GET/POST .../form-103` y `.../form-103/declaration`; ciclo de vida reutilizado; UI `/declarations/103`. 3 tests de feature |
+| F5-04 | Formulario 102/101 | Completado (base) | P2 | `BuildForm102Draft` consolida gastos personales deducibles por categoría desde ítems clasificados, comparando contra `personal_expense_caps` (global por cargas y enfermedad catastrófica); `PersistForm102Declaration` versiona la declaración (mes 12, anual); endpoints `GET/POST .../form-102` y `.../form-102/declaration`; ciclo de vida reutilizado; UI `/declarations/102`. `make check` verde |
 | F5-02a | Validación contable en la aplicación | Completado (flujo, guía y visor de código) | P1 | `/fiscal-signoffs`, catálogo de etapas/versiones con huella SHA-256, decisiones append-only, comentarios e historial; guía general y guía por etapa para la contadora; visor controlado de archivos fuente permitidos por etapa (`FiscalSignoffSourceCatalog`, `FiscalSignoffController::sourceFiles/sourceFile`) con allowlist, validación de ruta y límite de tamaño. Las guías identifican evidencia faltante. No es firma electrónica legal ni habilita cálculos sin validar |
 | F5-07 | Confiabilidad de los agregados (fase 0 del 104) | Completado | **P1.5** | Implementados estado/error/contador de intentos, alineación de índice y resolución por catálogo, reintento encolado ante fallos, endpoint y botón de recálculo, y código de salida no cero del comando. Validación integral cubierta por `PeriodAggregateIntegrationTest`: recálculo multi-mes con tarifas mixtas (12/15/0 %), ventas y compras, notas de crédito/débito, retenciones practicadas, idempotencia, código de porcentaje desconocido, comando para todos los meses y código de salida, y propagación de fallos del job para el reintento en cola. 10 tests nuevos |
 | F5-08 | Exportaciones y validación contable | Pendiente | P2 | PDF/Excel/CSV ATS + 12 escenarios dorados firmados |

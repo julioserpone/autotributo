@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\FiscalCatalogController;
 use App\Http\Controllers\Api\V1\FiscalDocumentController;
 use App\Http\Controllers\Api\V1\FiscalFindingController;
 use App\Http\Controllers\Api\V1\FiscalSignoffController;
+use App\Http\Controllers\Api\V1\Form102Controller;
 use App\Http\Controllers\Api\V1\Form103Controller;
 use App\Http\Controllers\Api\V1\Form104Controller;
 use App\Http\Controllers\Api\V1\HealthController;
@@ -166,6 +167,22 @@ Route::middleware(['web', 'tenant.context', 'tenant.active', 'auth', '2fa.setup'
 
         Route::get('companies/{company}/form-104/{declaration}/reconciliation', [Form104Controller::class, 'reconciliation'])
             ->name('api.v1.companies.form-104.reconciliation');
+
+        // Formulario 102/101 (F5-04).
+        Route::get('companies/{company}/form-102', [Form102Controller::class, 'show'])
+            ->name('api.v1.companies.form-102.show');
+        Route::get('companies/{company}/form-102/declaration', [Form102Controller::class, 'declaration'])
+            ->name('api.v1.companies.form-102.declaration');
+        Route::post('companies/{company}/form-102', [Form102Controller::class, 'store'])
+            ->name('api.v1.companies.form-102.store');
+        Route::post('companies/{company}/form-102/{declaration}/submit', [Form102Controller::class, 'submit'])
+            ->name('api.v1.companies.form-102.submit');
+        Route::post('companies/{company}/form-102/{declaration}/request-changes', [Form102Controller::class, 'requestChanges'])
+            ->name('api.v1.companies.form-102.request-changes');
+        Route::post('companies/{company}/form-102/{declaration}/approve', [Form102Controller::class, 'approve'])
+            ->name('api.v1.companies.form-102.approve');
+        Route::post('companies/{company}/form-102/{declaration}/file', [Form102Controller::class, 'file'])
+            ->name('api.v1.companies.form-102.file');
 
         // Formulario 103 (F5-03).
         Route::get('companies/{company}/form-103', [Form103Controller::class, 'show'])
