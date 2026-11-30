@@ -25,6 +25,7 @@ export const primaryNav: AppNavItem[] = [
     { label: 'Sincronización SRI', icon: 'i-lucide-refresh-cw', route: 'sync' },
     { label: 'Formulario 104', icon: 'i-lucide-chart-column', route: 'form-104' },
     { label: 'Formulario 103', icon: 'i-lucide-receipt', route: 'form-103' },
+    { label: 'Formulario 102/101', icon: 'i-lucide-user', route: 'form-102' },
 ];
 
 export const systemNav: AppNavItem[] = [
