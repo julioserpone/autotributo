@@ -16,6 +16,7 @@ const FiscalFindingsPage = () => import('@/pages/FiscalFindingsPage.vue');
 const FiscalSignoffsPage = () => import('@/pages/FiscalSignoffsPage.vue');
 const PercentageTablesPage = () => import('@/pages/PercentageTablesPage.vue');
 const Form104Page = () => import('@/pages/Form104Page.vue');
+const Form103Page = () => import('@/pages/Form103Page.vue');
 const LoginPage = () => import('@/pages/LoginPage.vue');
 const NotFoundPage = () => import('@/pages/NotFoundPage.vue');
 const ResetPasswordPage = () => import('@/pages/ResetPasswordPage.vue');
@@ -115,6 +116,12 @@ const router = createRouter({
             name: 'form-104',
             component: Form104Page,
             meta: { title: 'Formulario 104', requiresCompany: true },
+        },
+        {
+            path: '/declarations/103',
+            name: 'form-103',
+            component: Form103Page,
+            meta: { title: 'Formulario 103', requiresCompany: true },
         },
         {
             path: '/sync',

@@ -55,7 +55,7 @@ final readonly class TransitionDeclaration
                 throw DeclarationLifecycleViolation::referenceRequired();
             }
 
-            if ($target === DeclarationStatus::Approved) {
+            if ($target === DeclarationStatus::Approved && $locked->form_code === '104') {
                 $differences = $this->reconcile->handle($locked);
 
                 if ($differences !== [] && $reason === null) {
