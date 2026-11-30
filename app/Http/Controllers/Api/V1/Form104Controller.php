@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domain\Companies\Models\Company;
 use App\Domain\Fiscal\Actions\BuildForm104Draft;
 use App\Domain\Fiscal\Actions\PersistForm104Declaration;
+use App\Domain\Fiscal\Actions\ReconcileDeclaration;
 use App\Domain\Fiscal\Actions\TransitionDeclaration;
 use App\Domain\Fiscal\Data\Form104Draft;
 use App\Domain\Fiscal\Enums\DeclarationStatus;
@@ -38,6 +39,7 @@ final class Form104Controller extends Controller
         private readonly BuildForm104Draft $build,
         private readonly PersistForm104Declaration $persist,
         private readonly TransitionDeclaration $transition,
+        private readonly ReconcileDeclaration $reconcile,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -120,6 +122,26 @@ final class Form104Controller extends Controller
     public function file(DeclarationTransitionRequest $request, Company $company, TaxDeclaration $declaration): JsonResponse
     {
         return $this->applyTransition($request, $company, $declaration, DeclarationStatus::Filed);
+    }
+
+    /**
+     * Reporte de reconciliación: diferencias entre la declaración y el cálculo actual.
+     */
+    public function reconciliation(Request $request, Company $company, TaxDeclaration $declaration): JsonResponse
+    {
+        abort_unless(RolePermissions::sameTenant($company), 404);
+        Gate::authorize('viewAny', TaxDeclaration::class);
+
+        abort_unless($declaration->company_id === $company->id, 404);
+
+        $differences = $this->reconcile->handle($declaration);
+
+        return response()->json([
+            'data' => [
+                'has_differences' => $differences !== [],
+                'differences' => $differences,
+            ],
+        ]);
     }
 
     /**

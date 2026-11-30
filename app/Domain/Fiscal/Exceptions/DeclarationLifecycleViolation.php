@@ -46,6 +46,14 @@ final class DeclarationLifecycleViolation extends RuntimeException
         );
     }
 
+    public static function unjustifiedDifferences(int $count): self
+    {
+        return new self(sprintf(
+            'La declaración tiene %d diferencia(s) con el cálculo actual. Justifícalas antes de aprobar o regenera la versión.',
+            $count,
+        ), 422);
+    }
+
     public static function immutable(DeclarationStatus $status): self
     {
         return new self(sprintf(
