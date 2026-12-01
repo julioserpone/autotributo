@@ -13,6 +13,9 @@ namespace App\Domain\Sri\Data;
  */
 final readonly class SriFiscalDocumentItemData
 {
+    /**
+     * @param  list<SriFiscalDocumentTaxData>  $taxes
+     */
     public function __construct(
         public int $lineNumber,
         public string $description,
@@ -24,5 +27,6 @@ final readonly class SriFiscalDocumentItemData
         public int $totalCents,
         public ?string $mainCode = null,
         public ?string $auxiliaryCode = null,
+        public array $taxes = [],
     ) {}
 }

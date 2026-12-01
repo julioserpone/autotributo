@@ -165,8 +165,10 @@ it('calcula ventas, IVA de compras, retenciones y crédito con fuente para drill
         ->and(form104Line($lines, '401')['sources'][0]['filter']['direction'])->toBe('ventas')
         ->and(form104Line($lines, '401')['sources'][0]['filter']['date_from'])->toBe('2026-09-01')
         ->and(form104Line($lines, '421')['value_cents'])->toBe(15_000)
-        ->and(form104Line($lines, '405')['value_cents'])->toBe(20_000)
+        ->and(form104Line($lines, '405')['unavailable'])->toBeTrue()
+        ->and(form104Line($lines, '402')['unavailable'])->toBeTrue()
         ->and(form104Line($lines, '409')['value_cents'])->toBe(120_000)
+        ->and(form104Line($lines, '419')['unavailable'])->toBeTrue()
         ->and(form104Line($lines, '529')['value_cents'])->toBe(6_000)
         ->and(form104Line($lines, '529')['sources'][0]['filter']['direction'])->toBe('compras');
 
@@ -176,6 +178,7 @@ it('calcula ventas, IVA de compras, retenciones y crédito con fuente para drill
     }
 
     expect(form104Line($lines, '721')['value_cents'])->toBe(1_000)
+        ->and(form104Line($lines, '609')['value_cents'])->toBe(0)
         ->and(form104Line($lines, '799')['value_cents'])->toBe(1_000);
 
     // 563 y 564 quedan unavailable hasta la clasificación de naturaleza IVA (F5-09).
@@ -190,7 +193,44 @@ it('calcula ventas, IVA de compras, retenciones y crédito con fuente para drill
         ->and(form104Line($lines, '902')['unavailable'])->toBeTrue();
 
     expect(form104Line($lines, '421')['requires_signoff'])->toBeTrue()
-        ->and(form104Line($lines, '401')['requires_signoff'])->toBeFalse();
+        ->and(form104Line($lines, '401')['requires_signoff'])->toBeTrue();
+});
+
+it('separa retenciones de IVA recibidas y practicadas', function (): void {
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'direction' => 'sales',
+        'document_type' => SriDocumentType::Withholding->value,
+        'tax_code' => '721',
+        'sri_percentage_code' => '',
+        'rate' => 10,
+        'base_cents' => 2_300,
+        'tax_cents' => 0,
+        'retention_cents' => 230,
+    ]);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'direction' => 'purchases',
+        'document_type' => SriDocumentType::Withholding->value,
+        'tax_code' => '721',
+        'sri_percentage_code' => '',
+        'rate' => 10,
+        'base_cents' => 10_000,
+        'tax_cents' => 0,
+        'retention_cents' => 1_000,
+    ]);
+
+    $response = $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104?year=2026&month=9');
+
+    $response->assertOk();
+
+    $lines = $response->json('data.lines');
+
+    expect(form104Line($lines, '609')['value_cents'])->toBe(230)
+        ->and(form104Line($lines, '721')['value_cents'])->toBe(1_000)
+        ->and(form104Line($lines, '799')['value_cents'])->toBe(1_000)
+        ->and(form104Line($lines, '801')['value_cents'])->toBeNull()
+        ->and(form104Line($lines, '801')['unavailable'])->toBeTrue();
 });
 
 it('marca los campos de pago como de entrada manual', function (): void {

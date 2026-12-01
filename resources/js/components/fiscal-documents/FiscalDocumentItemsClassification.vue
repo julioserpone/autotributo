@@ -35,7 +35,7 @@ const STATUS: Record<string, StatusMeta> = {
     pending: {
         label: 'Sin clasificar',
         color: 'neutral',
-        hint: 'No hay regla que aplique ni sugerencia de la IA.',
+        hint: 'No hay categoría de gasto asignada; esto no determina el derecho a crédito de IVA.',
     },
     manual: {
         label: 'Revisada',
@@ -145,6 +145,14 @@ const hasItems = computed(() => props.items.length > 0);
             <p class="mt-0.5 font-mono text-2xs text-dimmed">
               {{ item.quantity }} × {{ money(Number(item.unit_price)) }}
               <span v-if="item.main_code"> · {{ item.main_code }}</span>
+            </p>
+            <p
+              v-for="(tax, index) in item.taxes"
+              :key="`${tax.tax_code}-${tax.sri_percentage_code}-${index}`"
+              class="mt-0.5 font-mono text-2xs text-dimmed"
+            >
+              Impuesto {{ tax.tax_code }}/{{ tax.sri_percentage_code }} ({{ tax.rate }} %):
+              base {{ money(tax.base_cents) }}, valor {{ money(tax.amount_cents) }}
             </p>
           </div>
           <span class="shrink-0 font-mono text-xs tabular-nums text-highlighted">

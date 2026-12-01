@@ -37,6 +37,15 @@ final class FiscalDocumentItemResource extends JsonResource
             'discount' => (string) $item->discount,
             'subtotal_cents' => (int) $item->subtotal_cents,
             'total_cents' => (int) $item->total_cents,
+            'taxes' => $item->relationLoaded('taxes')
+                ? $item->taxes->map(static fn ($tax): array => [
+                    'tax_code' => (string) $tax->tax_code,
+                    'sri_percentage_code' => (string) $tax->sri_percentage_code,
+                    'rate' => (string) $tax->rate,
+                    'base_cents' => (int) $tax->base_cents,
+                    'amount_cents' => (int) $tax->amount_cents,
+                ])->values()->all()
+                : [],
             'classification' => [
                 'status' => $item->classification_status,
                 'expense_category_id' => $item->expense_category_id === null ? null : (int) $item->expense_category_id,

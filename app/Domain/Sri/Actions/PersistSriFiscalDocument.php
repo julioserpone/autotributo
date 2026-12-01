@@ -161,7 +161,18 @@ final readonly class PersistSriFiscalDocument
     private function storeChildren(FiscalDocument $fiscal_document, SriFiscalDocumentData $data): void
     {
         foreach ($data->items as $item) {
-            $fiscal_document->items()->create($this->itemAttributes($fiscal_document, $item));
+            $persistedItem = $fiscal_document->items()->create($this->itemAttributes($fiscal_document, $item));
+
+            foreach ($item->taxes as $tax) {
+                $persistedItem->taxes()->create([
+                    'tenant_id' => $fiscal_document->tenant_id,
+                    'tax_code' => $tax->taxCode,
+                    'sri_percentage_code' => $tax->sriPercentageCode,
+                    'rate' => $tax->rate,
+                    'base_cents' => $tax->baseCents,
+                    'amount_cents' => $tax->amountCents,
+                ]);
+            }
         }
 
         foreach ($data->taxes as $tax) {

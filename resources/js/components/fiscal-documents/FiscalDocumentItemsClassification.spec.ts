@@ -16,6 +16,7 @@ function item(overrides: Partial<FiscalDocumentItemApi> = {}): FiscalDocumentIte
         discount: '0.00',
         subtotal_cents: 10_000,
         total_cents: 11_500,
+        taxes: [],
         classification: {
             status: 'auto',
             expense_category_id: 3,
@@ -55,6 +56,23 @@ describe('FiscalDocumentItemsClassification', () => {
         expect(wrapper.text()).toContain('Regla');
         expect(wrapper.text()).toContain('100 %');
         expect(wrapper.text()).toContain('$115.00');
+    });
+
+    it('muestra el desglose de impuestos recibido por línea', async () => {
+        const wrapper = await mountComponent([
+            item({
+                taxes: [{
+                    tax_code: '2',
+                    sri_percentage_code: '4',
+                    rate: '15.000000',
+                    base_cents: 10_000,
+                    amount_cents: 1_500,
+                }],
+            }),
+        ]);
+
+        expect(wrapper.text()).toContain('Impuesto 2/4 (15.000000 %)');
+        expect(wrapper.text()).toContain('base $100.00, valor $15.00');
     });
 
     it('marca como en revisión una sugerencia de IA con confianza baja y enlaza a la cola', async () => {

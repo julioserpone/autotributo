@@ -77,6 +77,8 @@ it('persiste un comprobante y sus hijos', function (): void {
         ->and($result->fiscal_document->items)->toHaveCount(2)
         ->and($result->fiscal_document->taxes)->toHaveCount(2)
         ->and($result->fiscal_document->items->first()->normalized_description)->toBe('SERVICIOS DE CONSULTORIA CONTABLE')
+        ->and($result->fiscal_document->items->first()->taxes()->count())->toBe(1)
+        ->and($result->fiscal_document->items->first()->taxes()->first()->amount_cents)->toBe(1_350)
         ->and($result->fiscal_document->items->first()->classification_status)->toBe('pending');
 });
 

@@ -9,6 +9,7 @@ use App\Domain\Classification\Models\ExpenseCategory;
 use App\Domain\Tenancy\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
@@ -47,6 +48,14 @@ final class FiscalDocumentItem extends Model
     public function fiscal_document(): BelongsTo
     {
         return $this->belongsTo(FiscalDocument::class);
+    }
+
+    /**
+     * @return HasMany<FiscalDocumentItemTax, $this>
+     */
+    public function taxes(): HasMany
+    {
+        return $this->hasMany(FiscalDocumentItemTax::class);
     }
 
     /**
