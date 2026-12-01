@@ -274,6 +274,12 @@
   relaciones de NC/ND, saldos anteriores, perfil fiscal, pago y conciliación
   de la cantidad/catálogo de casilleros (108 en el endpoint frente a 88 en
   `form_lines` y documentación).
+- **Ajuste de CI:** el workflow encontró una CVE crítica en el `cross-spawn`
+  transitivo. `package-lock.json` actualiza `cross-spawn` a `7.1.2` y `glob`
+  a `13.0.7`; `npm audit --audit-level=critical` pasa. Permanecen cinco avisos
+  moderados en la cadena `js-beautify`/`glob`/`minimatch`; la corrección forzada
+  propuesta por npm degrada `@vue/test-utils` a `2.4.11`, por lo que no se
+  aplicó una actualización potencialmente incompatible en este cambio.
 - **Validación ejecutada:** `docker compose exec -T app ./vendor/bin/pest
   tests/Feature/Fiscal/Form104DraftApiTest.php
   tests/Feature/FiscalDocuments/FiscalDocumentApiTest.php
