@@ -16,6 +16,7 @@ use DateTimeImmutable;
 use DOMDocument;
 use DOMElement;
 use DOMNode;
+use DOMNodeList;
 use DOMXPath;
 use InvalidArgumentException;
 use JulioSerpone\SriComprobantes\Comprobante\ComprobanteException;
@@ -55,7 +56,12 @@ final readonly class PackageSriFiscalDocumentParser implements SriFiscalDocument
                 $retentions = $this->nestedRetentions($xml);
             }
 
-            return $this->map($data, $this->itemTaxes($xml), $retentions);
+            return $this->map(
+                $data,
+                $this->itemTaxes($xml),
+                $retentions,
+                $data->tipo === '07' ? $this->withholdingReceiver($xml) : null,
+            );
         } catch (ComprobanteException $exception) {
             throw SriXmlException::unreadable($exception);
         }
@@ -64,9 +70,14 @@ final readonly class PackageSriFiscalDocumentParser implements SriFiscalDocument
     /**
      * @param  list<list<SriFiscalDocumentTaxData>>  $itemTaxes
      * @param  list<RetencionData>  $retentions
+     * @param  array{0: string, 1: string}|null  $withholdingReceiver
      */
-    private function map(ComprobanteData $data, array $itemTaxes, array $retentions): SriFiscalDocumentData
-    {
+    private function map(
+        ComprobanteData $data,
+        array $itemTaxes,
+        array $retentions,
+        ?array $withholdingReceiver = null,
+    ): SriFiscalDocumentData {
         $type = SriDocumentType::tryFrom($data->tipo);
 
         if ($type === null) {
@@ -86,8 +97,8 @@ final readonly class PackageSriFiscalDocumentParser implements SriFiscalDocument
             issueDate: $data->fechaEmision,
             issuerRuc: $data->rucEmisor,
             issuerName: $data->razonSocialEmisor,
-            receiverRuc: $data->rucReceptor ?? '',
-            receiverName: $data->razonSocialReceptor ?? '',
+            receiverRuc: $withholdingReceiver[0] ?? $data->rucReceptor ?? '',
+            receiverName: $withholdingReceiver[1] ?? $data->razonSocialReceptor ?? '',
             establishment: $data->establecimiento,
             emissionPoint: $data->puntoEmision,
             sequential: $data->secuencial,
@@ -112,6 +123,54 @@ final readonly class PackageSriFiscalDocumentParser implements SriFiscalDocument
             authorizationDate: $data->fechaAutorizacion,
             retentions: array_map($this->retention(...), $retentions),
         );
+    }
+
+    /**
+     * Receptor de un comprobante de retención.
+     *
+     * El esquema 2.0.0 de retención no trae `identificacionComprador`: el
+     * sujeto retenido (el proveedor que practicó la retención) va en
+     * `infoCompRetencion/identificacionSujetoRetenido`. El lector del paquete
+     * busca los nombres de compradores y devuelve `null`, así que la fila
+     * quedaba sin `receiver_ruc` y la bandeja no podía resolver el documento
+     * de sustento desde la retención emitida.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    private function withholdingReceiver(string $xml): ?array
+    {
+        $document = new DOMDocument;
+        $previous = libxml_use_internal_errors(true);
+
+        try {
+            if (! $document->loadXML($xml, LIBXML_NONET | LIBXML_NOBLANKS)) {
+                return null;
+            }
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($previous);
+        }
+
+        $xpath = new DOMXPath($document);
+        $rucNode = $xpath->query('//*[local-name()="identificacionSujetoRetenido"]');
+        $rucElement = $rucNode instanceof DOMNodeList ? $rucNode->item(0) : null;
+        $ruc = $rucElement instanceof DOMElement ? trim($rucElement->textContent) : '';
+
+        if ($ruc === '') {
+            return null;
+        }
+
+        $ruc = (string) preg_replace('/\D+/', '', $ruc);
+
+        if ($ruc === '') {
+            return null;
+        }
+
+        $nameNode = $xpath->query('//*[local-name()="razonSocialSujetoRetenido"]');
+        $nameElement = $nameNode instanceof DOMNodeList ? $nameNode->item(0) : null;
+        $name = $nameElement instanceof DOMElement ? trim($nameElement->textContent) : '';
+
+        return [$ruc, $name];
     }
 
     /**

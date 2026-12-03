@@ -122,19 +122,38 @@ final class FiscalDocumentController extends Controller
         abort_if($documentType === null, 404);
 
         $documentNumber = str_replace('-', '', $supportingDocumentNumber);
-        $expectedIssuerRuc = $fiscal_document->direction === FiscalDocument::DIRECTION_ISSUED
-            ? $fiscal_document->receiver_ruc
-            : $fiscal_document->issuer_ruc;
+        $company = Company::query()->find($fiscal_document->company_id);
 
-        abort_if($expectedIssuerRuc === null || $expectedIssuerRuc === '', 404);
+        abort_if($company === null, 404);
 
+        // El emisor del comprobante de sustento es, en los emitidos, el
+        // receptor de la retención. Ese dato no lo trae el reporte del portal
+        // (la fila quedó con `receiver_ruc = null`) ni el `docSustento` del
+        // XML, así que no se puede exigir. La pertenencia se garantiza por la
+        // empresa y, en el flujo emitido, por el receptor de la factura: el
+        // proveedor emitió la factura a la empresa que practicó la retención.
         $query = FiscalDocument::query()
             ->where('company_id', $fiscal_document->company_id)
-            ->where('issuer_ruc', $expectedIssuerRuc)
             ->where('document_type', $documentType->value)
             ->where('establishment', substr($documentNumber, 0, 3))
             ->where('emission_point', substr($documentNumber, 3, 3))
             ->where('sequential', substr($documentNumber, 6, 9));
+
+        if ($fiscal_document->direction === FiscalDocument::DIRECTION_ISSUED) {
+            $companyRuc = (string) $company->ruc;
+
+            $query->where('direction', FiscalDocument::DIRECTION_RECEIVED)
+                ->where(function (Builder $builder) use ($companyRuc): void {
+                    $builder->where('receiver_ruc', $companyRuc)
+                        ->orWhereNull('receiver_ruc');
+                });
+        } else {
+            $expectedIssuerRuc = $fiscal_document->issuer_ruc;
+
+            abort_if($expectedIssuerRuc === null || $expectedIssuerRuc === '', 404);
+
+            $query->where('issuer_ruc', $expectedIssuerRuc);
+        }
 
         if ($retention_line->support_document_date !== null) {
             $query->whereDate('issue_date', $retention_line->support_document_date->toDateString());

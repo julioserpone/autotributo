@@ -292,3 +292,36 @@
   typecheck`, `npm run lint`, `npm run test:unit -- --run`, `make e2e` (1
   prueba) y `git diff --check` también pasaron. La exportación OpenAPI mostró
   una advertencia JR001 preexistente sobre inferencia de `FiscalCatalogEntryResource`.
+
+### Corrección 2026-12-03 — documento de sustento en retenciones emitidas (F4-05)
+
+**Síntoma:** en la bandeja, al abrir una retención emitida, el enlace al
+documento de sustento respondía «El recurso solicitado no existe» (404).
+
+**Causa raíz (dos capas):**
+
+1. `FiscalDocumentController::supportingDocument` resolvía el emisor del
+   sustento con `receiver_ruc` de la retención emitida. Ese campo se persiste
+   `null` en `PersistSriIssuedReportRow` (el reporte del portal no trae el
+   receptor), así que el controlador abortaba con 404 antes de consultar.
+2. El receptor no llegaba ni del XML: el esquema 2.0.0 de retención no trae
+   `identificacionComprador`, usa `identificacionSujetoRetenido`, y el lector
+   del paquete buscaba el nombre de comprador. El DTO quedaba con
+   `receiverRuc = ''`.
+
+**Corrección:**
+
+- `PackageSriFiscalDocumentParser` lee `identificacionSujetoRetenido` y
+  `razonSocialSujetoRetenido` para los comprobantes tipo 07 y los expone como
+  receptor. Los XML de retención ya importados necesitan reimportación
+  (`sri:retry-issued-import --refresh`) para poblar `receiver_ruc`.
+- `supportingDocument` ya no exige el RUC del receptor para retenciones
+  emitidas: busca la factura de la misma empresa por tipo, establecimiento,
+  punto de emisión y secuencial, con `direction = received` y
+  `receiver_ruc = RUC de la empresa` (o `null`), y mantiene el filtro por
+  emisor y el aislamiento cross-tenant en el flujo recibido.
+
+Pruebas nuevas: `tests/Feature/FiscalDocuments/SupportingDocumentIssuedTest.php`
+y el caso de `identificacionSujetoRetenido` en
+`tests/Unit/Sri/ComprobanteReaderIntegrationTest.php`. Suite completa en verde
+(765 tests), PHPStan y Pint limpios.
