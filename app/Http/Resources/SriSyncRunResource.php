@@ -39,6 +39,8 @@ final class SriSyncRunResource extends JsonResource
             'date_to' => $run->date_to?->toDateString(),
             'periods' => $run->periods,
             'document_types' => $run->document_types,
+            'flow' => $run->flow->value,
+            'issued_states' => $run->issued_states ?? [],
             'totals' => $run->totals ?? [
                 'found' => 0,
                 'imported' => 0,

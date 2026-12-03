@@ -80,7 +80,7 @@ Notas:
 | `AWS_ENDPOINT` | *(vacío)* | — | Vacío para AWS real; no usar endpoint local en Cloud |
 | `AWS_USE_PATH_STYLE_ENDPOINT` | `false` | — | AWS S3 usa virtual-hosted style |
 | `SRI_AUTHORIZATION_DRIVER` | `package` | — | `fake` solo en local/tests |
-| `SRI_ENVIRONMENT` | `1` | — | `1` pruebas, `2` producción |
+| Webservice de autorización SRI | Según clave | — | `1` pruebas, `2` producción |
 | `SRI_TIMEOUT` | `30` | — | Segundos de espera SOAP |
 | `SRI_ROBOT_DRIVER` | `lambda` | — | |
 | `SRI_ROBOT_FUNCTION` | `sri-txt-robot-prod` | — | |

@@ -187,7 +187,7 @@ if (app()->environment('local', 'testing')) {
 | PHP | 8.5 (Docker) | 8.5 (runtime gestionado) |
 | Extensiones | `pdo_pgsql`, `redis`, `intl`, `bcmath`, `gd`, `zip`, `pcntl`; OPcache incluido en la imagen | Deben validarse en F1; se solicita soporte si falta alguna |
 | Base de datos | Postgres 16 | Serverless Postgres 16/17/18 |
-| Colas | Redis + `queue:work` | SQS administrado (`QUEUE_CONNECTION=cloud`) |
+| Colas | Redis + `queue:listen` (recarga la aplicación por job) | SQS administrado (`QUEUE_CONNECTION=cloud`) |
 | WebSockets | Reverb en contenedor | Cluster Reverb administrado |
 | Storage | Disco local por defecto; AWS S3 opcional (`autotributo-local-app`) | AWS S3 (bucket por ambiente) |
 | Correo | Mailpit | Resend |

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<comprobanteRetencion id="comprobante" version="2.0.0">
+  <infoTributaria>
+    <ambiente>2</ambiente>
+    <tipoEmision>1</tipoEmision>
+    <razonSocial>EMISOR DE PRUEBA S.A.</razonSocial>
+    <ruc>1790012345001</ruc>
+    <claveAcceso>{{CLAVE}}</claveAcceso>
+    <codDoc>07</codDoc>
+    <estab>001</estab>
+    <ptoEmi>004</ptoEmi>
+    <secuencial>000000129</secuencial>
+  </infoTributaria>
+  <infoCompRetencion>
+    <fechaEmision>20/09/2026</fechaEmision>
+    <razonSocialComprador>CLIENTE DE PRUEBA CIA. LTDA.</razonSocialComprador>
+    <identificacionComprador>1790012345001</identificacionComprador>
+    <moneda>USD</moneda>
+  </infoCompRetencion>
+  <docsSustento>
+    <docSustento>
+      <codSustento>01</codSustento>
+      <codDocSustento>01</codDocSustento>
+      <numDocSustento>001001000000123</numDocSustento>
+      <fechaEmisionDocSustento>15/09/2026</fechaEmisionDocSustento>
+      <numAutDocSustento>1509202601179001234500120010010000001231234567812</numAutDocSustento>
+      <pagoLocExt>01</pagoLocExt>
+      <totalSinImpuestos>100.00</totalSinImpuestos>
+      <importeTotal>100.00</importeTotal>
+      <impuestosDocSustento>
+        <impuestoDocSustento>
+          <codImpuestoDocSustento>2</codImpuestoDocSustento>
+          <codigoPorcentaje>4</codigoPorcentaje>
+          <baseImponible>100.00</baseImponible>
+          <tarifa>15</tarifa>
+          <valorImpuesto>15.00</valorImpuesto>
+        </impuestoDocSustento>
+      </impuestosDocSustento>
+      <retenciones>
+        <retencion>
+          <codigo>1</codigo>
+          <codigoRetencion>303</codigoRetencion>
+          <baseImponible>100.00</baseImponible>
+          <porcentajeRetener>2.00</porcentajeRetener>
+          <valorRetenido>2.00</valorRetenido>
+        </retencion>
+        <retencion>
+          <codigo>2</codigo>
+          <codigoRetencion>9</codigoRetencion>
+          <baseImponible>90.00</baseImponible>
+          <porcentajeRetener>30.00</porcentajeRetener>
+          <valorRetenido>27.00</valorRetenido>
+        </retencion>
+      </retenciones>
+      <pagos>
+        <pago>
+          <formaPago>01</formaPago>
+          <total>100.00</total>
+        </pago>
+      </pagos>
+    </docSustento>
+  </docsSustento>
+</comprobanteRetencion>

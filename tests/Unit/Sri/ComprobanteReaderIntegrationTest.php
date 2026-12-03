@@ -219,6 +219,22 @@ it('interpreta un comprobante de retención con sus retenciones', function (): v
         ->and($retention->totalsMismatch())->toBeFalse();
 });
 
+it('interpreta retenciones anidadas con su documento de sustento', function (): void {
+    $retention = $this->parser->parse(keyed('retention/comprobante-retencion-anidado.xml', '07'));
+
+    expect($retention->retentions)->toHaveCount(2)
+        ->and($retention->retentions[0]->taxType)->toBe('IR')
+        ->and($retention->retentions[0]->retentionCode)->toBe('303')
+        ->and($retention->retentions[0]->supportDocumentType)->toBe('01')
+        ->and($retention->retentions[0]->supportDocumentNumber)->toBe('001001000000123')
+        ->and($retention->retentions[0]->supportDocumentDate)->toBe('2026-09-15')
+        ->and($retention->retentions[1]->taxType)->toBe('IVA')
+        ->and($retention->retentionsTotalCents())->toBe(2_900)
+        ->and($retention->subtotalCents)->toBe(2_900)
+        ->and($retention->totalCents)->toBe(2_900)
+        ->and($retention->totalsMismatch())->toBeFalse();
+});
+
 it('rechaza un XML malformado', function (): void {
     expect(fn () => $this->parser->parse('<factura><infoTributaria>'))
         ->toThrow(SriXmlException::class, 'no es válido');

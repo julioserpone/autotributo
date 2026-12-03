@@ -27,8 +27,9 @@ final class SriSyncRunFileResource extends JsonResource
 
         return [
             'id' => (int) $file->id,
-            'file_name' => $file->file_name,
-            's3_key' => $file->s3_key,
+            'file_name' => $this->displayFileName($file->file_name),
+            'document_number' => $this->documentNumber($file->file_name),
+            'file_kind' => $this->fileKind($file->file_name),
             'checksum' => $file->checksum,
             'document_type' => $file->document_type?->value,
             'status' => $file->status->value,
@@ -38,5 +39,46 @@ final class SriSyncRunFileResource extends JsonResource
             'source' => $file->source,
             'processed_at' => $file->processed_at?->toIso8601String(),
         ];
+    }
+
+    private function displayFileName(?string $fileName): ?string
+    {
+        return $this->documentNumber($fileName) ?? $fileName;
+    }
+
+    private function documentNumber(?string $fileName): ?string
+    {
+        $name = pathinfo((string) $fileName, PATHINFO_FILENAME);
+
+        if (preg_match('/^\d{49}$/', $name) !== 1) {
+            return null;
+        }
+
+        return implode('-', [
+            substr($name, 24, 3),
+            substr($name, 27, 3),
+            substr($name, 30, 9),
+        ]);
+    }
+
+    private function fileKind(?string $fileName): string
+    {
+        $name = strtolower(basename((string) $fileName));
+
+        if ($name === 'manifest.json') {
+            return 'Manifiesto';
+        }
+
+        if (str_ends_with($name, '-claves.json')) {
+            return 'Índice de claves';
+        }
+
+        return match (strtolower(pathinfo($name, PATHINFO_EXTENSION))) {
+            'pdf' => 'RIDE (PDF)',
+            'txt' => 'Resumen TXT',
+            'xml' => 'XML',
+            'json' => $this->documentNumber($fileName) === null ? 'JSON' : 'Resultado de importación',
+            default => 'Archivo',
+        };
     }
 }

@@ -2927,6 +2927,115 @@
                 }
             }
         },
+        "/v1/fiscal_documents/{fiscal_document}/retentions/{retention_line}/supporting-document": {
+            "get": {
+                "operationId": "v1.fiscal_documents.supporting_document",
+                "tags": [
+                    "FiscalDocument"
+                ],
+                "parameters": [
+                    {
+                        "name": "fiscal_document",
+                        "in": "path",
+                        "required": true,
+                        "description": "The fiscal document public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "retention_line",
+                        "in": "path",
+                        "required": true,
+                        "description": "The retention line ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`FiscalDocumentResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/FiscalDocumentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/fiscal_documents/{fiscal_document}/ride": {
+            "get": {
+                "operationId": "v1.fiscal_documents.ride",
+                "tags": [
+                    "FiscalDocument"
+                ],
+                "parameters": [
+                    {
+                        "name": "fiscal_document",
+                        "in": "path",
+                        "required": true,
+                        "description": "The fiscal document public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/pdf": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/v1/fiscal-findings": {
             "get": {
                 "operationId": "v1.fiscal-findings.index",
@@ -5440,6 +5549,9 @@
                                                                 "string",
                                                                 "null"
                                                             ]
+                                                        },
+                                                        "unclassified_retention_lines": {
+                                                            "type": "integer"
                                                         }
                                                     },
                                                     "required": [
@@ -5450,7 +5562,8 @@
                                                         "to",
                                                         "has_period",
                                                         "aggregation_status",
-                                                        "aggregation_error"
+                                                        "aggregation_error",
+                                                        "unclassified_retention_lines"
                                                     ]
                                                 },
                                                 "status": {
@@ -9846,6 +9959,76 @@
                 }
             }
         },
+        "/v1/fiscal_documents/{fiscal_document}/retentions/{retention_line}": {
+            "patch": {
+                "operationId": "v1.fiscal_documents.retentions.update",
+                "tags": [
+                    "RetentionLine"
+                ],
+                "parameters": [
+                    {
+                        "name": "fiscal_document",
+                        "in": "path",
+                        "required": true,
+                        "description": "The fiscal document public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "retention_line",
+                        "in": "path",
+                        "required": true,
+                        "description": "The retention line ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AssignRetentionLineCodeRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`RetentionLineResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/RetentionLineResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
         "/v1/retention-tables": {
             "get": {
                 "operationId": "v1.retention-tables.index",
@@ -11324,6 +11507,19 @@
                 ],
                 "title": "AcceptInvitationRequest"
             },
+            "AssignRetentionLineCodeRequest": {
+                "type": "object",
+                "properties": {
+                    "retention_code": {
+                        "type": "string",
+                        "maxLength": 8
+                    }
+                },
+                "required": [
+                    "retention_code"
+                ],
+                "title": "AssignRetentionLineCodeRequest"
+            },
             "AuditLogResource": {
                 "type": "object",
                 "properties": {
@@ -12315,6 +12511,12 @@
                     "source": {
                         "type": "string"
                     },
+                    "ride_url": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "totals_mismatch": {
                         "type": "boolean"
                     },
@@ -12324,6 +12526,24 @@
                                 "type": "array",
                                 "items": {
                                     "$ref": "#/components/schemas/FiscalDocumentItemResource"
+                                }
+                            },
+                            {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "minItems": 0,
+                                "maxItems": 0
+                            }
+                        ]
+                    },
+                    "retentions": {
+                        "anyOf": [
+                            {
+                                "type": "array",
+                                "items": {
+                                    "$ref": "#/components/schemas/RetentionLineResource"
                                 }
                             },
                             {
@@ -12373,8 +12593,10 @@
                     "total_cents",
                     "currency",
                     "source",
+                    "ride_url",
                     "totals_mismatch",
                     "items",
+                    "retentions",
                     "created_at",
                     "updated_at"
                 ],
@@ -12981,6 +13203,85 @@
                 ],
                 "title": "ResetPasswordRequest"
             },
+            "RetentionLineResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "tax_type": {
+                        "type": "string"
+                    },
+                    "retention_code": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "retention_rate": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "code": {
+                                "type": "string"
+                            },
+                            "label": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "code",
+                            "label"
+                        ]
+                    },
+                    "base_cents": {
+                        "type": "integer"
+                    },
+                    "rate": {
+                        "type": "string"
+                    },
+                    "amount_cents": {
+                        "type": "integer"
+                    },
+                    "support_document_type": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "document_number": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "support_document_date": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "requires_review": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "id",
+                    "tax_type",
+                    "retention_code",
+                    "retention_rate",
+                    "base_cents",
+                    "rate",
+                    "amount_cents",
+                    "support_document_type",
+                    "document_number",
+                    "support_document_date",
+                    "requires_review"
+                ],
+                "title": "RetentionLineResource"
+            },
             "RetentionRateTableResource": {
                 "type": "object",
                 "properties": {
@@ -13361,10 +13662,29 @@
                         "type": "integer"
                     },
                     "file_name": {
-                        "type": "string"
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
-                    "s3_key": {
-                        "type": "string"
+                    "document_number": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "file_kind": {
+                        "type": "string",
+                        "enum": [
+                            "RIDE (PDF)",
+                            "Resumen TXT",
+                            "XML",
+                            "JSON",
+                            "Resultado de importaci\u00f3n",
+                            "Archivo",
+                            "\u00cdndice de claves",
+                            "Manifiesto"
+                        ]
                     },
                     "checksum": {
                         "type": [
@@ -13437,7 +13757,8 @@
                 "required": [
                     "id",
                     "file_name",
-                    "s3_key",
+                    "document_number",
+                    "file_kind",
                     "checksum",
                     "document_type",
                     "status",
@@ -13500,6 +13821,19 @@
                         }
                     },
                     "document_types": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "flow": {
+                        "type": "string",
+                        "enum": [
+                            "received",
+                            "issued"
+                        ]
+                    },
+                    "issued_states": {
                         "type": "array",
                         "items": {
                             "type": "string"
@@ -13589,6 +13923,8 @@
                     "date_to",
                     "periods",
                     "document_types",
+                    "flow",
+                    "issued_states",
                     "totals",
                     "progress",
                     "error_code",
@@ -13968,6 +14304,13 @@
                         "minItems": 1,
                         "maxItems": 12
                     },
+                    "flow": {
+                        "type": "string",
+                        "enum": [
+                            "received",
+                            "issued"
+                        ]
+                    },
                     "document_types": {
                         "type": "array",
                         "items": {
@@ -13978,6 +14321,18 @@
                                 "04",
                                 "05",
                                 "07"
+                            ]
+                        },
+                        "minItems": 1
+                    },
+                    "issued_statuses": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "AUT",
+                                "NAT",
+                                "PPR"
                             ]
                         },
                         "minItems": 1

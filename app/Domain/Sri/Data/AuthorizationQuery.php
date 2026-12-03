@@ -20,5 +20,9 @@ final readonly class AuthorizationQuery
         if (preg_match('/^\d{49}$/', $this->accessKey) !== 1) {
             throw new InvalidArgumentException('La clave de acceso debe contener exactamente 49 dígitos.');
         }
+
+        if (! in_array($this->accessKey[23], ['1', '2'], true)) {
+            throw new InvalidArgumentException('La clave de acceso contiene un código de ambiente SRI inválido.');
+        }
     }
 }

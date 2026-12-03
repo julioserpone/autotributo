@@ -17,10 +17,11 @@ export interface FiscalDocumentApi {
     status: string;
     environment: string;
     direction: string;
+    ride_url: string | null;
     issuer_ruc: string;
     issuer_name: string;
-    receiver_ruc: string;
-    receiver_name: string;
+    receiver_ruc: string | null;
+    receiver_name: string | null;
     subtotal_cents: number;
     discount_cents: number;
     tax_cents: number;
@@ -66,13 +67,29 @@ export interface FiscalDocumentItemTaxApi {
     amount_cents: number;
 }
 
+export interface FiscalDocumentRetentionApi {
+    id: number;
+    tax_type: string;
+    retention_code: string | null;
+    retention_rate: { code: string; label: string } | null;
+    base_cents: number;
+    rate: string;
+    amount_cents: number;
+    support_document_type: string | null;
+    document_number: string | null;
+    support_document_date: string | null;
+    requires_review: boolean;
+}
+
 /** Comprobante con el detalle completo (solo lo devuelve `GET /{id}`). */
 export interface FiscalDocumentDetailApi extends FiscalDocumentApi {
     items: FiscalDocumentItemApi[];
+    retentions: FiscalDocumentRetentionApi[];
 }
 
 export interface FiscalDocumentFilters {
     status: string;
+    direction: string;
     documentType: string;
     companyId: string;
     issuer: string;
@@ -109,6 +126,8 @@ export function toFiscalDocumentRow(fiscal_document: FiscalDocumentApi): import(
         taxCents: fiscal_document.tax_cents,
         totalCents: fiscal_document.total_cents,
         status: toStatus(fiscal_document.status),
+        direction: fiscal_document.direction,
+        rideUrl: fiscal_document.ride_url,
     };
 }
 
@@ -121,6 +140,7 @@ export const useFiscalDocumentStore = defineStore('fiscal_documents', () => {
 
     const filters = ref<FiscalDocumentFilters>({
         status: 'all',
+        direction: 'all',
         documentType: 'all',
         companyId: 'all',
         issuer: '',
@@ -138,6 +158,7 @@ export const useFiscalDocumentStore = defineStore('fiscal_documents', () => {
         params.set('per_page', '25');
         if (cursor) params.set('cursor', cursor);
         if (filters.value.status && filters.value.status !== 'all') params.set('status', filters.value.status);
+        if (filters.value.direction && filters.value.direction !== 'all') params.set('direction', filters.value.direction);
         if (filters.value.documentType && filters.value.documentType !== 'all') params.set('document_type', filters.value.documentType);
         if (filters.value.companyId && filters.value.companyId !== 'all') params.set('company_id', filters.value.companyId);
         if (filters.value.issuer.trim()) params.set('issuer', filters.value.issuer.trim());

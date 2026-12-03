@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Companies\Models\Company;
 use App\Domain\FiscalDocuments\Models\FiscalDocument;
+use App\Domain\FiscalDocuments\Models\RetentionLine;
 use App\Domain\Sri\Enums\SriDocumentType;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\FiscalDocumentResource;
@@ -13,6 +14,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Bandeja de comprobantes del tenant (F4-05).
@@ -29,6 +32,12 @@ final class FiscalDocumentController extends Controller
         $query = FiscalDocument::query()->orderByDesc('issue_date')->orderByDesc('id');
 
         $filters = (array) $request->input('filter', []);
+
+        $direction = trim((string) ($filters['direction'] ?? $request->query('direction', '')));
+
+        if (in_array($direction, [FiscalDocument::DIRECTION_RECEIVED, FiscalDocument::DIRECTION_ISSUED], true)) {
+            $query->where('direction', $direction);
+        }
 
         $companyId = $filters['company_id'] ?? $request->query('company_id');
 
@@ -92,7 +101,69 @@ final class FiscalDocumentController extends Controller
             'items.classification',
             'items.taxes',
             'taxes',
-            'retentions',
+            'retentions.retentionRate',
         ]));
+    }
+
+    public function supportingDocument(
+        FiscalDocument $fiscal_document,
+        RetentionLine $retention_line,
+    ): FiscalDocumentResource {
+        Gate::authorize('view', $fiscal_document);
+        abort_unless($fiscal_document->document_type === SriDocumentType::Withholding, 404);
+        abort_unless($retention_line->fiscal_document_id === $fiscal_document->id, 404);
+
+        $supportingDocumentType = $retention_line->support_document_type;
+        $supportingDocumentNumber = $retention_line->document_number;
+        abort_if($supportingDocumentType === null || $supportingDocumentNumber === null, 404);
+        abort_unless(preg_match('/^\d{3}-?\d{3}-?\d{9}$/', $supportingDocumentNumber) === 1, 404);
+
+        $documentType = SriDocumentType::tryFrom($supportingDocumentType);
+        abort_if($documentType === null, 404);
+
+        $documentNumber = str_replace('-', '', $supportingDocumentNumber);
+        $expectedIssuerRuc = $fiscal_document->direction === FiscalDocument::DIRECTION_ISSUED
+            ? $fiscal_document->receiver_ruc
+            : $fiscal_document->issuer_ruc;
+
+        abort_if($expectedIssuerRuc === null || $expectedIssuerRuc === '', 404);
+
+        $query = FiscalDocument::query()
+            ->where('company_id', $fiscal_document->company_id)
+            ->where('issuer_ruc', $expectedIssuerRuc)
+            ->where('document_type', $documentType->value)
+            ->where('establishment', substr($documentNumber, 0, 3))
+            ->where('emission_point', substr($documentNumber, 3, 3))
+            ->where('sequential', substr($documentNumber, 6, 9));
+
+        if ($retention_line->support_document_date !== null) {
+            $query->whereDate('issue_date', $retention_line->support_document_date->toDateString());
+        }
+
+        $supportingDocument = $query->firstOrFail();
+
+        return new FiscalDocumentResource($supportingDocument->load([
+            'items.expenseCategory',
+            'items.classification',
+            'items.taxes',
+            'taxes',
+            'retentions.retentionRate',
+        ]));
+    }
+
+    public function ride(FiscalDocument $fiscal_document): StreamedResponse
+    {
+        Gate::authorize('view', $fiscal_document);
+
+        abort_if($fiscal_document->ride_path === null, 404);
+
+        $disk = Storage::disk((string) config('sri.robot.output_disk', 'sri'));
+        abort_unless($disk->exists($fiscal_document->ride_path), 404);
+
+        return $disk->download(
+            $fiscal_document->ride_path,
+            $fiscal_document->access_key.'.pdf',
+            ['Content-Type' => 'application/pdf'],
+        );
     }
 }

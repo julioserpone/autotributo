@@ -26,7 +26,7 @@
 | TLS | Let's Encrypt automático de Caddy |
 | DNS | DuckDNS (`autotributo-staging.duckdns.org`), IP dinámica |
 | Almacenamiento | Disco de la instancia en M1; S3 `autotributo-staging-*` al activar M2 |
-| Robot SRI | `SRI_ROBOT_DRIVER=fake`, `SRI_ENVIRONMENT=1` (sin credenciales reales) |
+| Robot SRI | `SRI_ROBOT_DRIVER=fake` (sin invocaciones reales) |
 | Correo | `MAIL_MAILER=log` (sin envíos reales) |
 
 **Por qué IP dinámica:** no se paga IP elástica ni Route 53. El hostname de

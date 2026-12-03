@@ -8,7 +8,8 @@ use App\Domain\Companies\Actions\Credentials\ReadSriCredential;
 use App\Domain\Companies\Exceptions\SriCredentialsMissing;
 use App\Domain\Companies\Models\Company;
 use App\Domain\Sri\Data\SriRobotRequest;
-use App\Domain\Sri\Enums\SriDocumentType;
+use App\Domain\Sri\Enums\SriIssuedStatus;
+use App\Domain\Sri\Enums\SriSyncFlow;
 
 /**
  * Arma la solicitud del robot con las credenciales persistidas de la empresa.
@@ -24,6 +25,7 @@ final readonly class BuildSriRobotRequest
     /**
      * @param  list<string>  $periods
      * @param  list<string>|null  $documentTypes  `null` = todos los soportados.
+     * @param  list<string>|null  $issuedStatuses
      *
      * @throws SriCredentialsMissing
      */
@@ -34,15 +36,22 @@ final readonly class BuildSriRobotRequest
         bool $force = false,
         ?int $userId = null,
         ?string $ip = null,
+        SriSyncFlow $flow = SriSyncFlow::Received,
+        ?array $issuedStatuses = null,
     ): SriRobotRequest {
         $credentials = $this->readCredential->handle($company, userId: $userId, ip: $ip);
 
         return new SriRobotRequest(
             ruc: $company->ruc,
             periods: $periods,
-            documentTypes: $documentTypes ?? SriDocumentType::syncableCodes(),
+            documentTypes: $documentTypes ?? $flow->defaultDocumentTypes(),
             force: $force,
             credentials: $credentials,
+            flow: $flow,
+            issuedStatuses: $issuedStatuses ?? array_map(
+                static fn (SriIssuedStatus $status): string => $status->value,
+                SriIssuedStatus::cases(),
+            ),
         );
     }
 }

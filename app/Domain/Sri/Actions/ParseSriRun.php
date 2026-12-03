@@ -6,9 +6,11 @@ namespace App\Domain\Sri\Actions;
 
 use App\Domain\Sri\Contracts\SriRobotObjectStore;
 use App\Domain\Sri\Data\SriAccessKey;
+use App\Domain\Sri\Data\SriIssuedPeriodBatch;
 use App\Domain\Sri\Data\SriPeriodBatch;
 use App\Domain\Sri\Data\SriRobotObjectPath;
 use App\Domain\Sri\Enums\SriDocumentType;
+use App\Domain\Sri\Enums\SriSyncFlow;
 use App\Domain\Sri\Enums\SriSyncRunFileStatus;
 use App\Domain\Sri\Enums\SriSyncRunStatus;
 use App\Domain\Sri\Exceptions\SriRobotObjectNotFound;
@@ -42,21 +44,40 @@ final readonly class ParseSriRun
         private PeriodBatchBuilder $builder,
         string $environment,
         private RecoverSriRunFromS3 $recovery,
+        private ParseSriIssuedRun $issuedParser,
     ) {
         $this->environment = strtolower(trim($environment));
     }
 
     /**
-     * @return array{run: SriSyncRun, batches: list<SriPeriodBatch>}
+     * @return array{run: SriSyncRun, batches: list<SriPeriodBatch>, issued_batches: list<SriIssuedPeriodBatch>}
      */
     public function handle(SriSyncRun $run): array
     {
+        if ($run->flow === SriSyncFlow::Issued) {
+            if (in_array($run->status, [SriSyncRunStatus::Downloading, SriSyncRunStatus::Invoking], true)) {
+                $run = $this->recovery->handle($run);
+            }
+
+            if ($run->status !== SriSyncRunStatus::Parsing) {
+                return ['run' => $run, 'batches' => [], 'issued_batches' => []];
+            }
+
+            $parsed = $this->issuedParser->handle($run);
+
+            return [
+                'run' => $parsed['run'],
+                'batches' => [],
+                'issued_batches' => $parsed['batches'],
+            ];
+        }
+
         if ($run->status === SriSyncRunStatus::Parsing) {
             return $this->parse($run);
         }
 
         if (! in_array($run->status, [SriSyncRunStatus::Downloading, SriSyncRunStatus::Invoking], true)) {
-            return ['run' => $run, 'batches' => []];
+            return ['run' => $run, 'batches' => [], 'issued_batches' => []];
         }
 
         // La recuperación desde S3 verifica el período del run antes de leer
@@ -67,11 +88,11 @@ final readonly class ParseSriRun
 
         return $run->status === SriSyncRunStatus::Parsing && $run->files()->exists()
             ? $this->parse($run)
-            : ['run' => $run, 'batches' => []];
+            : ['run' => $run, 'batches' => [], 'issued_batches' => []];
     }
 
     /**
-     * @return array{run: SriSyncRun, batches: list<SriPeriodBatch>}
+     * @return array{run: SriSyncRun, batches: list<SriPeriodBatch>, issued_batches: list<SriIssuedPeriodBatch>}
      */
     private function parse(SriSyncRun $run): array
     {
@@ -134,7 +155,7 @@ final readonly class ParseSriRun
 
         $this->finish($run, $batches, $failures);
 
-        return ['run' => $run->refresh(), 'batches' => $batches];
+        return ['run' => $run->refresh(), 'batches' => $batches, 'issued_batches' => []];
     }
 
     /**

@@ -19,7 +19,7 @@ final readonly class Form103Draft
 
     /**
      * @param  array{public_id: string, legal_name: string, ruc: string}  $company
-     * @param  array{form_code: string, year: int, month: int, from: string, to: string, has_period: bool, aggregation_status: string, aggregation_error: string|null}  $period
+     * @param  array{form_code: string, year: int, month: int, from: string, to: string, has_period: bool, aggregation_status: string, aggregation_error: string|null, unclassified_retention_lines: int}  $period
      * @param  array{draft: bool, editable: bool, source: string, requires_signoff: bool, notice: string}  $status
      * @param  list<array{tax_type: string, retention_code: string, base_cents: int, retained_cents: int, documents_count: int}>  $lines
      */

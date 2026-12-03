@@ -45,17 +45,29 @@ final readonly class PersistSriFiscalDocument
         ?SriSyncRun $run = null,
         string $source = FiscalDocument::SOURCE_SRI_ROBOT,
         bool $force = false,
+        ?string $ridePath = null,
     ): SriImportResult {
         $checksum = hash('sha256', $xml);
         $now = now();
 
-        $result = DB::transaction(function () use ($company, $data, $xml, $checksum, $run, $source, $now, $force): SriImportResult {
+        $result = DB::transaction(function () use ($company, $data, $xml, $checksum, $run, $source, $now, $force, $ridePath): SriImportResult {
             $fiscal_document = FiscalDocument::query()
                 ->where('company_id', $company->id)
                 ->where('access_key', $data->accessKey)
                 ->first();
 
             if ($fiscal_document !== null && $fiscal_document->xml_sha256 === $checksum && ! ($force || ($run instanceof SriSyncRun && $run->force))) {
+                if ($ridePath !== null && $fiscal_document->ride_path !== $ridePath) {
+                    $fiscal_document->ride_path = $ridePath;
+                    if ($run !== null) {
+                        $fiscal_document->sync_run_id = $run->id;
+                    }
+                    $fiscal_document->updated_or_created_at = $now;
+                    $fiscal_document->save();
+
+                    return new SriImportResult($fiscal_document, SriImportOutcome::Updated);
+                }
+
                 return new SriImportResult($fiscal_document, SriImportOutcome::Skipped);
             }
 
@@ -92,6 +104,7 @@ final readonly class PersistSriFiscalDocument
                 'xml_path' => $this->xmlPath($company, $data),
                 'xml_sha256' => $checksum,
                 'xml_size' => strlen($xml),
+                'ride_path' => $ridePath ?? $fiscal_document->ride_path,
                 'raw' => null,
                 'source' => $source,
                 'totals_mismatch' => $data->totalsMismatch(),
@@ -232,9 +245,15 @@ final readonly class PersistSriFiscalDocument
             'base_cents' => $retention->baseCents,
             'rate' => $retention->rate,
             'amount_cents' => $retention->amountCents,
+            'support_document_type' => $retention->supportDocumentType === ''
+                ? null
+                : $retention->supportDocumentType,
             'document_number' => $retention->supportDocumentNumber === ''
                 ? null
                 : $retention->supportDocumentNumber,
+            'support_document_date' => $retention->supportDocumentDate === ''
+                ? null
+                : $retention->supportDocumentDate,
         ];
     }
 }

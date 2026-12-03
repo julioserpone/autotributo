@@ -24,6 +24,7 @@
         "owen-it/laravel-auditing": "^14",
         "phpoffice/phpspreadsheet": "^5.12",
         "pragmarx/google2fa": "^9.1",
+        "smalot/pdfparser": "^2.12",
         "spatie/laravel-permission": "^8.0",
         "stancl/tenancy": "^3.10"
     },

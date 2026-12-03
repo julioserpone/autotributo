@@ -39,9 +39,16 @@ final readonly class BuildForm103Draft
             ->get();
 
         $buckets = [];
+        $unclassifiedRetentionLines = 0;
 
         foreach ($documents as $document) {
             foreach ($document->retentions as $line) {
+                if ($line->retention_code === null) {
+                    $unclassifiedRetentionLines++;
+
+                    continue;
+                }
+
                 $key = $line->tax_type.'|'.$line->retention_code;
 
                 if (! isset($buckets[$key])) {
@@ -92,6 +99,7 @@ final readonly class BuildForm103Draft
                 'has_period' => $period instanceof FiscalPeriod,
                 'aggregation_status' => $aggregationStatus,
                 'aggregation_error' => $period instanceof FiscalPeriod ? $period->aggregation_error : null,
+                'unclassified_retention_lines' => $unclassifiedRetentionLines,
             ],
             status: [
                 'draft' => true,

@@ -44,7 +44,7 @@ requisitos de alta disponibilidad y un solo servidor es suficiente.
 5. **El callback del robot no cambia.** `SRI_ROBOT_CALLBACK_URL` apunta al
    hostname de DuckDNS, no a la IP. La Lambda sigue llamando a la misma URL
    aunque la instancia se destruya y se recree. Para M1 se usa
-   `SRI_ROBOT_DRIVER=fake` y `SRI_ENVIRONMENT=1`; no se usan credenciales reales.
+   `SRI_ROBOT_DRIVER=fake`; no se hacen invocaciones reales ni se usan credenciales.
 6. Base de datos: proyecto **Neon `staging`** separado, host directo (sin
    `-pooler`) y `DB_SSLMODE=require`. Nunca se comparte con producción.
 7. Almacenamiento: volumen Docker local para M1. Al activar M2/robot real se

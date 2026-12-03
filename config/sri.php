@@ -32,7 +32,6 @@ return [
 
     'authorization' => [
         'driver' => env('SRI_AUTHORIZATION_DRIVER', 'package'),
-        'environment' => env('SRI_ENVIRONMENT', '1'),
         'connection_timeout' => (float) env('SRI_CONNECTION_TIMEOUT', 10),
         'timeout' => (float) env('SRI_TIMEOUT', 30),
         'retry' => [
@@ -48,6 +47,7 @@ return [
         // autorizaciones devuelve el XML de forma fiable. Dentro de ella se
         // consulta primero al SRI; fuera, o si falla, se lee del S3 del robot.
         'window_days' => (int) env('SRI_AUTHORIZATION_WINDOW_DAYS', 45),
+        'issued_window_days' => (int) env('SRI_ISSUED_AUTHORIZATION_WINDOW_DAYS', 15),
     ],
 
     /*

@@ -21,6 +21,26 @@ export const documentTypeLabels: Record<string, string> = {
 export const documentTypeOptions: Array<{ label: string; value: string }> = ['01', '03', '04', '05', '07']
     .map((code) => ({ label: documentTypeLabels[code] as string, value: code }));
 
+const issuedStatusLabels: Record<string, string> = {
+    AUT: 'Autorizados',
+    NAT: 'No autorizados',
+    PPR: 'Por procesar',
+};
+
+/** Etiquetas visibles para la dirección de un run. */
+export function syncFlowLabel(flow: string | null | undefined): string {
+    return flow === 'issued' ? 'Emitidos' : 'Recibidos';
+}
+
+/** Etiquetas visibles para los estados de comprobantes emitidos. */
+export function formatIssuedStates(states: string[] | null | undefined): string {
+    if (!states || states.length === 0) {
+        return 'Todos los estados';
+    }
+
+    return states.map((state) => issuedStatusLabels[state] ?? 'Estado desconocido').join(', ');
+}
+
 /**
  * Títulos legibles para `sri_sync_runs.error_code`.
  *
@@ -47,6 +67,19 @@ export function syncErrorLabel(code: string | null | undefined): string {
     }
 
     return syncErrorLabels[code] ?? 'Error de sincronización';
+}
+
+/** Corrige mensajes antiguos de no-documentos usando el flujo guardado en el run. */
+export function syncErrorMessage(
+    code: string | null | undefined,
+    flow: string | null | undefined,
+    message: string | null | undefined,
+): string {
+    if (code === 'no_documents') {
+        return `El robot no encontró comprobantes ${flow === 'issued' ? 'emitidos' : 'recibidos'} para el período consultado.`;
+    }
+
+    return message ?? '';
 }
 
 /** Estados de archivo (`sri_sync_run_files.status`). */
@@ -80,6 +113,7 @@ export const importOutcomeLabels: Record<string, string> = {
 export const fileErrorLabels: Record<string, string> = {
     sri_unavailable: 'El SRI no devolvió el comprobante',
     invalid_xml: 'XML inválido',
+    invalid_issued_report_row: 'Fila emitida inválida',
     unexpected_error: 'Error inesperado',
 };
 

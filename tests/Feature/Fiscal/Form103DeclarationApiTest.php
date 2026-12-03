@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use App\Domain\Companies\Models\Company;
+use App\Domain\Fiscal\Actions\ComputePeriodAggregates;
 use App\Domain\Fiscal\Actions\SyncFiscalCatalogs;
 use App\Domain\Fiscal\Models\FiscalPeriod;
+use App\Domain\Fiscal\Models\PeriodAggregate;
 use App\Domain\FiscalDocuments\Models\FiscalDocument;
 use App\Domain\FiscalDocuments\Models\RetentionLine;
 use App\Domain\Tenancy\Enums\MembershipRole;
@@ -67,13 +69,29 @@ it('genera el borrador del 103 a partir de retenciones emitidas', function (): v
         'amount_cents' => 50,
         'rate' => 1,
     ]);
+    RetentionLine::create([
+        'tenant_id' => $this->tenant->id,
+        'fiscal_document_id' => $document->id,
+        'tax_type' => 'IVA',
+        'retention_code' => null,
+        'base_cents' => 5_000,
+        'amount_cents' => 500,
+        'rate' => 10,
+    ]);
 
     $response = $this->actingAs($this->owner)
         ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-103?year=2026&month=9');
 
     $response->assertOk()
         ->assertJsonPath('data.lines.0.retention_code', '312')
-        ->assertJsonPath('data.lines.0.retained_cents', 50);
+        ->assertJsonPath('data.lines.0.retained_cents', 50)
+        ->assertJsonPath('data.period.unclassified_retention_lines', 1)
+        ->assertJsonCount(1, 'data.lines');
+
+    app(ComputePeriodAggregates::class)->handle($this->company, 2026, 9);
+
+    expect(PeriodAggregate::query()->where('fiscal_period_id', $this->period->id)->count())->toBe(1)
+        ->and(PeriodAggregate::query()->where('fiscal_period_id', $this->period->id)->value('retention_cents'))->toBe(50);
 });
 
 it('persiste el borrador del 103 como declaración versionada', function (): void {

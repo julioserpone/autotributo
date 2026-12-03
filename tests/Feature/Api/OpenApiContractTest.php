@@ -46,6 +46,8 @@ it('documenta los endpoints de la etapa', function (): void {
             '/v1/classifications',
             '/v1/classifications/bulk-review',
             '/v1/classifications/{classification}',
+            '/v1/fiscal_documents/{fiscal_document}/retentions/{retention_line}',
+            '/v1/fiscal_documents/{fiscal_document}/retentions/{retention_line}/supporting-document',
             '/v1/fiscal-signoffs',
             '/v1/fiscal-signoffs/{stage}/reviews',
             '/v1/fiscal-signoffs/{stage}/source-files',

@@ -11,10 +11,15 @@ use JulioSerpone\SriComprobantes\Exception\TransportException;
 use JulioSerpone\SriComprobantes\Retry\RetryPolicy;
 use Tests\Support\Sri\FakeTransport;
 
+function packageGatewayAccessKey(string $digit): string
+{
+    return str_repeat($digit, 23).'1'.str_repeat($digit, 25);
+}
+
 function gatewayWith(FakeTransport $transport): PackageSriAuthorizationGateway
 {
     return new PackageSriAuthorizationGateway(
-        new AutorizacionClient($transport),
+        ['1' => new AutorizacionClient($transport), '2' => new AutorizacionClient($transport)],
         new RetryPolicy(maxAttempts: 1),
     );
 }
@@ -83,7 +88,7 @@ it('traduce un comprobante rechazado sin confundirlo con error de transporte', f
 });
 
 it('marca PPR como procesamiento y reintentable', function (): void {
-    $key = str_repeat('3', 49);
+    $key = packageGatewayAccessKey('3');
     $transport = new FakeTransport([
         'RespuestaAutorizacionComprobante' => [
             'claveAccesoConsultada' => $key,
@@ -101,7 +106,7 @@ it('marca PPR como procesamiento y reintentable', function (): void {
 });
 
 it('devuelve no encontrado cuando el SRI no entrega autorizaciones', function (): void {
-    $key = str_repeat('4', 49);
+    $key = packageGatewayAccessKey('4');
     $transport = new FakeTransport([
         'RespuestaAutorizacionComprobante' => [
             'claveAccesoConsultada' => $key,
@@ -120,7 +125,7 @@ it('devuelve no encontrado cuando el SRI no entrega autorizaciones', function ()
 it('envuelve un fallo de transporte en una excepción de dominio', function (): void {
     $transport = new FakeTransport(exception: new TransportException('SOAP caído'));
 
-    expect(fn () => gatewayWith($transport)->query(new AuthorizationQuery(str_repeat('5', 49))))
+    expect(fn () => gatewayWith($transport)->query(new AuthorizationQuery(packageGatewayAccessKey('5'))))
         ->toThrow(SriGatewayException::class, 'No fue posible consultar');
 });
 
@@ -144,6 +149,33 @@ it('falla de forma segura con una respuesta que no es XML', function (): void {
     $transport = (new FakeTransport(exception: new TransportException('SOAP caído')))
         ->withRawResponse('<html>502 Bad Gateway</html>');
 
-    expect(fn () => gatewayWith($transport)->query(new AuthorizationQuery(str_repeat('6', 49))))
+    expect(fn () => gatewayWith($transport)->query(new AuthorizationQuery(packageGatewayAccessKey('6'))))
         ->toThrow(SriGatewayException::class);
+});
+
+it('consulta el endpoint correspondiente al ambiente de la clave de acceso', function (): void {
+    $key = str_repeat('1', 23).'2'.str_repeat('3', 25);
+    $response = [
+        'RespuestaAutorizacionComprobante' => [
+            'claveAccesoConsultada' => $key,
+            'numeroComprobantes' => '0',
+            'autorizaciones' => null,
+        ],
+    ];
+    $testTransport = new FakeTransport($response);
+    $productionTransport = new FakeTransport($response);
+    $gateway = new PackageSriAuthorizationGateway(
+        [
+            '1' => new AutorizacionClient($testTransport),
+            '2' => new AutorizacionClient($productionTransport),
+        ],
+        new RetryPolicy(maxAttempts: 1),
+    );
+
+    $result = $gateway->query(new AuthorizationQuery($key));
+
+    expect($result->status)->toBe(AuthorizationStatus::NotFound)
+        ->and($testTransport->calls)->toBe([])
+        ->and($productionTransport->calls)->toHaveCount(1)
+        ->and($productionTransport->calls[0]['arguments']['claveAccesoComprobante'])->toBe($key);
 });

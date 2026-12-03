@@ -25,7 +25,7 @@ final class AwaitSriRobotResultJob implements ShouldQueue
 
     public int $tries = 31;
 
-    public int $timeout = 60;
+    public int $timeout = 110;
 
     public function __construct(
         public readonly int $runId,

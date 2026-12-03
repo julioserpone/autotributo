@@ -168,6 +168,28 @@ it('lista los archivos del run para el monitor', function (): void {
         ->assertJsonPath('data.0.status', 'processed');
 });
 
+it('presenta el número de documento y no expone la clave de acceso completa', function (): void {
+    $run = makeSyncRun($this->tenant, $this->company);
+    $accessKey = str_repeat('1', 49);
+
+    $run->files()->create([
+        'tenant_id' => $this->tenant->id,
+        'file_name' => $accessKey.'.pdf',
+        's3_key' => 'tenant-1/run/'.$accessKey.'.pdf',
+        'document_type' => '01',
+        'status' => 'available',
+    ]);
+
+    $this->actingAs($this->viewer)
+        ->getJson('/api/v1/sync-runs/'.$run->public_id.'/files')
+        ->assertOk()
+        ->assertJsonPath('data.0.file_name', '111-111-111111111')
+        ->assertJsonPath('data.0.document_number', '111-111-111111111')
+        ->assertJsonPath('data.0.file_kind', 'RIDE (PDF)')
+        ->assertJsonMissingPath('data.0.s3_key')
+        ->assertDontSee($accessKey);
+});
+
 it('no expone runs de otro tenant', function (): void {
     $otherTenant = Tenant::factory()->create(['slug' => 'monitor-ajeno']);
     app(TenantContext::class)->initialize($otherTenant);

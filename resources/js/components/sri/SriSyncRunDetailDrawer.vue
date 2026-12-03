@@ -1,7 +1,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
-import { fileErrorLabel, fileStatusLabel, formatDocumentTypes, importOutcomeLabel, syncErrorLabel } from '@/lib/sri';
+import {
+    fileErrorLabel,
+    fileStatusLabel,
+    formatDocumentTypes,
+    formatIssuedStates,
+    importOutcomeLabel,
+    syncErrorLabel,
+    syncErrorMessage,
+    syncFlowLabel,
+} from '@/lib/sri';
 import { useSyncStore } from '@/stores/sync';
 
 const props = defineProps<{
@@ -86,8 +95,51 @@ const periods = computed(() => run.value?.periods?.join(', ') ?? '—');
 
 const documentTypes = computed(() => formatDocumentTypes(run.value?.document_types));
 
+const errorMessage = computed(() => syncErrorMessage(
+    run.value?.error_code,
+    run.value?.flow,
+    run.value?.error_message,
+));
+
+const issuedStates = computed(() => formatIssuedStates(run.value?.issued_states));
+
 const failedFiles = computed(() => syncStore.selectedFiles.filter((file) => file.status === 'invalid' || file.error_code));
 const skippedFiles = computed(() => syncStore.selectedFiles.filter((file) => file.import_outcome === 'skipped'));
+const processedDocuments = computed(() => {
+    const totals = run.value?.totals;
+
+    if (!totals) {
+        return 0;
+    }
+
+    return Math.min(
+        totals.found,
+        totals.imported + (totals.updated ?? 0) + totals.skipped,
+    );
+});
+const fileGroups = computed(() => {
+    const groups = new Map<string, { key: string; label: string; files: typeof syncStore.selectedFiles }>();
+
+    for (const file of syncStore.selectedFiles) {
+        const documentType = file.document_type ?? 'other';
+        const key = `${file.file_kind}|${documentType}`;
+        const group = groups.get(key);
+
+        if (group) {
+            group.files.push(file);
+        } else {
+            groups.set(key, {
+                key,
+                label: documentType === 'other'
+                    ? `${file.file_kind} · Otros documentos`
+                    : `${file.file_kind} · ${formatDocumentTypes([documentType])} (${documentType})`,
+                files: [file],
+            });
+        }
+    }
+
+    return [...groups.values()].sort((first, second) => first.key.localeCompare(second.key));
+});
 
 /**
  * Porcentaje mostrado por etapa del pipeline.
@@ -221,6 +273,22 @@ watch(run, (current) => {
         <dl class="space-y-3">
           <div>
             <dt class="text-2xs uppercase tracking-wider text-dimmed">
+              Flujo
+            </dt>
+            <dd class="text-highlighted">
+              {{ syncFlowLabel(run.flow) }}
+            </dd>
+          </div>
+          <div v-if="run.flow === 'issued'">
+            <dt class="text-2xs uppercase tracking-wider text-dimmed">
+              Estados consultados
+            </dt>
+            <dd class="text-highlighted">
+              {{ issuedStates }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-2xs uppercase tracking-wider text-dimmed">
               Período consultado
             </dt>
             <dd class="font-mono text-highlighted">
@@ -274,29 +342,40 @@ watch(run, (current) => {
              parser puede dejar avisos transitorios (p. ej. `incomplete_package`)
              que la importación todavía va a resolver. -->
         <UAlert
-          v-if="run.error_message && !isActive"
+          v-if="errorMessage && !isActive"
           color="error"
           variant="soft"
           icon="i-lucide-alert-circle"
           :title="syncErrorLabel(run.error_code)"
-          :description="run.error_message"
+          :description="errorMessage"
         />
 
         <div class="grid grid-cols-2 gap-3">
-          <div class="rounded-md border border-default bg-muted/50 p-3">
+          <div class="col-span-2 rounded-md border border-default bg-muted/50 p-3">
             <p class="text-2xs uppercase tracking-wider text-dimmed">
-              Encontrados
+              Procesados / esperados
             </p>
             <p class="font-mono text-lg font-semibold tabular-nums text-highlighted">
-              {{ run.totals.found }}
+              {{ processedDocuments }} / {{ run.totals.found }}
+            </p>
+            <p class="mt-1 text-2xs text-dimmed">
+              Esperados según el manifiesto
             </p>
           </div>
           <div class="rounded-md border border-default bg-muted/50 p-3">
             <p class="text-2xs uppercase tracking-wider text-dimmed">
-              Importados
+              Nuevos importados
             </p>
             <p class="font-mono text-lg font-semibold tabular-nums text-highlighted">
               {{ run.totals.imported }}
+            </p>
+          </div>
+          <div class="rounded-md border border-default bg-muted/50 p-3">
+            <p class="text-2xs uppercase tracking-wider text-dimmed">
+              Actualizados
+            </p>
+            <p class="font-mono text-lg font-semibold tabular-nums text-highlighted">
+              {{ run.totals.updated ?? 0 }}
             </p>
           </div>
           <div class="rounded-md border border-default bg-muted/50 p-3">
@@ -344,45 +423,71 @@ watch(run, (current) => {
             />
           </button>
           <p class="mt-1 text-2xs text-dimmed">
-            Estados: En S3 = XML en el bucket, aún no importado · Procesado = importado · No encontrado = no estaba en S3 · Inválido = XML malformado.
+            En S3 = archivo disponible · Procesado = importado o validado · No encontrado = no estaba en S3 · Inválido = archivo inconsistente.
           </p>
-          <ul
+          <div
             v-if="filesExpanded"
-            class="mt-2 divide-y divide-default rounded-md border border-default"
+            class="mt-2 space-y-2"
           >
-            <li
-              v-for="file in syncStore.selectedFiles"
-              :key="file.id"
-              class="flex items-center justify-between gap-3 px-3 py-2 text-xs"
+            <details
+              v-for="group in fileGroups"
+              :key="group.key"
+              class="rounded-md border border-default"
             >
-              <div class="min-w-0">
-                <p class="truncate font-mono text-highlighted">
-                  {{ file.file_name }}
-                </p>
-                <p
-                  v-if="file.error_message"
-                  class="truncate text-2xs text-highlighted"
-                >
-                  {{ fileErrorLabel(file.error_code) }} · {{ file.error_message }}
-                </p>
-              </div>
-              <div class="flex items-center gap-2">
-                <UBadge
-                  :color="file.status === 'processed' ? 'success' : file.status === 'invalid' ? 'error' : 'neutral'"
-                  variant="subtle"
-                  size="xs"
-                >
-                  {{ fileStatusLabel(file.status) }}
-                </UBadge>
-                <span
-                  v-if="importOutcomeLabel(file.import_outcome)"
-                  class="text-2xs text-dimmed"
-                >
-                  {{ importOutcomeLabel(file.import_outcome) }}
+              <summary class="flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-xs font-medium text-highlighted">
+                <span class="min-w-0 truncate">
+                  {{ group.label }}
                 </span>
-              </div>
-            </li>
-          </ul>
+                <span class="shrink-0 font-mono text-2xs text-dimmed">
+                  {{ group.files.length }} archivo(s)
+                </span>
+              </summary>
+              <ul class="divide-y divide-default border-t border-default">
+                <li
+                  v-for="file in group.files"
+                  :key="file.id"
+                  class="flex items-center justify-between gap-3 px-3 py-2 text-xs"
+                >
+                  <div class="min-w-0 flex-1">
+                    <div class="flex min-w-0 items-center gap-2">
+                      <p class="min-w-0 truncate font-mono text-highlighted">
+                        {{ file.document_number ?? file.file_name }}
+                      </p>
+                      <UBadge
+                        color="neutral"
+                        variant="subtle"
+                        size="xs"
+                        class="shrink-0"
+                      >
+                        {{ file.file_kind }}
+                      </UBadge>
+                    </div>
+                    <p
+                      v-if="file.error_message"
+                      class="mt-1 text-2xs text-highlighted"
+                    >
+                      {{ fileErrorLabel(file.error_code) }} · {{ file.error_message }}
+                    </p>
+                  </div>
+                  <div class="flex shrink-0 flex-col items-end gap-1">
+                    <UBadge
+                      :color="file.status === 'processed' ? 'success' : file.status === 'invalid' ? 'error' : 'neutral'"
+                      variant="subtle"
+                      size="xs"
+                    >
+                      {{ fileStatusLabel(file.status) }}
+                    </UBadge>
+                    <span
+                      v-if="importOutcomeLabel(file.import_outcome)"
+                      class="text-2xs text-dimmed"
+                    >
+                      {{ importOutcomeLabel(file.import_outcome) }}
+                    </span>
+                  </div>
+                </li>
+              </ul>
+            </details>
+          </div>
         </div>
       </div>
 

@@ -7,6 +7,8 @@ namespace App\Domain\Sri\Actions;
 use App\Domain\Sri\Contracts\SriRobotObjectStore;
 use App\Domain\Sri\Data\SriRobotObjectPath;
 use App\Domain\Sri\Enums\SriDocumentType;
+use App\Domain\Sri\Enums\SriIssuedStatus;
+use App\Domain\Sri\Enums\SriSyncFlow;
 use App\Domain\Sri\Enums\SriSyncRunFileStatus;
 use App\Domain\Sri\Enums\SriSyncRunStatus;
 use App\Domain\Sri\Exceptions\SriRobotObjectNotFound;
@@ -150,7 +152,10 @@ final readonly class ReconcileSriRun
                 }
             }
 
-            $entries = $data['descargas'] ?? null;
+            $manifestFlow = $run->flow;
+            $entries = $manifestFlow === SriSyncFlow::Issued
+                ? (is_array($data['emitidas'] ?? null) ? ($data['emitidas']['descargas'] ?? null) : null)
+                : ($data['descargas'] ?? null);
 
             if (! is_array($entries)) {
                 $this->recordFile(
@@ -183,18 +188,40 @@ final readonly class ReconcileSriRun
                     continue;
                 }
 
-                $txtKey = $path->textReport($type);
+                $issuedStatus = $manifestFlow === SriSyncFlow::Issued
+                    ? $this->issuedStatus($entry)
+                    : null;
+
+                if ($manifestFlow === SriSyncFlow::Issued && $issuedStatus === null) {
+                    $periodComplete = false;
+
+                    continue;
+                }
+
+                $txtKey = $path->textReport($type, $manifestFlow, $issuedStatus);
                 $txtOk = $this->reconcileText($run, $txtKey, $type, $entry);
                 $keysOk = $this->reconcileKeys(
                     $run,
-                    $path->accessKeys($type),
+                    $path->accessKeys($type, $manifestFlow, $issuedStatus),
                     $type,
                     $company->ruc,
                     $period,
                     $txtKey,
+                    $manifestFlow,
+                    $issuedStatus,
                 );
 
                 $periodComplete = $periodComplete && $txtOk && $keysOk;
+
+                if ($manifestFlow === SriSyncFlow::Issued && $issuedStatus !== null) {
+                    $ridesOk = $this->reconcileRides($run, $path, $type, $issuedStatus, $entry);
+                    $periodComplete = $periodComplete && $txtOk && $keysOk;
+
+                    if (! $ridesOk) {
+                        // RIDE incompleto no bloquea la importación del resumen,
+                        // pero deja el archivo visible como faltante en el run.
+                    }
+                }
             }
 
             $allComplete = $allComplete && $periodComplete;
@@ -315,6 +342,8 @@ final readonly class ReconcileSriRun
         string $ruc,
         string $period,
         string $txtKey,
+        SriSyncFlow $flow = SriSyncFlow::Received,
+        ?SriIssuedStatus $issuedStatus = null,
     ): bool {
         try {
             $contents = $this->store->read($key);
@@ -367,6 +396,9 @@ final readonly class ReconcileSriRun
             || ($data['periodo'] ?? null) !== $period
             || ($data['tipo'] ?? null) !== $type->value
             || ($data['archivo'] ?? null) !== $expectedFile
+            || ($flow === SriSyncFlow::Issued
+                && (($data['flujo'] ?? null) !== 'emitidos'
+                    || ($data['estado'] ?? null) !== $issuedStatus?->value))
         ) {
             $this->recordFile(
                 $run,
@@ -392,6 +424,67 @@ final readonly class ReconcileSriRun
     }
 
     /**
+     * Verifica que las rutas RIDE del manifiesto apunten al layout esperado y
+     * registra cada PDF en el run. Su ausencia no impide importar el resumen.
+     *
+     * @param  array<string, mixed>  $entry
+     */
+    private function reconcileRides(
+        SriSyncRun $run,
+        SriRobotObjectPath $path,
+        SriDocumentType $type,
+        SriIssuedStatus $status,
+        array $entry,
+    ): bool {
+        $routes = $entry['rutasRide'] ?? null;
+        $totalRides = $entry['totalRides'] ?? null;
+
+        if (! is_array($routes) || ! is_int($totalRides)) {
+            return false;
+        }
+
+        $expected = [];
+
+        foreach ($routes as $route) {
+            if (! is_string($route) || ! preg_match('/\/(\d{49})\.pdf$/', $route, $matches)) {
+                return false;
+            }
+
+            $expected[$path->ride($type, $status, $matches[1])] = true;
+        }
+
+        if ($totalRides !== count($expected)) {
+            return false;
+        }
+
+        $existingFiles = $run->files()
+            ->whereIn('s3_key', array_keys($expected))
+            ->get(['s3_key', 'status'])
+            ->keyBy('s3_key');
+
+        $complete = true;
+
+        foreach (array_keys($expected) as $key) {
+            if ($existingFiles->get($key)?->status === SriSyncRunFileStatus::Available) {
+                continue;
+            }
+
+            $exists = $this->store->exists($key);
+            $this->recordFile(
+                $run,
+                $key,
+                $type,
+                $exists ? SriSyncRunFileStatus::Available : SriSyncRunFileStatus::Missing,
+                null,
+                $exists ? null : 'El RIDE no existe en S3.',
+            );
+            $complete = $complete && $exists;
+        }
+
+        return $complete;
+    }
+
+    /**
      * @param  array<string, mixed>  $entry
      */
     private function documentType(array $entry): ?SriDocumentType
@@ -399,6 +492,16 @@ final readonly class ReconcileSriRun
         $code = $entry['tipo'] ?? null;
 
         return is_string($code) ? SriDocumentType::tryFrom($code) : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $entry
+     */
+    private function issuedStatus(array $entry): ?SriIssuedStatus
+    {
+        $code = $entry['estado'] ?? null;
+
+        return is_string($code) ? SriIssuedStatus::tryFrom($code) : null;
     }
 
     /**

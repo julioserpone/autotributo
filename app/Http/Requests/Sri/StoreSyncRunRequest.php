@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests\Sri;
 
 use App\Domain\Sri\Enums\SriDocumentType;
+use App\Domain\Sri\Enums\SriIssuedStatus;
 use App\Domain\Sri\Models\SriSyncRun;
 use App\Domain\Tenancy\TenantContext;
 use Illuminate\Foundation\Http\FormRequest;
@@ -34,6 +35,15 @@ final class StoreSyncRunRequest extends FormRequest
      */
     public function rules(): array
     {
+        $flow = $this->input('flow', 'received');
+        $documentTypes = $flow === 'issued'
+            ? SriDocumentType::codes()
+            : SriDocumentType::syncableCodes();
+        $issuedStatuses = array_map(
+            static fn (SriIssuedStatus $status): string => $status->value,
+            SriIssuedStatus::cases(),
+        );
+
         return [
             'company_id' => [
                 'required',
@@ -42,8 +52,11 @@ final class StoreSyncRunRequest extends FormRequest
             ],
             'periods' => ['required', 'array', 'min:1', 'max:12'],
             'periods.*' => ['string', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/'],
+            'flow' => ['sometimes', 'string', Rule::in(['received', 'issued'])],
             'document_types' => ['sometimes', 'array', 'min:1'],
-            'document_types.*' => ['string', Rule::in(SriDocumentType::syncableCodes())],
+            'document_types.*' => ['string', Rule::in($documentTypes)],
+            'issued_statuses' => ['sometimes', 'array', 'min:1'],
+            'issued_statuses.*' => ['string', Rule::in($issuedStatuses)],
             'force' => ['sometimes', 'boolean'],
         ];
     }
@@ -55,7 +68,7 @@ final class StoreSyncRunRequest extends FormRequest
     {
         return [
             'periods.*.regex' => 'Cada período debe tener el formato AAAA-MM.',
-            'document_types.*.in' => 'Tipo de comprobante no disponible en el portal de recibidos del SRI.',
+            'document_types.*.in' => 'Tipo de comprobante no disponible para el flujo seleccionado.',
         ];
     }
 

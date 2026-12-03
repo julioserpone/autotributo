@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domain\Sri\Data\SriRobotCredentials;
 use App\Domain\Sri\Data\SriRobotRequest;
+use App\Domain\Sri\Enums\SriSyncFlow;
 use App\Domain\Sri\Exceptions\SriGatewayException;
 use App\Integrations\Sri\LambdaSriRobotGateway;
 use Aws\Command;
@@ -37,7 +38,7 @@ it('invoca la Lambda con el payload del robot y modo asíncrono', function (): v
         })
         ->andReturn(new Result([
             'StatusCode' => 202,
-            'ResponseMetadata' => ['RequestId' => 'req-123'],
+            '@metadata' => ['headers' => ['x-amzn-requestid' => 'req-123']],
         ]));
 
     $dispatch = (new LambdaSriRobotGateway($lambda, 'sri-txt-robot'))
@@ -47,6 +48,34 @@ it('invoca la Lambda con el payload del robot y modo asíncrono', function (): v
         ->and($dispatch->requestId)->toBe('req-123')
         ->and($dispatch->eventId)->toBeString()->toHaveLength(26)
         ->and($dispatch->statusCode)->toBe(202);
+});
+
+it('invoca Lambda con el flujo y los filtros de comprobantes emitidos', function (): void {
+    $lambda = Mockery::mock(LambdaClient::class);
+    $lambda->shouldReceive('invoke')
+        ->once()
+        ->withArgs(function (array $arguments): bool {
+            $payload = json_decode((string) $arguments['Payload'], true, flags: JSON_THROW_ON_ERROR);
+
+            expect($payload)->toMatchArray([
+                'flujo' => 'emitidos',
+                'tipos_emitidos' => ['01'],
+                'estados_emitidos' => ['AUT', 'NAT', 'PPR'],
+            ]);
+
+            return true;
+        })
+        ->andReturn(new Result(['StatusCode' => 202]));
+
+    $request = new SriRobotRequest(
+        ruc: '1758871873001',
+        periods: ['2026-11'],
+        documentTypes: ['01'],
+        flow: SriSyncFlow::Issued,
+    );
+
+    expect((new LambdaSriRobotGateway($lambda, 'sri-txt-robot'))
+        ->dispatch($request)->isAccepted())->toBeTrue();
 });
 
 it('incluye la URL de callback y el mismo event_id de la invocación', function (): void {

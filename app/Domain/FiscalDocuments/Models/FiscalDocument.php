@@ -16,7 +16,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
- * Comprobante recibido del SRI, ya normalizado al modelo tributario.
+ * Comprobante del SRI, recibido o emitido, normalizado al modelo tributario.
  *
  * La clave de idempotencia es `(tenant_id, company_id, access_key)`: el mismo
  * comprobante puede aparecer en varios runs y debe quedar una sola fila.
@@ -25,6 +25,8 @@ use Illuminate\Support\Str;
  * @property string $public_id
  * @property int $tenant_id
  * @property int $company_id
+ * @property string $issuer_ruc
+ * @property string|null $receiver_ruc
  * @property SriDocumentType $document_type
  * @property string $access_key
  * @property string $direction
@@ -32,7 +34,8 @@ use Illuminate\Support\Str;
  * @property int $subtotal_cents
  * @property int $tax_cents
  * @property int $total_cents
- * @property string $xml_sha256
+ * @property string|null $xml_sha256
+ * @property string|null $ride_path
  * @property bool $totals_mismatch
  * @property Carbon|null $first_seen_at
  * @property Carbon|null $updated_or_created_at
@@ -43,6 +46,10 @@ final class FiscalDocument extends Model
     use BelongsToTenant, HasFactory;
 
     public const SOURCE_SRI_ROBOT = 'sri_robot';
+
+    public const SOURCE_SRI_REPORT = 'sri_report';
+
+    public const SOURCE_SRI_RIDE = 'sri_ride';
 
     public const SOURCE_MANUAL_UPLOAD = 'manual_upload';
 

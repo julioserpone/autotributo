@@ -12,6 +12,7 @@ use App\Domain\Sri\Data\SriFiscalDocumentTaxData;
 use App\Domain\Sri\Data\SriRetentionData;
 use App\Domain\Sri\Enums\SriDocumentType;
 use App\Domain\Sri\Exceptions\SriXmlException;
+use DateTimeImmutable;
 use DOMDocument;
 use DOMElement;
 use DOMNode;
@@ -48,7 +49,13 @@ final readonly class PackageSriFiscalDocumentParser implements SriFiscalDocument
         try {
             $data = $this->reader->read($xml);
 
-            return $this->map($data, $this->itemTaxes($xml));
+            $retentions = $data->retenciones;
+
+            if ($data->tipo === '07' && $retentions === []) {
+                $retentions = $this->nestedRetentions($xml);
+            }
+
+            return $this->map($data, $this->itemTaxes($xml), $retentions);
         } catch (ComprobanteException $exception) {
             throw SriXmlException::unreadable($exception);
         }
@@ -56,14 +63,20 @@ final readonly class PackageSriFiscalDocumentParser implements SriFiscalDocument
 
     /**
      * @param  list<list<SriFiscalDocumentTaxData>>  $itemTaxes
+     * @param  list<RetencionData>  $retentions
      */
-    private function map(ComprobanteData $data, array $itemTaxes): SriFiscalDocumentData
+    private function map(ComprobanteData $data, array $itemTaxes, array $retentions): SriFiscalDocumentData
     {
         $type = SriDocumentType::tryFrom($data->tipo);
 
         if ($type === null) {
             throw SriXmlException::unsupportedDocumentType($data->tipo);
         }
+
+        $retentionTotalCents = array_sum(array_map(
+            static fn (RetencionData $retention): int => $retention->valorRetenidoCentavos,
+            $retentions,
+        ));
 
         return new SriFiscalDocumentData(
             accessKey: $data->claveAcceso,
@@ -78,13 +91,13 @@ final readonly class PackageSriFiscalDocumentParser implements SriFiscalDocument
             establishment: $data->establecimiento,
             emissionPoint: $data->puntoEmision,
             sequential: $data->secuencial,
-            subtotalCents: $data->subtotalCentavos,
+            subtotalCents: $data->tipo === '07' ? $retentionTotalCents : $data->subtotalCentavos,
             discountCents: $data->descuentoCentavos,
             taxCents: $data->impuestoCentavos,
             iceCents: $data->iceCentavos,
             irbpnrCents: $data->irbpnrCentavos,
             tipCents: $data->propinaCentavos,
-            totalCents: $data->totalCentavos,
+            totalCents: $data->tipo === '07' ? $retentionTotalCents : $data->totalCentavos,
             currency: $data->moneda === 'DOLAR' ? 'USD' : (strlen($data->moneda) === 3 ? $data->moneda : 'USD'),
             items: array_map(
                 fn (ItemData $item): SriFiscalDocumentItemData => $this->item(
@@ -97,8 +110,81 @@ final readonly class PackageSriFiscalDocumentParser implements SriFiscalDocument
             relatedAccessKeys: $data->clavesRelacionadas,
             reason: $data->motivo,
             authorizationDate: $data->fechaAutorizacion,
-            retentions: array_map($this->retention(...), $data->retenciones),
+            retentions: array_map($this->retention(...), $retentions),
         );
+    }
+
+    /**
+     * El esquema de retención actual anida `retenciones/retencion` dentro de
+     * `docSustento`; el lector del paquete aún solo interpreta el esquema plano.
+     *
+     * @return list<RetencionData>
+     */
+    private function nestedRetentions(string $xml): array
+    {
+        $document = new DOMDocument;
+        $previous = libxml_use_internal_errors(true);
+
+        try {
+            if (! $document->loadXML($xml, LIBXML_NONET | LIBXML_NOBLANKS)) {
+                throw SriXmlException::unreadable();
+            }
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($previous);
+        }
+
+        $xpath = new DOMXPath($document);
+        $nodes = $xpath->query(
+            '//*[local-name()="docSustento"]/*[local-name()="retenciones"]/*[local-name()="retencion"]',
+        );
+
+        if ($nodes === false) {
+            throw SriXmlException::unreadable();
+        }
+
+        $retentions = [];
+
+        foreach ($nodes as $node) {
+            if (! $node instanceof DOMElement || ! $node->parentNode instanceof DOMElement
+                || ! $node->parentNode->parentNode instanceof DOMElement) {
+                throw SriXmlException::unreadable();
+            }
+
+            $supportDocument = $node->parentNode->parentNode;
+            $base = $this->requiredText($xpath, 'baseImponible', $node);
+
+            $retentions[] = new RetencionData(
+                codigo: $this->requiredText($xpath, 'codigo', $node),
+                codigoRetencion: $this->requiredText($xpath, 'codigoRetencion', $node),
+                baseImponible: $base,
+                porcentajeRetener: $this->requiredText($xpath, 'porcentajeRetener', $node),
+                valorRetenidoCentavos: $this->moneyCents($this->requiredText($xpath, 'valorRetenido', $node)),
+                tipoDocumento: $this->optionalText($xpath, 'codDocSustento', $supportDocument) ?? '',
+                numeroDocumento: $this->optionalText($xpath, 'numDocSustento', $supportDocument) ?? '',
+                fechaEmisionDocumento: $this->supportDocumentDate(
+                    $this->optionalText($xpath, 'fechaEmisionDocSustento', $supportDocument),
+                ),
+                baseCentavos: $this->moneyCents($base),
+            );
+        }
+
+        return $retentions;
+    }
+
+    private function supportDocumentDate(?string $value): string
+    {
+        if ($value === null || $value === '') {
+            return '';
+        }
+
+        $date = DateTimeImmutable::createFromFormat('!d/m/Y', $value);
+
+        if ($date === false || $date->format('d/m/Y') !== $value) {
+            throw SriXmlException::unreadable();
+        }
+
+        return $date->format('Y-m-d');
     }
 
     /**

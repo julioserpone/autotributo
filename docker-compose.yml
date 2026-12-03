@@ -75,13 +75,12 @@ services:
     command:
       - php
       - artisan
-      - queue:work
+      - queue:listen
       - redis
       - --queue=sri,ai,reports,default
       - --tries=3
       - --backoff=10
       - --timeout=120
-      - --max-time=3600
       - --verbose
 
   scheduler:

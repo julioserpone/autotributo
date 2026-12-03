@@ -12,6 +12,7 @@ use App\Domain\Sri\Enums\AuthorizationStatus;
 use App\Domain\Sri\Exceptions\SriGatewayException;
 use DOMDocument;
 use DOMNode;
+use InvalidArgumentException;
 use JulioSerpone\SriComprobantes\Client\AutorizacionClient;
 use JulioSerpone\SriComprobantes\Dto\Autorizacion;
 use JulioSerpone\SriComprobantes\Dto\AutorizacionResult;
@@ -25,24 +26,29 @@ use Throwable;
  */
 final readonly class PackageSriAuthorizationGateway implements SriAuthorizationGateway
 {
+    /**
+     * @param  array<'1'|'2', AutorizacionClient>  $clients
+     */
     public function __construct(
-        private AutorizacionClient $client,
+        private array $clients,
         private RetryPolicy $retry,
     ) {}
 
     public function query(AuthorizationQuery $query): AuthorizationResult
     {
+        $client = $this->clients[$query->accessKey[23]]
+            ?? throw new InvalidArgumentException('No hay un cliente configurado para el ambiente de la clave SRI.');
         $raw = '';
 
         try {
-            $response = $this->retry->execute(function () use ($query, &$raw) {
+            $response = $this->retry->execute(function () use ($client, $query, &$raw) {
                 try {
-                    $response = $this->client->consultar($query->accessKey);
+                    $response = $client->consultar($query->accessKey);
                 } finally {
                     // Aunque el paquete no pueda interpretar la respuesta, el
                     // cuerpo crudo del transporte queda disponible para el
                     // respaldo de abajo.
-                    $raw = $this->toXml(null);
+                    $raw = $this->toXml($client, null);
                 }
 
                 return $response;
@@ -83,10 +89,10 @@ final readonly class PackageSriAuthorizationGateway implements SriAuthorizationG
     /**
      * Cuerpo XML crudo de la respuesta del paquete, si lo expone.
      */
-    private function toXml(mixed $response): string
+    private function toXml(AutorizacionClient $client, mixed $response): string
     {
         try {
-            $raw = (string) $this->client->lastResponse();
+            $raw = (string) $client->lastResponse();
         } catch (Throwable) {
             $raw = '';
         }

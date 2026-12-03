@@ -11,7 +11,7 @@ use App\Integrations\Sri\FakeSriAuthorizationGateway;
 use App\Integrations\Sri\FakeSriRobotGateway;
 
 it('devuelve el fixture configurado y registra la consulta', function (): void {
-    $key = str_repeat('6', 49);
+    $key = str_repeat('6', 23).'1'.str_repeat('6', 25);
     $expected = new AuthorizationResult($key, AuthorizationStatus::Authorized, xml: '<factura/>');
     $gateway = new FakeSriAuthorizationGateway([$key => $expected]);
 
@@ -43,10 +43,14 @@ it('expone las invariantes del resultado y de los estados', function (): void {
 it('rechaza una clave con longitud incorrecta antes de llegar al adaptador', function (): void {
     expect(fn () => new AuthorizationQuery('123'))
         ->toThrow(InvalidArgumentException::class);
+
+    $invalidEnvironment = str_repeat('1', 23).'0'.str_repeat('1', 25);
+    expect(fn () => new AuthorizationQuery($invalidEnvironment))
+        ->toThrow(InvalidArgumentException::class, 'código de ambiente SRI inválido');
 });
 
 it('devuelve no encontrado para una clave sin fixture', function (): void {
-    $key = str_repeat('7', 49);
+    $key = str_repeat('7', 23).'1'.str_repeat('7', 25);
     $gateway = new FakeSriAuthorizationGateway;
 
     expect($gateway->query(new AuthorizationQuery($key))->status)

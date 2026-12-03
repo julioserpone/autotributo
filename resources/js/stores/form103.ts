@@ -23,6 +23,7 @@ export interface Form103Draft {
         has_period: boolean;
         aggregation_status: string;
         aggregation_error: string | null;
+        unclassified_retention_lines: number;
     };
     status: { draft: boolean; editable: boolean; source: string; requires_signoff: boolean; notice: string };
     lines: Form103Line[];

@@ -183,6 +183,10 @@ final readonly class ComputePeriodAggregates
             }
 
             foreach ($document->retentions as $retention) {
+                if ($retention->retention_code === null) {
+                    continue;
+                }
+
                 $key = implode('|', [
                     $direction,
                     $document->document_type->value,

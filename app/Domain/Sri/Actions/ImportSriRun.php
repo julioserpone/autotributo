@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Sri\Actions;
 
 use App\Domain\Sri\Data\SriChunkImportResult;
+use App\Domain\Sri\Data\SriIssuedPeriodBatch;
 use App\Domain\Sri\Data\SriPeriodBatch;
 use App\Domain\Sri\Data\SriRunImportReport;
 use App\Domain\Sri\Enums\SriSyncRunStatus;
@@ -28,6 +29,7 @@ final readonly class ImportSriRun
     public function __construct(
         private ParseSriRun $parse,
         private ImportSriKeys $keys,
+        private ImportSriIssuedRows $issuedRows,
         private FinalizeSriRun $finalize,
     ) {}
 
@@ -55,7 +57,8 @@ final readonly class ImportSriRun
             ];
         }
 
-        $result = $this->importBatches($run, $parsed['batches']);
+        $result = $this->importBatches($run, $parsed['batches'])
+            ->merge($this->importIssuedBatches($run, $parsed['issued_batches']));
         $run = $this->finalize->handle($run, $result);
 
         Log::info('run de importación finalizado', [
@@ -95,6 +98,25 @@ final readonly class ImportSriRun
             foreach (array_chunk($batch->values(), $chunkSize) as $keys) {
                 $result = $result->merge(
                     $this->keys->handle($run, $batch->documentType, $batch->period, $keys),
+                );
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  list<SriIssuedPeriodBatch>  $batches
+     */
+    private function importIssuedBatches(SriSyncRun $run, array $batches): SriChunkImportResult
+    {
+        $chunkSize = max(1, (int) config('sri.sync.chunk_size', 25));
+        $result = SriChunkImportResult::empty();
+
+        foreach ($batches as $batch) {
+            foreach (array_chunk($batch->rows, $chunkSize) as $rows) {
+                $result = $result->merge(
+                    $this->issuedRows->handle($run, $batch->period, $rows),
                 );
             }
         }
