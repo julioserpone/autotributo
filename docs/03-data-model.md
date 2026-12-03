@@ -137,8 +137,8 @@ Obligaciones por empresa/año: `company_id`, `fiscal_year`, `form_code` (`104`, 
 
 > El código de porcentaje del SRI (`codigoPorcentaje`) es distinto de la tarifa. Ambos se guardan. El catálogo conserva la tarifa de 14 % vigente entre junio de 2016 y mayo de 2017.
 
-### `retention_rates`
-`id`, `tax_type` (`IR`,`IVA`), `code` (código de retención), `rate` numeric(9,6), `label`, `applies_to` (`services`,`goods`,`rent`,`professional`…), `valid_from`, `valid_to`, `legal_basis`, `source`, `published_at`, `checksum`. Unique `(tax_type, code, valid_from)`.
+### `retention_rate_tables` / `retention_rates` / `retention_rate_options`
+Las tablas versionadas se publican por `tax_type` (`IR`,`IVA`) y vigencia; solo una tabla `active` que cubra la fecha del comprobante habilita códigos. `retention_rates` guarda `retention_rate_table_id`, `code`, `form_103_field`, `rate` nullable, `rate_kind`, `rate_expression`, `label`, `valid_from`, `valid_to` y metadatos de fuente. `retention_rate_options` conserva tarifas y condiciones para códigos con varias opciones.
 
 ### `form_lines`
 Definición de casilleros por formulario y vigencia: `form_code`, `line_code`, `section`, `label`, `data_type` (`amount`,`count`,`rate`), `is_required`, `display_order`, `valid_from`, `valid_to`, `source`, `published_at`, `checksum`. Unique `(form_code, line_code, valid_from)`.
@@ -180,11 +180,12 @@ Definición de casilleros por formulario y vigencia: `form_code`, `line_code`, `
 | currency | char(3) | `USD` |
 | exchange_rate | numeric(18,6) null | Reservado |
 | payment_method | varchar(32) null | |
-| xml_path | varchar(512) | S3 key |
-| xml_sha256 | char(64) | Integridad |
-| xml_size | integer | |
-| raw | jsonb | XML normalizado (sin credenciales) |
-| source | varchar(20) | `sri_robot`, `manual_upload`, `api` |
+| xml_path | varchar(512) null | S3 key; nullable para resúmenes emitidos descargados del portal sin XML |
+| xml_sha256 | char(64) null | Integridad; nullable para resúmenes emitidos |
+| xml_size | integer null | |
+| ride_path | varchar(512) null | S3 key del RIDE PDF del comprobante emitido |
+| raw | jsonb | XML normalizado o resumen del TXT emitido y su estado de portal (sin credenciales) |
+| source | varchar(20) | `sri_robot`, `sri_report`, `sri_ride`, `manual_upload`, `api` |
 | first_seen_at / imported_at | timestamptz | |
 | sync_run_id | bigint null | |
 | timestamps | | |
@@ -230,7 +231,7 @@ requieren reimportación para poblar esta tabla.
 `id`, `tenant_id`, `fiscal_document_id`, `payment_method`, `total_cents`, `term_days`, `due_date`.
 
 ### `retention_lines`
-Para documentos tipo `07`: `id`, `tenant_id`, `fiscal_document_id`, `tax_type` (`IR`,`IVA`), `retention_code`, `base_cents`, `rate`, `amount_cents`, `retention_rate_id`, `document_number`.
+Para documentos tipo `07`: `id`, `tenant_id`, `fiscal_document_id`, `tax_type` (`IR`,`IVA`), `retention_code` nullable, `base_cents`, `rate`, `amount_cents`, `retention_rate_id`, `document_number`, `support_document_type`, `support_document_date`. Cuando solo existe el RIDE, sus líneas permanecen sin código hasta clasificación manual; no entran en agregados ni en el borrador del Formulario 103 mientras estén pendientes.
 
 ### `fiscal_document_relations`
 `id`, `tenant_id`, `source_fiscal_document_id` (NC/ND), `target_fiscal_document_id` (factura), `relation_type` (`credit_note`, `debit_note`), `amount_cents`, `reason`.

@@ -162,6 +162,11 @@ Reglas:
 - `periodos` acepta `YYYY-MM` o `YYYY-MM-DD`.
 - `tipos` usa los códigos de la ficha técnica; una lista vacía deja que el
   robot use los tipos configurados en su YAML.
+- Los runs emitidos envían `flujo=emitidos`, `tipos_emitidos` y
+  `estados_emitidos`; el flag de la UI `force` se transmite como `forzar`.
+  `forzar: true` vuelve a consultar el portal aunque el TXT esté completo,
+  mientras los RIDEs que ya existen en S3 se conservan y no se descargan otra
+  vez.
 - El robot puede operar en **modo estático** (contraseña en la Lambda) o
   **dinámico** (el evento trae `sealed_credentials`). La aplicación usa el
   modo dinámico: sella `{ruc, password, claveAdicional, iat}` con
@@ -192,10 +197,40 @@ Desde el upgrade de `sri-txt-robot` que guarda el XML de cada comprobante, la
 carpeta `*-xml/` es la fuente principal de los XML: la aplicación ya no
 depende de la respuesta del SRI ni de que el callback llegue.
 
+El flujo emitido no produce carpeta `*-xml/`: publica el TXT, el índice de
+claves, los RIDEs y el manifiesto `emitidas`. Autotributo consulta el servicio
+de autorización del SRI para obtener el XML de comprobantes AUT dentro de la
+ventana configurada; si no está disponible, conserva el resumen del TXT y el
+RIDE.
+
+Para notas de crédito (tipo `04`), si el TXT no incluye `IMPORTE_TOTAL`, se
+deriva en centavos como `VALOR_SIN_IMPUESTOS + IVA`. Para comprobantes de
+retención (tipo `07`), el TXT puede omitir los tres importes: el XML autorizado
+es la fuente preferente; si no está disponible, se extraen base, tarifa e
+importe retenido del RIDE. Las líneas extraídas del RIDE se guardan con
+`retention_code = null`, incluyendo el tipo, número y fecha del documento de
+sustento cuando se reconocen. La persona usuaria debe elegir un código de la
+tabla activa que corresponda al impuesto y a la fecha del comprobante; en
+tarifas fijas también debe coincidir el porcentaje del RIDE. Hasta entonces,
+las líneas se excluyen de agregados fiscales y del Formulario 103, que indica
+cuántas siguen pendientes.
+
+La lectura del RIDE usa el texto y las posiciones del PDF; no hace OCR. Si el
+archivo está escaneado, no contiene la tabla esperada o no coincide su clave de
+acceso, la importación registra el fallo en vez de inferir importes.
+
+Al parsear los importes del TXT o del RIDE, se acepta que el portal omita el
+cero antes del punto decimal (por ejemplo, `.01`, `-.01` y `.85`); se convierten
+a centavos con aritmética entera, sin `float`, y se mantienen los límites de dos
+decimales.
+
 `SriRobotObjectPath` construye estas claves en el dominio; el prefijo opcional
 del bucket lo aplica el disco `sri` de Laravel (`SRI_ROBOT_OUTPUT_PREFIX`). El
 robot **no** publica checksums en el manifiesto actual: la app calcula SHA-256
-al leer y lo persiste en `sri_sync_run_files` durante F2-05.
+para el manifiesto, TXT, índice de claves y XML al leerlos. Para los RIDEs solo
+verifica la existencia del objeto, sin descargar el PDF para calcularle
+checksum; además, los RIDEs ya verificados no se consultan de nuevo en cada
+sondeo del run.
 
 ### Lectura desde Laravel
 
@@ -582,6 +617,13 @@ concentra un período completo.
   el run se cierra como `failed` con `error_code=import_failed`.
 - `sri:import-run` sigue disponible para ejecutar la importación de forma
   manual y síncrona, con los mismos bloques y el mismo cierre idempotente.
+- `sri:retry-issued-import {run|public_id}` recupera runs emitidos
+  `failed/import_failed` o `partial/partial_import` en un run nuevo, usando los
+  artefactos disponibles en S3. No invoca el robot ni reabre el run original;
+  si hay fallos individuales registrados, reintenta solo esos tipos de
+  comprobante. Use `--refresh` sobre un run completado para volver a procesar
+  desde S3 sus tipos de comprobante y actualizar datos obtenidos previamente
+  del RIDE. Cada recuperación/refresco es idempotente por run origen.
 
 ### Runs huérfanos o atascados (F2-10c)
 
@@ -632,7 +674,7 @@ Reglas:
 SRI_AUTHORIZATION_DRIVER=package   # package | fake
 SRI_AUTHORIZATION_FALLBACK_TO_SRI=true   # dentro de la ventana: SRI primero y S3 como respaldo
 SRI_AUTHORIZATION_WINDOW_DAYS=45         # días desde la emisión en que el SRI responde bien
-SRI_ENVIRONMENT=1                  # 1 pruebas, 2 producción
+SRI_ISSUED_AUTHORIZATION_WINDOW_DAYS=15  # días para consultar XML de emitidos AUT
 SRI_CONNECTION_TIMEOUT=10
 SRI_TIMEOUT=30
 SRI_RETRY_ATTEMPTS=3
@@ -661,6 +703,10 @@ SRI_ROBOT_CALLBACK_TOLERANCE_SECONDS=300
 SRI_ROBOT_CALLBACK_MAX_BYTES=262144
 SRI_ROBOT_PUBLIC_KEY=              # base64 de la clave pública del robot
 ```
+
+Las consultas al webservice de autorización eligen automáticamente el endpoint
+según el dígito de ambiente (posición 24) de la clave: `1` usa pruebas
+(`celcer.sri.gob.ec`) y `2` producción (`cel.sri.gob.ec`).
 
 `SRI_ROBOT_PUBLIC_KEY` se obtiene con
 `sri-txt-robot generar-claves --publica <archivo>` o del archivo
