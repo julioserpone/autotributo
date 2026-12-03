@@ -6,10 +6,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
-### Docs — Diagnóstico de run recibido cerrado sin documentos (2026-12-03)
+### Fixed — Manifiesto de otra ejecución y run recibido sin documentos (2026-12-03)
 
-- `docs/10-sri-integration.md` (§«Recuperación desde S3»): se documenta que la app todavía no confirma que el manifiesto leído sea el de la publicación en curso y se añade una guía de diagnóstico para runs con `error_code=no_documents`.
-- `docs/09-progress.md`: revisión 2026-12-03 con el caso del run recibido del RUC `1793212211001` / período `2026-11`, la reproducción con un run nuevo (`completed`, 226 documentos) y los huecos del código detectados (frescura por `ejecucion.estado`, manifiestos incompletos clasificados como vacíos y pérdida de las filas `missing`/`invalid` al cerrar).
+- **Causa raíz del run `no_documents`:** el robot escribe el manifiesto del período al terminar cada corrida y **fusiona** `descargas`; una corrida de emitidos que termina después reescribe `generadoEn` y `ejecucion` sin tocar la lista de recibidos. La app comparaba solo `generadoEn` y tomaba ese manifiesto como publicación del run recibido. Nuevo `SriManifestScan` (Data) que atribuye el manifiesto a la ejecución por `ejecucion.run_id` o `event_id`, exige `estado = ok` y descarta `origen = manual`. `ReconcileSriRun`, `S3SriXmlRecovery` y `RecoverSriRunFromS3` lo usan; un manifiesto de otra ejecución ya no completa el período, ni verifica XML, ni se interpreta como «sin comprobantes». Solo aplica a runs recibidos: el flujo emitido no cambia.
+- **`run_id` en la invocación:** `SriRobotRequest` acepta `runId` y `StartSriSync` envía el `public_id` del run. El robot ya exponía el campo; ahora la app lo usa para correlacionar el manifiesto.
+- `SRI_ISSUED_AUTHORIZATION_WINDOW_DAYS` pasa a **45** días por defecto (config y `.env*.example`), alineado con la ventana de comprobantes recibidos.
+- 11 pruebas nuevas en `tests/Feature/Sri/SriManifestExecutionTest.php`; suite completa en verde (774).
 
 ### Docs — Plan del Formulario 104 (2026-11-25)
 

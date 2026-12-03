@@ -295,6 +295,7 @@ final readonly class StartSriSync
             credentials: $request->credentials,
             flow: $request->flow,
             issuedStatuses: $request->issuedStatuses,
+            runId: $run->public_id,
         );
 
         try {

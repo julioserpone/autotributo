@@ -54,7 +54,7 @@
 | F2-05 | Reconciliación | Completado | — | `f5f82e9` · `periods`, `sri_sync_run_files`, `ReconcileSriRun(s)`, `sri:reconcile-runs`, scheduler `*/10`, validación de manifiesto/TXT/claves y transición a `parsing` · 12 tests F2-05 · suite 107 tests / 310 assertions |
 | F2-06 | Parser XML | Completado | — | Paquete `sri-comprobantes-php` **v0.2.0** (`ComprobanteReader`: 01, 03, 04, 05, 06, 07, PR #5) consumido vía `SriFiscalDocumentParser` + `PackageSriFiscalDocumentParser` · XXE-safe, centavos, `totalsMismatch` sin corregir, `SriRetentionData` · parser local eliminado · `3053abd` añade la lectura del XML desde S3 y el sobre SOAP |
 | F2-07 | Parser de manifiesto/TXT | Completado | — | `SriAccessKey`, `AccessKeyListParser`, `PeriodBatchBuilder`, `ParseSriRun` y `SriIssuedReportParser` para TSV emitidos con AUT/NAT/PPR; valida índice y claves · `sri:parse-run` · fallos parciales sin tumbar el run |
-| F2-08 | Persistencia idempotente | Completado | — | `PersistSriFiscalDocument` para XML y `PersistSriIssuedReportRow` para resúmenes de emitidos; RIDE asociado por `ride_path`, XML nullable en filas de resumen · XML prioritario para retenciones AUT y fallback al RIDE con líneas pendientes de clasificación; el total tipo 07 se deriva de las retenciones cuando solo hay RIDE · `ImportSriRun` importa XML emitido solo para AUT dentro de 15 días |
+| F2-08 | Persistencia idempotente | Completado | — | `PersistSriFiscalDocument` para XML y `PersistSriIssuedReportRow` para resúmenes de emitidos; RIDE asociado por `ride_path`, XML nullable en filas de resumen · XML prioritario para retenciones AUT y fallback al RIDE con líneas pendientes de clasificación; el total tipo 07 se deriva de las retenciones cuando solo hay RIDE · `ImportSriRun` importa XML emitido solo para AUT dentro de 45 días |
 | F2-09 | Progreso en vivo | Completado | **P0 / P1** | **F2-09a (P0):** polling con `GET /sync-runs`, `/{run}` y `/{run}/files`. **F2-09b (P1):** evento `SriSyncProgressUpdated` en canal privado de la empresa. Validado en vivo con Reverb + queue (evento recibido por WebSocket con `progress` y `poll_after_ms`); corregido el host interno de Reverb en Docker y la resolución de empresa sin contexto de tenant en el webhook. 12 tests nuevos de monitor y evento (`SyncRunMonitorTest`, `SriSyncProgressUpdatedTest`). |
 | F2-10 | Resiliencia | Completado | — | `ProcessSriRunJob` en cola `sri`, tenant-aware y único por run; callback y scheduler encolan la importación; parseo + batch de `ImportSriChunkJob` (25 claves), fallo por documento en `sri_sync_run_files` y cierre idempotente con `FinalizeSriRunJob` (`partial_import`/`import_failed`); reintentos 30/120/300 s; runs huérfanos resueltos por `ResolveStaleSriRun` (`robot_timeout`/`import_timeout`) con alerta por umbral · los workers Docker locales usan `queue:listen` para recargar la aplicación entre jobs |
 | F2-11 | Límites y cuotas | Completado | — | `StartSriSync` serializa por empresa (bloqueo de caché), rechaza runs solapados con `SriSyncAlreadyRunning`, reserva cuota por RUC con `RateLimiter` (`sri.sync.max_calls_per_minute`) y divide por `sri.sync.max_days_per_run` · los reintentos idempotentes no consumen cuota · 7 tests nuevos |
@@ -333,3 +333,35 @@
   ejecución del mismo período (quedó con fecha del run anterior mientras el TXT
   y el manifiesto se regeneraron), lo que amplía la ventana de verificación
   inconsistente. Conviene documentarlo con el equipo del robot.
+
+### Resolución 2026-12-03 — manifiesto de otra ejecución (F2-05 / F2-10c)
+
+**Causa raíz confirmada en el código del robot (`sri-txt-robot`,
+`pipeline._fusionar_descargas`).** El robot escribe el `manifest.json` del
+período una sola vez, al terminar la corrida, y lo fusiona con el anterior:
+`descargas` conserva las entradas de corridas previas y solo se reemplazan los
+tipos que volvieron a descargarse. Una corrida de emitidos del mismo período
+(la del run `01M8YJF…` terminó a las 18:07) reescribió `generadoEn` y
+`ejecucion` a las 18:27 sin tocar `descargas`. La app comparaba solo
+`generadoEn` (más reciente que el run, 18:27:55), así que declaró el período
+publicado y cerró el run recibido en 7 s como `no_documents`, leyendo el JSON
+de claves de la corrida de 17:24.
+
+**Corrección implementada:**
+
+1. `SriManifestScan` (Data) atribuye el manifiesto a la ejecución por
+   `ejecucion.run_id` (nuevo) o `event_id`, exige `estado = ok` y descarta
+   `origen = manual`. Sin bloque `ejecucion` cae a `generadoEn` con la
+   tolerancia de 5 min.
+2. `StartSriSync` envía `run_id` (el `public_id` del run); el robot ya lo
+   soportaba y lo escribe en `ejecucion.run_id`.
+3. `ReconcileSriRun` no completa el período con un manifiesto de otra
+   ejecución ni con una corrida `partial`/`failed`.
+4. `S3SriXmlRecovery` valida la atribución **solo en runs recibidos**: el
+   flujo emitido no lee `*-recibidas-*-xml/` y sigue igual.
+5. `RecoverSriRunFromS3` no cierra como `no_documents` con el manifiesto de
+   otra ejecución; el run sigue esperando y el scheduler reintenta.
+
+`SRI_ISSUED_AUTHORIZATION_WINDOW_DAYS` queda en **45** días por defecto.
+Pruebas: `tests/Feature/Sri/SriManifestExecutionTest.php` (11) y suite completa
+en verde (774).

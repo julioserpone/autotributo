@@ -43,6 +43,7 @@ final readonly class SriRobotRequest
         public ?SriRobotCredentials $credentials = null,
         public SriSyncFlow $flow = SriSyncFlow::Received,
         array $issuedStatuses = ['AUT', 'NAT', 'PPR'],
+        public ?string $runId = null,
     ) {
         if (preg_match('/^\d{10}(\d{3})?$/', $this->ruc) !== 1) {
             throw new InvalidArgumentException('El RUC debe tener 10 o 13 dígitos.');
@@ -118,6 +119,14 @@ final readonly class SriRobotRequest
             'ruc' => $this->ruc,
             'periodos' => $this->periods,
         ];
+
+        // `run_id` ya forma parte del evento del robot: escribe
+        // `ejecucion.run_id` en el manifiesto y la app lo usa para confirmar
+        // que el manifiesto publica la ejecución de este run. Sin él, la
+        // frescura se mide solo por `generadoEn` con una tolerancia de reloj.
+        if ($this->runId !== null && $this->runId !== '') {
+            $payload['run_id'] = $this->runId;
+        }
 
         if ($this->flow === SriSyncFlow::Received) {
             $payload['tipos'] = $this->documentTypes;

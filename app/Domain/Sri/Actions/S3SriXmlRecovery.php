@@ -6,9 +6,11 @@ namespace App\Domain\Sri\Actions;
 
 use App\Domain\Sri\Contracts\SriRobotObjectStore;
 use App\Domain\Sri\Contracts\SriXmlRecovery;
+use App\Domain\Sri\Data\SriManifestScan;
 use App\Domain\Sri\Data\SriRobotObjectPath;
 use App\Domain\Sri\Data\SriXmlLocation;
 use App\Domain\Sri\Enums\SriDocumentType;
+use App\Domain\Sri\Enums\SriSyncFlow;
 use App\Domain\Sri\Enums\SriSyncRunFileStatus;
 use App\Domain\Sri\Exceptions\SriRobotObjectNotFound;
 use App\Domain\Sri\Models\SriSyncRun;
@@ -57,7 +59,7 @@ final readonly class S3SriXmlRecovery implements SriXmlRecovery
 
         foreach ($periods as $period) {
             $path = $this->path($ruc, $period);
-            $manifest = $this->manifest($path);
+            $manifest = $this->manifest($path, $run);
 
             if ($manifest !== null) {
                 $verified = true;
@@ -129,7 +131,7 @@ final readonly class S3SriXmlRecovery implements SriXmlRecovery
 
         $path = $this->path($this->ruc($run), $period);
 
-        if (! $this->isVerified($path, $type)) {
+        if (! $this->isVerified($path, $type, $run)) {
             return null;
         }
 
@@ -269,9 +271,9 @@ final readonly class S3SriXmlRecovery implements SriXmlRecovery
         $this->record($run, $key, $type, SriSyncRunFileStatus::Missing, $missing);
     }
 
-    private function isVerified(SriRobotObjectPath $path, SriDocumentType $type): bool
+    private function isVerified(SriRobotObjectPath $path, SriDocumentType $type, ?SriSyncRun $run = null): bool
     {
-        $manifest = $this->manifest($path);
+        $manifest = $this->manifest($path, $run);
 
         if ($manifest !== null) {
             return in_array($type, $this->declaredTypes($manifest), true);
@@ -281,9 +283,16 @@ final readonly class S3SriXmlRecovery implements SriXmlRecovery
     }
 
     /**
+     * Manifiesto del período válido para el run.
+     *
+     * `null` significa «no verificado»: el período todavía no está publicado
+     * por la ejecución de este run. Se rechaza el manifiesto de otra ejecución
+     * aunque `generadoEn` sea reciente, porque el robot reescribe el manifiesto
+     * del período en cada corrida y fusiona la lista anterior.
+     *
      * @return array<string, mixed>|null
      */
-    private function manifest(SriRobotObjectPath $path): ?array
+    private function manifest(SriRobotObjectPath $path, ?SriSyncRun $run = null): ?array
     {
         $key = $path->manifest();
 
@@ -305,7 +314,42 @@ final readonly class S3SriXmlRecovery implements SriXmlRecovery
             return null;
         }
 
+        if ($run instanceof SriSyncRun && $this->requiresOwnExecution($run)) {
+            $scan = SriManifestScan::from($data);
+
+            if (! $this->manifestBelongsTo($scan, $run)) {
+                return null;
+            }
+        }
+
         return $data;
+    }
+
+    /**
+     * Solo los runs recibidos dependen de un manifiesto de recibidos.
+     *
+     * Una corrida de emitidos del mismo período reescribe el manifiesto y
+     * actualiza `generadoEn` sin tocar `descargas`. Validar ese manifiesto como
+     * publicación de recibidos impide verificar el período aunque los XML ya
+     * estén en el bucket. Los emitidos no leen `*-recibidas-*-xml/`, así que
+     * la atribución por ejecución no les aporta nada.
+     */
+    private function requiresOwnExecution(SriSyncRun $run): bool
+    {
+        return ! $run->flow instanceof SriSyncFlow || $run->flow === SriSyncFlow::Received;
+    }
+
+    /**
+     * El manifiesto publica la ejecución de este run o, si no trae identidad
+     * de ejecución (contrato v1), es posterior a su invocación.
+     */
+    private function manifestBelongsTo(SriManifestScan $scan, SriSyncRun $run): bool
+    {
+        return match ($scan->belongsTo($run)) {
+            true => true,
+            false => false,
+            null => $scan->isRecent($run),
+        };
     }
 
     /**

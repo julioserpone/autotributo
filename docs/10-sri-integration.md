@@ -347,18 +347,21 @@ Si el robot terminó sin comprobantes (`descargas: []` en el manifiesto), el run
 se cierra en `failed` con `error_code=no_documents` y `found=0`: no es un fallo
 técnico, pero tampoco debe quedarse activo para siempre.
 
-**Confirmación obligatoria del manifiesto (pendiente).** El código actual no
-comprueba que el manifiesto sea de la publicación de en curso antes de
-declararlo completo. `ReconcileSriRun::manifestIsFresh()` solo compara
-`generadoEn` con `started_at`/`created_at` del run y `S3SriXmlRecovery` acepta
-cualquier `manifest.json` cuyos `ambiente`, `ruc` y `periodo` coincidan. El
-manifest v2 ya trae `ejecucion.estado` (publicación en curso) y
-`ejecuciones[]`, pero la app no los lee; además `S3SriXmlRecovery` no valida la
-antigüedad del manifiesto. Un run recibido puede leer el manifiesto del período
-mientras el robot lo reescribe y, si en ese instante la lista todavía no está
-completa, la reconciliación lo marca `invalid` o cierra el run antes de que
-terminen las descargas. Ver `docs/09-progress.md` (F2-05 / F2-10c, anomalías
-abiertas).
+**Atribución del manifiesto a la ejecución del run.** El robot escribe el
+manifiesto una sola vez, al terminar la corrida, y lo fusiona con el anterior:
+`descargas` conserva las entradas de corridas previas del mismo período y solo
+se reemplazan los tipos que volvieron a descargarse. Por eso un `generadoEn`
+reciente no prueba que la lista de recibidos sea de este run. La aplicación
+exige que `ejecucion.run_id` o `ejecucion.event_id` coincidan con el run (la
+invocación envía `run_id` con el `public_id`), que `ejecucion.estado` sea `ok` y
+que `origen` no sea `manual`. Sin bloque `ejecucion` (contratos anteriores) se
+cae a `generadoEn` con la tolerancia de reloj de 5 minutos.
+
+Un manifiesto de otra ejecución no se registra como disponible, no verifica el
+período para leer XML y no se interpreta como «el robot no encontró
+comprobantes»: el run sigue esperando y el scheduler vuelve a intentarlo. Solo
+los runs recibidos aplican esta atribución; el flujo emitido no lee
+`*-recibidas-*-xml/` y conserva su comportamiento.
 
 Para diagnosticar un `no_documents`:
 
@@ -705,7 +708,7 @@ Reglas:
 SRI_AUTHORIZATION_DRIVER=package   # package | fake
 SRI_AUTHORIZATION_FALLBACK_TO_SRI=true   # dentro de la ventana: SRI primero y S3 como respaldo
 SRI_AUTHORIZATION_WINDOW_DAYS=45         # días desde la emisión en que el SRI responde bien
-SRI_ISSUED_AUTHORIZATION_WINDOW_DAYS=15  # días para consultar XML de emitidos AUT
+SRI_ISSUED_AUTHORIZATION_WINDOW_DAYS=45  # días para consultar XML de emitidos AUT
 SRI_CONNECTION_TIMEOUT=10
 SRI_TIMEOUT=30
 SRI_RETRY_ATTEMPTS=3
