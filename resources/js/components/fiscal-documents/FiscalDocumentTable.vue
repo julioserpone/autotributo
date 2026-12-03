@@ -14,6 +14,8 @@ export interface FiscalDocumentRow {
     taxCents: number;
     totalCents: number;
     status: FiscalDocumentStatus;
+    direction: string;
+    rideUrl: string | null;
 }
 
 const props = defineProps<{
@@ -251,13 +253,26 @@ function setFilter(next: 'all' | FiscalDocumentStatus): void {
               </UBadge>
             </td>
             <td class="px-4 py-3 text-right">
-              <UButton
-                color="neutral"
-                variant="outline"
-                size="xs"
-                icon="i-lucide-file-down"
-                label="XML / RIDE"
-              />
+              <a
+                v-if="fiscal_document.rideUrl"
+                :href="fiscal_document.rideUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1 rounded-md border border-default px-2 py-1 text-2xs font-medium text-highlighted hover:bg-elevated"
+                @click.stop
+              >
+                <UIcon
+                  name="i-lucide-file-down"
+                  class="size-3.5"
+                />
+                Ver RIDE
+              </a>
+              <span
+                v-else
+                class="text-2xs text-dimmed"
+              >
+                Sin RIDE
+              </span>
             </td>
           </tr>
 

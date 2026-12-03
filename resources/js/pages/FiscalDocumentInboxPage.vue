@@ -8,6 +8,7 @@ import AppShell from '@/layouts/AppShell.vue';
 import AppPage from '@/components/layout/AppPage.vue';
 import CompanyRequiredEmptyState from '@/components/companies/CompanyRequiredEmptyState.vue';
 import FiscalDocumentItemsClassification from '@/components/fiscal-documents/FiscalDocumentItemsClassification.vue';
+import FiscalDocumentRetentions from '@/components/fiscal-documents/FiscalDocumentRetentions.vue';
 import FiscalDocumentTable from '@/components/fiscal-documents/FiscalDocumentTable.vue';
 import { useCompanyStore } from '@/stores/company';
 import { useFiscalDocumentStore, documentTypeLabels } from '@/stores/fiscalDocuments';
@@ -113,6 +114,12 @@ const statusOptions = [
     { label: 'Rechazados', value: 'rejected' },
 ];
 
+const directionOptions = [
+    { label: 'Recibidos y emitidos', value: 'all' },
+    { label: 'Recibidos', value: 'received' },
+    { label: 'Emitidos', value: 'issued' },
+];
+
 const companyOptions = computed(() => [
     { label: 'Todas las empresas', value: 'all' },
     ...companyStore.companies.map((company) => ({
@@ -126,6 +133,12 @@ const money = (cents: number): string =>
 
 const detailItems = computed(() => fiscal_documentStore.detail?.items ?? []);
 const detailItemsLoading = computed(() => fiscal_documentStore.detailLoading);
+
+async function refreshDetail(): Promise<void> {
+    if (detailFiscalDocument.value !== null) {
+        await fiscal_documentStore.fetchDetail(detailFiscalDocument.value.id);
+    }
+}
 
 /**
  * Abre el detalle con las líneas del comprobante.
@@ -182,7 +195,7 @@ onMounted(() => {
       <template v-else>
         <!-- Filtros -->
         <section class="rounded-lg border border-default bg-elevated/50 p-4">
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <UFormField
               label="Empresa"
               name="company"
@@ -190,6 +203,20 @@ onMounted(() => {
               <USelect
                 v-model="fiscal_documentStore.filters.companyId"
                 :items="companyOptions"
+                color="neutral"
+                variant="outline"
+                size="md"
+                class="w-full"
+              />
+            </UFormField>
+
+            <UFormField
+              label="Dirección"
+              name="direction"
+            >
+              <USelect
+                v-model="fiscal_documentStore.filters.direction"
+                :items="directionOptions"
                 color="neutral"
                 variant="outline"
                 size="md"
@@ -492,9 +519,20 @@ onMounted(() => {
                     </UBadge>
                   </dd>
                 </div>
+                <div v-if="detailFiscalDocument.document_type === '07'">
+                  <dt class="text-2xs uppercase tracking-wider text-dimmed">
+                    Total retenido
+                  </dt>
+                  <dd class="font-mono font-semibold tabular-nums text-highlighted">
+                    {{ money(detailFiscalDocument.total_cents) }}
+                  </dd>
+                </div>
               </dl>
 
-              <div class="rounded-lg border border-default bg-muted/50 p-3">
+              <div
+                v-if="detailFiscalDocument.document_type !== '07'"
+                class="rounded-lg border border-default bg-muted/50 p-3"
+              >
                 <div class="flex items-baseline justify-between">
                   <span class="text-xs text-muted">Subtotal</span>
                   <span class="font-mono tabular-nums text-highlighted">{{ money(detailFiscalDocument.subtotal_cents) }}</span>
@@ -528,8 +566,18 @@ onMounted(() => {
               />
 
               <FiscalDocumentItemsClassification
+                v-if="detailFiscalDocument.document_type !== '07'"
                 :items="detailItems"
                 :loading="detailItemsLoading"
+              />
+
+              <FiscalDocumentRetentions
+                v-if="detailFiscalDocument.document_type === '07'"
+                :document-id="detailFiscalDocument.id"
+                :issue-date="detailFiscalDocument.issue_date"
+                :retentions="fiscal_documentStore.detail?.retentions ?? []"
+                :loading="detailItemsLoading"
+                @updated="refreshDetail"
               />
             </div>
           </template>

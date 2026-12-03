@@ -227,6 +227,15 @@ watch(
           />
         </article>
 
+        <UAlert
+          v-if="draft && draft.period.unclassified_retention_lines > 0"
+          color="warning"
+          variant="soft"
+          icon="i-lucide-triangle-alert"
+          title="Hay retenciones pendientes de clasificar"
+          :description="`${draft.period.unclassified_retention_lines} líneas sin código se excluyen del borrador. Revísalas en la bandeja de comprobantes emitidos.`"
+        />
+
         <div
           v-if="draft"
           class="overflow-x-auto rounded-lg border border-default"

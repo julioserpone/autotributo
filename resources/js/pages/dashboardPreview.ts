@@ -14,6 +14,8 @@ export const previewFiscalDocuments: FiscalDocumentRow[] = [
         taxCents: 18600,
         totalCents: 142600,
         status: 'authorized',
+        direction: 'received',
+        rideUrl: null,
     },
     {
         id: 'preview-2',
@@ -26,6 +28,8 @@ export const previewFiscalDocuments: FiscalDocumentRow[] = [
         taxCents: 1343,
         totalCents: 10293,
         status: 'authorized',
+        direction: 'received',
+        rideUrl: null,
     },
     {
         id: 'preview-3',
@@ -38,6 +42,8 @@ export const previewFiscalDocuments: FiscalDocumentRow[] = [
         taxCents: 9750,
         totalCents: 74750,
         status: 'pending',
+        direction: 'received',
+        rideUrl: null,
     },
     {
         id: 'preview-4',
@@ -50,6 +56,8 @@ export const previewFiscalDocuments: FiscalDocumentRow[] = [
         taxCents: 21300,
         totalCents: 163300,
         status: 'authorized',
+        direction: 'received',
+        rideUrl: null,
     },
     {
         id: 'preview-5',
@@ -62,6 +70,8 @@ export const previewFiscalDocuments: FiscalDocumentRow[] = [
         taxCents: 1650,
         totalCents: 12650,
         status: 'rejected',
+        direction: 'received',
+        rideUrl: null,
     },
     {
         id: 'preview-6',
@@ -74,6 +84,8 @@ export const previewFiscalDocuments: FiscalDocumentRow[] = [
         taxCents: 3190,
         totalCents: 24457,
         status: 'authorized',
+        direction: 'received',
+        rideUrl: null,
     },
 ];
 
