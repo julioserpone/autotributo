@@ -347,6 +347,40 @@ Si el robot terminó sin comprobantes (`descargas: []` en el manifiesto), el run
 se cierra en `failed` con `error_code=no_documents` y `found=0`: no es un fallo
 técnico, pero tampoco debe quedarse activo para siempre.
 
+**Atribución del manifiesto a la ejecución del run.** El robot escribe el
+manifiesto una sola vez, al terminar la corrida, y lo fusiona con el anterior:
+`descargas` conserva las entradas de corridas previas del mismo período y solo
+se reemplazan los tipos que volvieron a descargarse. Por eso un `generadoEn`
+reciente no prueba que la lista de recibidos sea de este run. La aplicación
+exige que `ejecucion.run_id` o `ejecucion.event_id` coincidan con el run (la
+invocación envía `run_id` con el `public_id`), que `ejecucion.estado` sea `ok` y
+que `origen` no sea `manual`. Sin bloque `ejecucion` (contratos anteriores) se
+cae a `generadoEn` con la tolerancia de reloj de 5 minutos.
+
+Un manifiesto de otra ejecución no se registra como disponible, no verifica el
+período para leer XML y no se interpreta como «el robot no encontró
+comprobantes»: el run sigue esperando y el scheduler vuelve a intentarlo. Solo
+los runs recibidos aplican esta atribución; el flujo emitido no lee
+`*-recibidas-*-xml/` y conserva su comportamiento.
+
+Para diagnosticar un `no_documents`:
+
+1. Consultar el run: `status`, `error_code`, `totals`, `created_at`,
+   `finished_at` y `manifest_generated_at`. Un run que termina en pocos minutos
+   para un período con cientos de comprobantes es señal de cierre prematuro.
+2. Revisar `sri_sync_run_files` del run: si hay filas `invalid` con
+   «El manifiesto no tiene una lista de descargas válida» o «no coincide con el
+   manifiesto del robot», se leyó una publicación a medias.
+3. Comparar con el manifiesto vigente (`generadoEn`, `ejecucion.estado`,
+   `totalClaves` y `descargas[].totalClaves`) y con la fecha de modificación de
+   los TXT/JSON en el bucket.
+4. Comprobar la ventana `SRI_AUTHORIZATION_WINDOW_DAYS`: los comprobantes fuera
+   de ella se importan solo desde `*-xml/` (`from_s3`). Si `from_s3 = 0` y hay
+   comprobantes antiguos, el robot no publicó los XML.
+5. Si los artefactos están en S3, **no** relanzar el robot: usar
+   `sri:recover-run {run|public_id}` para reconciliar e importar sin gastar
+   cuota.
+
 Comandos:
 
 ```text
@@ -674,7 +708,7 @@ Reglas:
 SRI_AUTHORIZATION_DRIVER=package   # package | fake
 SRI_AUTHORIZATION_FALLBACK_TO_SRI=true   # dentro de la ventana: SRI primero y S3 como respaldo
 SRI_AUTHORIZATION_WINDOW_DAYS=45         # días desde la emisión en que el SRI responde bien
-SRI_ISSUED_AUTHORIZATION_WINDOW_DAYS=15  # días para consultar XML de emitidos AUT
+SRI_ISSUED_AUTHORIZATION_WINDOW_DAYS=45  # días para consultar XML de emitidos AUT
 SRI_CONNECTION_TIMEOUT=10
 SRI_TIMEOUT=30
 SRI_RETRY_ATTEMPTS=3

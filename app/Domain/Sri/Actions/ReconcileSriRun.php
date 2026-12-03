@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Sri\Actions;
 
 use App\Domain\Sri\Contracts\SriRobotObjectStore;
+use App\Domain\Sri\Data\SriManifestScan;
 use App\Domain\Sri\Data\SriRobotObjectPath;
 use App\Domain\Sri\Enums\SriDocumentType;
 use App\Domain\Sri\Enums\SriIssuedStatus;
@@ -14,7 +15,6 @@ use App\Domain\Sri\Enums\SriSyncRunStatus;
 use App\Domain\Sri\Exceptions\SriRobotObjectNotFound;
 use App\Domain\Sri\Models\SriSyncRun;
 use App\Domain\Sri\Models\SriSyncRunFile;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use JsonException;
 
@@ -80,11 +80,23 @@ final readonly class ReconcileSriRun
 
             $data = $manifest['data'];
 
-            // Evita reutilizar un manifiesto de una ejecución anterior del robot:
-            // si fue generado antes de que este run se invocara, se ignora como si
-            // no existiera. Así una re-sincronización no se "cuela" con archivos
-            // viejos cuando el robot falló en la nueva ejecución.
-            if (! $this->manifestIsFresh($data, $run)) {
+            // El robot reescribe el manifiesto del período al terminar cada
+            // ejecución y fusiona la lista anterior. Que `generadoEn` sea
+            // reciente no prueba que la publicación sea de este run: una
+            // corrida de emitidos que termina ahora deja `descargas` intacta y
+            // `ejecucion` con datos de emitidos. La atribución por run/evento
+            // y el estado de la corrida son lo que cierra el período.
+            $scan = SriManifestScan::from($data);
+
+            if (! $this->manifestIsFresh($scan, $run)) {
+                $allComplete = false;
+
+                continue;
+            }
+
+            // Una corrida que terminó con fallos no deja el período completo:
+            // el robot pudo publicar solo parte de los tipos descargados.
+            if (! $scan->isComplete()) {
                 $allComplete = false;
 
                 continue;
@@ -92,10 +104,7 @@ final readonly class ReconcileSriRun
 
             // Un manifiesto de una ejecución manual del robot no se consume
             // automáticamente en un run de Autotributo: queda para auditoría.
-            $ejecucion = is_array($data['ejecucion'] ?? null) ? $data['ejecucion'] : null;
-            $origen = is_array($ejecucion) ? ($ejecucion['origen'] ?? null) : null;
-
-            if ($origen === 'manual' && ! $allowManual) {
+            if ($scan->origen === 'manual' && ! $allowManual) {
                 $allComplete = false;
 
                 continue;
@@ -103,7 +112,7 @@ final readonly class ReconcileSriRun
 
             // Si el manifiesto declara un event_id, debe coincidir con el del run.
             // Si no coincide, es de otra ejecución y no se reutiliza.
-            $manifestEvent = is_array($ejecucion) ? ($ejecucion['event_id'] ?? null) : null;
+            $manifestEvent = $scan->eventId;
 
             if (is_string($manifestEvent) && $manifestEvent !== ''
                 && is_string($run->callback_event_id) && $run->callback_event_id !== ''
@@ -515,37 +524,23 @@ final readonly class ReconcileSriRun
     }
 
     /**
-     * Un manifiesto solo es válido para este run si fue generado después de que
-     * se invocara el robot (con una tolerancia de 5 minutos para el desfase de
-     * reloj entre la app y la Lambda). Un manifiesto anterior pertenece a una
-     * ejecución previa y no debe reutilizarse.
+     * Un manifiesto solo es válido para este run si pertenece a su ejecución
+     * (por `run_id` o `event_id`), o si fue generado después de que se invocara
+     * el robot cuando el manifiesto no trae identidad de ejecución (contrato
+     * v1), con una tolerancia de 5 minutos por el desfase de reloj app/Lambda.
+     *
+     * No alcanza con que `generadoEn` sea reciente: una corrida de emitidos
+     * reescribe el manifiesto del mismo período y actualiza `generadoEn` sin
+     * tocar la lista de recibidos. La atribución por ejecución es la que
+     * impide que ese manifiesto se tome como publicación de este run.
      */
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private function manifestIsFresh(array $data, SriSyncRun $run): bool
+    private function manifestIsFresh(SriManifestScan $scan, SriSyncRun $run): bool
     {
-        $generatedAt = $data['generadoEn'] ?? null;
-
-        if (! is_string($generatedAt) || trim($generatedAt) === '') {
-            return true;
-        }
-
-        try {
-            $generated = new \DateTimeImmutable($generatedAt);
-        } catch (\Throwable) {
-            return true;
-        }
-
-        $reference = $run->started_at ?? $run->created_at;
-
-        if (! $reference instanceof \DateTimeInterface) {
-            return true;
-        }
-
-        $threshold = CarbonImmutable::instance($reference)->subMinutes(5);
-
-        return $generated >= $threshold;
+        return match ($scan->belongsTo($run)) {
+            true => true,
+            false => false,
+            null => $scan->isRecent($run),
+        };
     }
 
     /**

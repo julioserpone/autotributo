@@ -6,6 +6,7 @@ namespace App\Domain\Sri\Actions;
 
 use App\Domain\Sri\Contracts\SriRobotObjectStore;
 use App\Domain\Sri\Contracts\SriXmlRecovery;
+use App\Domain\Sri\Data\SriManifestScan;
 use App\Domain\Sri\Data\SriRobotObjectPath;
 use App\Domain\Sri\Enums\SriSyncFlow;
 use App\Domain\Sri\Enums\SriSyncRunFileStatus;
@@ -173,6 +174,19 @@ final readonly class RecoverSriRunFromS3
     }
 
     /**
+     * El manifiesto publica la ejecución de este run o, si no trae identidad
+     * de ejecución (contrato v1), es posterior a su invocación.
+     */
+    private function manifestBelongsTo(SriManifestScan $scan, SriSyncRun $run): bool
+    {
+        return match ($scan->belongsTo($run)) {
+            true => true,
+            false => false,
+            null => $scan->isRecent($run),
+        };
+    }
+
+    /**
      * @return list<string>
      */
     private function periods(SriSyncRun $run): array
@@ -235,6 +249,17 @@ final readonly class RecoverSriRunFromS3
             $entries = $run->flow === SriSyncFlow::Issued
                 ? (is_array($data['emitidas'] ?? null) ? ($data['emitidas']['descargas'] ?? null) : null)
                 : ($data['descargas'] ?? null);
+
+            // Un `descargas: []` de otro run o de una corrida que cerró con
+            // fallos no significa que el robot no encontró comprobantes: puede
+            // ser un manifiesto reescrito por otra ejecución del período. Solo
+            // se cierra como vacío si la publicación es de este run y terminó
+            // completa.
+            $scan = SriManifestScan::from($data);
+
+            if (! $this->manifestBelongsTo($scan, $run)) {
+                return false;
+            }
         } catch (Throwable $exception) {
             report($exception);
 

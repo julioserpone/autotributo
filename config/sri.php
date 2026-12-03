@@ -47,7 +47,7 @@ return [
         // autorizaciones devuelve el XML de forma fiable. Dentro de ella se
         // consulta primero al SRI; fuera, o si falla, se lee del S3 del robot.
         'window_days' => (int) env('SRI_AUTHORIZATION_WINDOW_DAYS', 45),
-        'issued_window_days' => (int) env('SRI_ISSUED_AUTHORIZATION_WINDOW_DAYS', 15),
+        'issued_window_days' => (int) env('SRI_ISSUED_AUTHORIZATION_WINDOW_DAYS', 45),
     ],
 
     /*

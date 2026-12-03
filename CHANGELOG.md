@@ -6,6 +6,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Fixed — Manifiesto de otra ejecución y run recibido sin documentos (2026-12-03)
+
+- **Causa raíz del run `no_documents`:** el robot escribe el manifiesto del período al terminar cada corrida y **fusiona** `descargas`; una corrida de emitidos que termina después reescribe `generadoEn` y `ejecucion` sin tocar la lista de recibidos. La app comparaba solo `generadoEn` y tomaba ese manifiesto como publicación del run recibido. Nuevo `SriManifestScan` (Data) que atribuye el manifiesto a la ejecución por `ejecucion.run_id` o `event_id`, exige `estado = ok` y descarta `origen = manual`. `ReconcileSriRun`, `S3SriXmlRecovery` y `RecoverSriRunFromS3` lo usan; un manifiesto de otra ejecución ya no completa el período, ni verifica XML, ni se interpreta como «sin comprobantes». Solo aplica a runs recibidos: el flujo emitido no cambia.
+- **`run_id` en la invocación:** `SriRobotRequest` acepta `runId` y `StartSriSync` envía el `public_id` del run. El robot ya exponía el campo; ahora la app lo usa para correlacionar el manifiesto.
+- `SRI_ISSUED_AUTHORIZATION_WINDOW_DAYS` pasa a **45** días por defecto (config y `.env*.example`), alineado con la ventana de comprobantes recibidos.
+- 11 pruebas nuevas en `tests/Feature/Sri/SriManifestExecutionTest.php`; suite completa en verde (774).
+
 ### Fixed — Documento de sustento en retenciones emitidas (2026-12-03)
 
 - **Bandeja de comprobantes:** el enlace al documento de sustento de una retención emitida devolvía 404 («El recurso solicitado no existe»). El controlador buscaba el emisor del sustento con `receiver_ruc`, que las retenciones del reporte del portal guardan en `null`. Ahora, para retenciones emitidas, busca la factura de la misma empresa por tipo, establecimiento, punto y secuencial con `direction = received` y receptor igual al RUC de la empresa (o `null`); el flujo recibido conserva el filtro por emisor y el aislamiento cross-tenant.
