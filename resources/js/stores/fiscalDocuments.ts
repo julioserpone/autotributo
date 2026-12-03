@@ -54,7 +54,16 @@ export interface FiscalDocumentItemApi {
     discount: string;
     subtotal_cents: number;
     total_cents: number;
+    taxes: FiscalDocumentItemTaxApi[];
     classification: FiscalDocumentItemClassification;
+}
+
+export interface FiscalDocumentItemTaxApi {
+    tax_code: string;
+    sri_percentage_code: string;
+    rate: string;
+    base_cents: number;
+    amount_cents: number;
 }
 
 /** Comprobante con el detalle completo (solo lo devuelve `GET /{id}`). */

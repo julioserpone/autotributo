@@ -215,6 +215,14 @@ Definición de casilleros por formulario y vigencia: `form_code`, `line_code`, `
 
 Índice: `(tenant_id, fiscal_document_id)`, `(tenant_id, expense_category_id)`, `(tenant_id, classification_status)`.
 
+### `fiscal_document_item_taxes`
+Desglose tributario declarado en cada detalle del XML:
+`id`, `tenant_id`, `fiscal_document_item_id`, `tax_code`,
+`sri_percentage_code`, `rate`, `base_cents`, `amount_cents`, timestamps.
+La fila conserva la relación real línea-impuesto; no se distribuyen los totales
+de cabecera entre los ítems. Se crea al importar un XML; documentos históricos
+requieren reimportación para poblar esta tabla.
+
 ### `fiscal_document_taxes`
 `id`, `tenant_id`, `fiscal_document_id`, `tax_code` (`IVA`,`ICE`,`IRBPNR`), `sri_percentage_code`, `rate`, `base_cents`, `amount_cents`, `tax_rate_id` null.
 

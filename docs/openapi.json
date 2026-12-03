@@ -12115,6 +12115,36 @@
                     "total_cents": {
                         "type": "integer"
                     },
+                    "taxes": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "tax_code": {
+                                    "type": "string"
+                                },
+                                "sri_percentage_code": {
+                                    "type": "string"
+                                },
+                                "rate": {
+                                    "type": "string"
+                                },
+                                "base_cents": {
+                                    "type": "integer"
+                                },
+                                "amount_cents": {
+                                    "type": "integer"
+                                }
+                            },
+                            "required": [
+                                "tax_code",
+                                "sri_percentage_code",
+                                "rate",
+                                "base_cents",
+                                "amount_cents"
+                            ]
+                        }
+                    },
                     "classification": {
                         "type": "object",
                         "properties": {
@@ -12188,6 +12218,7 @@
                     "discount",
                     "subtotal_cents",
                     "total_cents",
+                    "taxes",
                     "classification"
                 ],
                 "title": "FiscalDocumentItemResource"

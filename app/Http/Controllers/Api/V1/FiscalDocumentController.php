@@ -90,6 +90,7 @@ final class FiscalDocumentController extends Controller
         return new FiscalDocumentResource($fiscal_document->load([
             'items.expenseCategory',
             'items.classification',
+            'items.taxes',
             'taxes',
             'retentions',
         ]));

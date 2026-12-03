@@ -250,23 +250,25 @@ final readonly class BuildForm104Draft
         }
 
         return match ($field['field']) {
-            // Ventas gravadas.
-            '401', '402' => $this->amount($base, $values['gravadas_base'], 'ventas', $periodFilter, 'Las ventas gravadas al 15 % y al 5 % se registran juntas en el formulario oficial; aquí se informa el total.'),
-            '411', '412' => $this->amount($base, $values['gravadas_base'], 'ventas', $periodFilter, 'Valor neto (después de notas de crédito). El borrador no ajusta NC todavía: F5-02 lo desglosa.'),
-            '421', '422' => $this->amount($base, $values['gravadas_iva'], 'ventas', $periodFilter, null, requiresSignoff: true),
+            // Ventas gravadas. Solo se muestra una aproximación en el campo
+            // ordinario; la clasificación de activos y los ajustes pendientes
+            // impiden presentar los demás campos como cifras finales.
+            '401' => $this->amount($base, $values['gravadas_base'], 'ventas', $periodFilter, 'Provisional: el agregado no separa activos fijos ni permite confirmar el alcance de las ventas gravadas. Requiere revisión contable.', requiresSignoff: true),
+            '402' => $this->unavailable($base, 'No se identifica qué ventas gravadas corresponden a activos fijos; requiere clasificación por comprobante.'),
+            '411', '412' => $this->unavailable($base, 'El valor neto requiere clasificar activos fijos y aplicar notas de crédito/débito (F5-02/F5-09).'),
+            '421' => $this->amount($base, $values['gravadas_iva'], 'ventas', $periodFilter, 'Provisional: el agregado no separa el IVA de activos fijos ni refleja ajustes revisados. Requiere revisión contable.', requiresSignoff: true),
+            '422' => $this->unavailable($base, 'No se identifica el IVA de ventas de activos fijos por separado.'),
             '423' => $this->unavailable($base, 'Diferencia entre ventas y notas de crédito con distinta tarifa: requiere el ajuste de NC de F5-02.'),
-            '429' => $this->amount($base, $values['gravadas_iva'], 'ventas', $periodFilter, 'Total impuesto generado: suma de 421, 422 y 423.'),
-            '403', '404' => $this->unavailable($base, 'El comprobante no informa si la venta 0 % da derecho a crédito tributario; se completa en F5-02.'),
-            '405', '415' => $this->amount($base, $values['zero_with_credit'], 'ventas', $periodFilter, 'Ventas 0 % con derecho a crédito. El borrador las ubica aquí porque el comprobante no distingue activos fijos.'),
-            '406', '416' => $this->amount($base, 0, 'ventas', $periodFilter, 'Activos fijos 0 %: el borrador no separa activos fijos, por eso el valor es cero.'),
-            '407', '417', '408', '418' => $this->amount($base, 0, 'ventas', $periodFilter, 'El comprobante no marca la exportación; si el contribuyente exporta, se ajusta en F5-02.'),
-            '409' => $this->amount($base, $values['gravadas_base'] + $values['zero_with_credit'], 'ventas', $periodFilter, 'Total ventas y otras operaciones (valor bruto).'),
-            '419' => $this->amount($base, $values['gravadas_base'] + $values['zero_with_credit'], 'ventas', $periodFilter, 'Total ventas y otras operaciones (valor neto).'),
-            '431', '441' => $this->amount($base, 0, 'ventas', $periodFilter, 'Transferencias no objeto o exentas: no se distinguen en el comprobante, se ajustan en F5-02.'),
+            '429' => $this->amount($base, $values['gravadas_iva'], 'ventas', $periodFilter, 'Total IVA de ventas agregado; verificar notas de crédito/débito antes de declarar.', requiresSignoff: true),
+            '403', '404', '405', '406', '415', '416' => $this->unavailable($base, 'El comprobante no determina la naturaleza IVA, el derecho a crédito ni si se trata de un activo fijo; requiere clasificación.'),
+            '407', '417', '408', '418' => $this->unavailable($base, 'El comprobante no identifica exportaciones de bienes o servicios; requiere perfil/dato de la operación.'),
+            '409' => $this->amount($base, $values['gravadas_base'] + $values['zero_with_credit'], 'ventas', $periodFilter, 'Provisional: total de bases IVA agregadas; verificar exportaciones, operaciones no objeto/exentas y ajustes antes de declarar.', requiresSignoff: true),
+            '419' => $this->unavailable($base, 'El valor neto requiere clasificar todas las operaciones y aplicar notas de crédito/débito.'),
+            '431', '441' => $this->unavailable($base, 'El comprobante no distingue transferencias no objeto o exentas; requiere clasificación de la operación.'),
 
             // Liquidación del IVA en el mes.
             '480', '481' => $this->unavailable($base, 'El comprobante no distingue ventas a contado y a crédito; se completa en F5-02.'),
-            '482' => $this->amount($base, $values['gravadas_iva'], 'ventas', $periodFilter, 'Total impuesto generado (campo 429).'),
+            '482' => $this->amount($base, $values['gravadas_iva'], 'ventas', $periodFilter, 'Provisional: total de IVA de ventas agregado; sujeto a conciliación y revisión contable.', requiresSignoff: true),
             '483', '484', '485', '499' => $this->unavailable($base, 'La liquidación del IVA depende de la forma de pago y del arrastre del mes anterior (F5-02).'),
 
             // Adquisiciones.
@@ -287,15 +289,15 @@ final readonly class BuildForm104Draft
             '601', '602', '620', '699' => $this->unavailable($base, 'El resumen impositivo depende de la liquidación del mes, los saldos del mes anterior y la firma del contador (F5-02).'),
             '603', '604', '607', '608', '610', '611', '612', '613', '614', '618', '619' => $this->unavailable($base, 'Compensaciones, ajustes y saldos del mes anterior: llegan con el ciclo de vida de la declaración (F5-02/F5-05).'),
             '605', '606' => $this->unavailable($base, 'El saldo de crédito del mes anterior llega con el ciclo de vida de la declaración (F5-02/F5-05).'),
-            '609' => $this->amount($base, $values['withholdings']['iva'], 'compras', $periodFilter, 'Retenciones de IVA que terceros le practicaron (comprobantes de retención recibidos).'),
+            '609' => $this->amount($base, $values['withholdings']['iva_received'], 'compras', $periodFilter, 'Retenciones de IVA recibidas; revisar comprobantes antes de declarar.', requiresSignoff: true),
             '615', '617' => $this->unavailable($base, 'El saldo que pasa al próximo período se determina al cerrar la declaración (F5-02/F5-05).'),
             '621' => $this->unavailable($base, 'Aplica solo a ejercicios anteriores a 2013.'),
 
             // Agente de retención del IVA.
             '721', '723', '725', '727', '729', '731' => $this->retention($base, $field['field'], $values['withholdings']['by_rate'], $periodFilter),
-            '799' => $this->amount($base, $values['withholdings']['iva'], 'compras', $periodFilter, 'Total impuesto retenido (comprobantes de retención emitidos).'),
+            '799' => $this->amount($base, $values['withholdings']['iva_issued'], 'compras', $periodFilter, 'Total impuesto retenido en comprobantes emitidos; revisar antes de declarar.', requiresSignoff: true),
             '800' => $this->unavailable($base, 'Devolución provisional de IVA: requiere la información de compensaciones (F5-02).'),
-            '801' => $this->amount($base, $values['withholdings']['iva'], 'compras', $periodFilter, 'Total impuesto a pagar por retención (799 − 800).'),
+            '801' => $this->unavailable($base, 'El total a pagar por retención depende de las compensaciones del campo 800 (F5-02).'),
 
             // Total consolidado y pago.
             '859' => $this->unavailable($base, 'Total consolidado: depende de 699 y 801, que se completan en F5-02.'),
@@ -356,7 +358,8 @@ final readonly class BuildForm104Draft
                 $cents,
                 'compras',
                 $periodFilter,
-                'Retenciones de IVA que la empresa practicó con esta tarifa (comprobantes de retención emitidos).',
+                'Retenciones de IVA practicadas con esta tarifa; revisar comprobantes antes de declarar.',
+                requiresSignoff: true,
             ),
         ];
     }
@@ -433,25 +436,38 @@ final readonly class BuildForm104Draft
      * emitidos): IVA e IR, y el IVA desglosado por tarifa (721-731).
      *
      * @param  list<array<string, mixed>>  $aggregates
-     * @return array{iva: int, ir: int, by_rate: array<string, int>}
+     * @return array{iva_received: int, iva_issued: int, ir_received: int, ir_issued: int, by_rate: array<string, int>}
      */
     private function withholdings(array $aggregates): array
     {
-        $result = ['iva' => 0, 'ir' => 0, 'by_rate' => []];
+        $result = [
+            'iva_received' => 0,
+            'iva_issued' => 0,
+            'ir_received' => 0,
+            'ir_issued' => 0,
+            'by_rate' => [],
+        ];
 
         foreach ($aggregates as $row) {
-            if ($row['document_type'] !== SriDocumentType::Withholding->value || $row['direction'] !== 'purchases') {
+            if ($row['document_type'] !== SriDocumentType::Withholding->value) {
                 continue;
             }
 
-            $result['iva'] += (int) $row['retention_cents'];
             $code = (string) $row['tax_code'];
+            $amount = (int) $row['retention_cents'];
+            $isIva = str_starts_with($code, '7');
 
-            // Solo las retenciones de IVA (7xx) tienen casillero en el 104.
-            if (str_starts_with($code, '7')) {
-                $result['by_rate'][$code] = ($result['by_rate'][$code] ?? 0) + (int) $row['retention_cents'];
+            if ($row['direction'] === 'purchases') {
+                if ($isIva) {
+                    $result['iva_issued'] += $amount;
+                    $result['by_rate'][$code] = ($result['by_rate'][$code] ?? 0) + $amount;
+                } else {
+                    $result['ir_issued'] += $amount;
+                }
+            } elseif ($isIva) {
+                $result['iva_received'] += $amount;
             } else {
-                $result['ir'] += (int) $row['retention_cents'];
+                $result['ir_received'] += $amount;
             }
         }
 

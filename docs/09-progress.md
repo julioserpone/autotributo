@@ -2,7 +2,7 @@
 
 > Tabla viva del proyecto. Se actualiza al cerrar cada tarea (una tarea = un commit/PR). La fuente de verdad del alcance sigue siendo `docs/02-implementation-plan.md`.
 
-**Última actualización:** 2026-11-30
+**Última actualización:** 2026-12-01
 
 ## Resumen por fase
 
@@ -18,7 +18,7 @@
 
 > El recuento usa las tareas de `docs/02-implementation-plan.md`. Las slices de F1-03 y F4-03 y las tareas nuevas (F1-03e/f/g, F2-13/14/15, F4-03a/b/c, F4-08b, F4-12, F4-13) se detallan abajo y no alteran el denominador de la fase.
 >
-> **Siguiente etapa (Etapa G2, revisión 2026-11-25).** Ambos documentos maestros deben coincidir: `docs/02` §6 (tareas) y §9/§17 (orden y prioridad) y esta tabla. **G1 está cerrada:** F4-03a/b/c, F4-13 y F5-01 están en `main` (#100–#106). **F4-08b, F5-01b, F4-08 y F4-09 también están completadas**, con **F3-09 completada**; F5-07 implementada y validada en integración. Siguen el resto de F4 (F4-10/F4-11/F4-12) y, tras la firma, F5-02/F5-09. F3-08 queda bloqueada por el dataset dorado; F5-02 espera la firma de la convención del 104. Justificación, diseño y pruebas obligatorias viven en `docs/02` §6, §9 y §17, no en un documento aparte.
+> **Siguiente etapa (Etapa G2, revisión 2026-11-25).** Ambos documentos maestros deben coincidir: `docs/02` §6 (tareas) y §9/§17 (orden y prioridad) y esta tabla. **G1 está cerrada:** F4-03a/b/c, F4-13 y F5-01 están en `main` (#100–#106). **F4-08b, F5-01b, F4-08 y F4-09 también están completadas**, con **F3-09 completada**; F5-07 implementada y validada en integración. Siguen el resto de F4 (F4-10/F4-11/F4-12) y el cierre fiscal de F5-02/F5-09 tras la firma. F3-08 queda bloqueada por el dataset dorado. Justificación, diseño y pruebas obligatorias viven en `docs/02` §6, §9 y §17, no en un documento aparte.
 >
 > **Estado de cierre de fase:** F1 y F2 están cerradas. F3 está funcionalmente completa pero **no puede declararse cerrada** sin `F3-08` ni la firma del contador (`docs/fiscal-signoff.md` sigue sin firmas). F4 ya tiene UI para empresas, credenciales SRI, invitaciones, hallazgos, panel tributario con datos reales y la vista estructural del 104; le faltan calidad/pruebas (F4-10/F4-11) y el indicador de Reverb (F4-12) para M4.
 >
@@ -87,7 +87,7 @@
 | F4-07 | Revisión de clasificación | Completado | **P1** | `ClassificationReviewPage` con cola que prioriza `needs_review`, filtros, confianza y método visuales, atajos `j`/`k`/`Enter`/`a`/`r`/`espacio`, aceptación y rechazo en bloque con resultado parcial y creación de regla desde un ítem; store `classifications` y componentes en `components/classifications/`. Ruta `/classifications` y entrada en la navegación. (#98) |
 | F4-08 | Dashboards | Completado | **P1** | `DashboardPage` deja de ser una maqueta: consume `GET /api/v1/companies/{company}/dashboard?year=&month=` (F5-01b) mediante el store `dashboard` (`fetchDashboard`, `setPeriod`, `reset`, `hasActivity`, `netIvaCents`, `openFindings`) y las etiquetas de `lib/dashboard.ts`. Componentes nuevos: `DashboardKpiCards` (IVA ventas, IVA compras, IVA neto y retenciones recibidas), `DashboardIvaComparison` (barras ventas vs. compras con navegación de período), `DashboardTopProviders` (top 5 con barras), `DashboardAlertsPanel` (hallazgos abiertos por severidad con enlace a `/fiscal-findings` y topes de gastos personales) y `DashboardSyncModal`. La página muestra empresa activa, estado del período, fecha de cálculo, estados vacíos (sin empresa, sin comprobantes, error con reintento) y `?preview=1` como aviso de interfaz sin datos de ejemplo. Acciones «Actualizar», «Sincronizar SRI» y «Ver bandeja». 4 tests del store y 5 de la página (Vitest) |
 | F4-08b | Bandeja de hallazgos | Completado | **P1** | `FiscalFindingsPage` (`/fiscal-findings`) con tarjetas de resumen, filtros (empresa, estado, severidad, código y texto), tabla, drawer de detalle con enlace al comprobante en la bandeja y modal para reconocer/resolver/descartar (motivo obligatorio al descartar) y lanzar la detección manual. Store `fiscalFindings` y etiquetas en `lib/fiscalFindings.ts`. Backend: `company`/`source` con `public_id`, `meta.counts` por estado y severidad, `filter[search]` y `filter[company_id]` por `public_id`. 11 tests de feature y 9 tests frontend. Sin PR asignado todavía (rama `feat/F4-08b-fiscal-findings-ui`) |
-| F4-09 | Vista 104 (estructura) | Completado | P2 | `GET /api/v1/companies/{company}/form-104` devuelve el formulario oficial completo (**88 casilleros según la Resolución NAC-DGERCGC16-00000210**) en su orden, derivado de `period_aggregates`: valor por campo, estado (`Calculado`/`Requiere firma`/`Entrada manual`/`Pendiente`), nota explicativa y fuentes para drill-down. `BuildForm104Draft`, `Form104OfficialForm` y `Form104Draft`; ventas gravadas y 0 %, IVA generado, total IVA de compras (529), retenciones por tarifa (721-731), crédito con el factor de proporcionalidad (campo 563) y hallazgos bloqueantes del período. Los casilleros de adquisiciones que dependen de naturaleza IVA, activo fijo, derecho a crédito o ajustes netos (500-522, 526) quedan `Pendiente` hasta F5-02/F5-09; no se repite una misma base en campos distintos. **Corregido el catálogo `form_lines`**: de 15 casilleros con semántica errónea a los 88 del formulario. UI `/declarations/104` con KPIs, proporcionalidad, aviso de borrador y navegación por casillero; 10 tests de feature + 17 frontend · verificado en navegador. Los cálculos de proporcionalidad y crédito siguen sujetos a firma contable |
+| F4-09 | Vista 104 (estructura) | Completado | P2 | `GET /api/v1/companies/{company}/form-104` devuelve los casilleros de `Form104OfficialForm` en orden, derivados de `period_aggregates`: valor por campo, estado (`Calculado`/`Requiere firma`/`Entrada manual`/`Pendiente`), nota y fuentes. Los agregados permiten mostrar IVA total de compras (529); los casilleros 500–526 y 563–564 siguen pendientes hasta persistir detalle por ítem y naturaleza IVA. Las retenciones recibidas (609) ahora se separan de las practicadas (721–731/799); el campo 801 queda pendiente si no se conoce la compensación 800. Se eliminaron asignaciones inferidas de ventas 0 % al campo con derecho a crédito y los duplicados de activos; las cifras agregadas de ventas que aún no distinguen activos/ajustes exigen firma. El lector ahora persiste y expone el desglose de impuesto por ítem para nuevos/reimportados XML; la naturaleza IVA aún requiere captura y revisión. El catálogo y la guía oficial aún deben reconciliarse antes de declarar cobertura completa. La UI `/declarations/104` conserva KPIs, proporcionalidad y drill-down; cálculos fiscales sujetos a firma contable |
 | F4-10 | Calidad de UI | En curso | P2 | Mejoras parciales: estados de carga con `role="status"`/`aria-live` y de error con `role="alert"` en revisión de clasificación y hallazgos; foco visible y `prefers-reduced-motion` ya estaban en `app.css`. Pendiente: auditoría responsive/contraste completa |
 | F4-11 | Pruebas frontend | En curso | P2 | Tests nuevos de estados de carga/error en `FiscalFindingsPage` y de `Form104Page`; Vitest completo en verde (146 tests). Pendiente: MSW, `axe` y flujos Playwright |
 | F4-12 | Indicador de Reverb | Pendiente | P2 | Nueva tarea derivada de F1-08/F2-09b: estado de conexión y reconexión del WebSocket en el monitor (hoy el polling cubre el caso) |
@@ -169,7 +169,7 @@
 |---|---|---|---|---|
 | F5-01 | Agregados por período | Completado | **P0** | `fiscal_periods`, `period_aggregates`, `ComputePeriodAggregates`, comando y endpoint. (#106) |
 | F5-01b | Dirección por RUC y datos de panel | Completado | **P1** | `fiscal_documents.direction`, retenciones, recálculo al cerrar el run, `GET /api/v1/dashboard` |
-| F5-02 | Formulario 104 (base) | Completado (base) | **P1** | `tax_declarations` versionada + `PersistForm104Declaration`; `POST /api/v1/companies/{company}/form-104` genera/regenera el borrador y `GET .../form-104/declaration` devuelve la última versión. Exige `aggregation_status = completed` (422 si no), reutiliza `BuildForm104Draft`, regenera el mismo borrador y crea versión nueva si la anterior está cerrada. Arrastre de crédito, NC/ND completos y naturaleza IVA quedan para F5-09 |
+| F5-02 | Formulario 104 (base) | Completado (base) | **P1** | `tax_declarations` versionada + `PersistForm104Declaration`; `POST /api/v1/companies/{company}/form-104` genera/regenera el borrador y `GET .../form-104/declaration` devuelve la última versión. Exige `aggregation_status = completed` (422 si no), reutiliza `BuildForm104Draft`, regenera el mismo borrador y crea versión nueva si la anterior está cerrada. Se separan las retenciones recibidas/practicadas, se evitan ceros sin fuente (p. ej. `801` sin `800`) y se conserva el desglose de impuesto por ítem. Arrastre, notas relacionadas y naturaleza IVA quedan pendientes de F5-09 y revisión contable |
 | F5-05 | Ciclo de vida de la declaración | Completado | **P1** | `DeclarationStatus` (`draft`, `in_review`, `approved`, `filed`, `superseded`) con transiciones validadas y `declaration_status_events` append-only. `checksum` SHA-256 del payload; aprobar congela el contenido (guard en el modelo) y presentar exige `filed_reference`. Una corrección sobre una declaración cerrada exige motivo, crea la versión n+1 (`supersedes_id`) y deja la anterior en `superseded`. Endpoints `POST .../form-104/{declaration}/{submit|request-changes|approve|file}`; solo `owner`/`accountant`, el asistente lee. UI con estado, acciones, motivo, referencia e historial. 8 tests de feature + 5 de frontend |
 | F5-06 | Drill-down y reconciliación | Completado | **P2** | `declaration_line_entries` con trazabilidad a `period_aggregates`; `ReconcileDeclaration` compara la declaración persistida con el cálculo actual; endpoint `GET .../form-104/{declaration}/reconciliation` (`has_differences` + `differences`); la aprobación se bloquea (422) si hay diferencias sin justificación y se registra la justificación en el historial. 5 tests de feature + OpenAPI regenerado |
 | F5-03 | Formulario 103 | Completado (base) | P2 | `BuildForm103Draft` consolida retenciones practicadas (tipo 07 emitido) por tipo de impuesto y código; `PersistForm103Declaration` versiona la declaración; endpoints `GET/POST .../form-103` y `.../form-103/declaration`; ciclo de vida reutilizado; UI `/declarations/103`. 3 tests de feature |
@@ -177,7 +177,7 @@
 | F5-02a | Validación contable en la aplicación | Completado (flujo, guía y visor de código) | P1 | `/fiscal-signoffs`, catálogo de etapas/versiones con huella SHA-256, decisiones append-only, comentarios e historial; guía general y guía por etapa para la contadora; visor controlado de archivos fuente permitidos por etapa (`FiscalSignoffSourceCatalog`, `FiscalSignoffController::sourceFiles/sourceFile`) con allowlist, validación de ruta y límite de tamaño. Las guías identifican evidencia faltante. No es firma electrónica legal ni habilita cálculos sin validar |
 | F5-07 | Confiabilidad de los agregados (fase 0 del 104) | Completado | **P1.5** | Implementados estado/error/contador de intentos, alineación de índice y resolución por catálogo, reintento encolado ante fallos, endpoint y botón de recálculo, y código de salida no cero del comando. Validación integral cubierta por `PeriodAggregateIntegrationTest`: recálculo multi-mes con tarifas mixtas (12/15/0 %), ventas y compras, notas de crédito/débito, retenciones practicadas, idempotencia, código de porcentaje desconocido, comando para todos los meses y código de salida, y propagación de fallos del job para el reintento en cola. 10 tests nuevos |
 | F5-08 | Exportaciones y validación contable | Pendiente | P2 | PDF/Excel/CSV ATS + 12 escenarios dorados firmados |
-| F5-09 | Formulario 104 completo | Pendiente | P2 (tras firma) | Plan en `docs/02` §7.2: estructura completa del formulario (≈30 casilleros hoy ausentes), cuestionario del paso 2, naturaleza IVA del ítem, ajustes por NC/ND, forma de pago y activo fijo, arrastre, validaciones del SRI, plazos y estados |
+| F5-09 | Formulario 104 completo | En curso (entrega inicial) | P2 (cierre tras firma) | `docs/02` §7.2. Se preserva y expone el impuesto por línea de XML para revisión, y el borrador evita presentar como definitivos valores sin fuente. Pendiente naturaleza IVA, NC/ND relacionadas, arrastre, reconciliación de las 108 líneas del endpoint contra las 88 documentadas, perfil fiscal y cierre/pago |
 | F5-02…F5-06 | 104, 103, 102/101, ciclo de vida y drill-down | Pendiente | P2 (tras firma) | Ver `docs/02` §7 |
 
 ## Pendientes transversales (2026-11-23)
@@ -247,3 +247,47 @@
 - **Endpoints:** `POST .../form-104/{declaration}/submit|request-changes|approve|file`. Solo `owner`/`accountant` mueven el ciclo de vida; el asistente conserva lectura. Presentar exige la referencia del SRI (422 si falta).
 - **UI `/declarations/104`:** tarjeta de ciclo de vida con estado, acciones por estado, motivo del cambio, referencia de presentación e historial. «Guardar borrador» pasa a «Guardar nueva versión» cuando la última está cerrada.
 - **Fuera de alcance:** exportaciones PDF/Excel (F5-08), drill-down (F5-06), arrastre y casilleros completos (F5-09).
+
+---
+
+## Revisión 2026-12-01 — detalle de compras y guardas del Formulario 104 (F5-09)
+
+- **Motivación:** muchos ítems de compra tienen `classification_status = pending`,
+  pero ese estado representa que falta la categoría de gasto. No determina la
+  naturaleza IVA ni el derecho a crédito. Los agregados de período dan el IVA
+  total (`529`), pero no conservan por sí solos evidencia para separar bases e
+  impuestos por naturaleza en `500–526` y `563–564`. El razonamiento y las
+  tareas que siguen están en `docs/02-implementation-plan.md` §7.2.
+- **Detalle de XML por ítem:** se extraen código de impuesto, código de tarifa,
+  tarifa, base e impuesto declarados en cada línea. Se guardan en la tabla
+  tenant-scoped `fiscal_document_item_taxes`, enlazada a `fiscal_document_items`,
+  y se exponen en el detalle API/UI. El total de cabecera no se distribuye
+  artificialmente entre líneas. Los documentos históricos requieren
+  reimportación para poblar el detalle nuevo.
+- **Cálculo conservador:** se separan retenciones de IVA recibidas (`609`) y
+  practicadas (`721–731`/`799`). El casillero `801` queda sin determinar mientras
+  no se capture compensación `800`. Casilleros de activos, naturaleza IVA o
+  condiciones no disponibles no se rellenan con ceros o duplicados presentados
+  como ciertos; los valores provisionales requieren firma contable.
+- **Límite explícito:** todavía no se clasifica la naturaleza IVA por ítem ni
+  se calculan bases/créditos de compra por casillero. Siguen pendientes las
+  relaciones de NC/ND, saldos anteriores, perfil fiscal, pago y conciliación
+  de la cantidad/catálogo de casilleros (108 en el endpoint frente a 88 en
+  `form_lines` y documentación).
+- **Ajuste de CI:** el workflow encontró una CVE crítica en el `cross-spawn`
+  transitivo. `package-lock.json` actualiza `cross-spawn` a `7.1.2` y `glob`
+  a `13.0.7`; `npm audit --audit-level=critical` pasa. Permanecen cinco avisos
+  moderados en la cadena `js-beautify`/`glob`/`minimatch`; la corrección forzada
+  propuesta por npm degrada `@vue/test-utils` a `2.4.11`, por lo que no se
+  aplicó una actualización potencialmente incompatible en este cambio.
+- **Validación ejecutada:** `docker compose exec -T app ./vendor/bin/pest
+  tests/Feature/Fiscal/Form104DraftApiTest.php
+  tests/Feature/FiscalDocuments/FiscalDocumentApiTest.php
+  tests/Feature/Sri/PersistSriFiscalDocumentTest.php
+  tests/Unit/Sri/ComprobanteReaderIntegrationTest.php` — 45 pruebas y 270
+  aserciones; prueba frontend dirigida — 7 pruebas. Tras sincronizar
+  `docs/openapi.json`, `make check` pasó (733 pruebas, 2653 aserciones, Pint y
+  PHPStan); `composer validate --strict --no-check-publish`, `npm run
+  typecheck`, `npm run lint`, `npm run test:unit -- --run`, `make e2e` (1
+  prueba) y `git diff --check` también pasaron. La exportación OpenAPI mostró
+  una advertencia JR001 preexistente sobre inferencia de `FiscalCatalogEntryResource`.

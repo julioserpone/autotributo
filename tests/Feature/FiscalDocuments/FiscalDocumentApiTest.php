@@ -9,6 +9,7 @@ use App\Domain\Classification\Models\ExpenseCategory;
 use App\Domain\Companies\Models\Company;
 use App\Domain\FiscalDocuments\Models\FiscalDocument;
 use App\Domain\FiscalDocuments\Models\FiscalDocumentItem;
+use App\Domain\FiscalDocuments\Models\FiscalDocumentItemTax;
 use App\Domain\Tenancy\Enums\MembershipRole;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\TenantContext;
@@ -139,10 +140,22 @@ it('expone cada línea con su clasificación y categoría', function (): void {
         'status' => ClassificationStatus::Suggested,
     ]);
 
+    FiscalDocumentItemTax::query()->create([
+        'tenant_id' => $this->tenant->id,
+        'fiscal_document_item_id' => $item->id,
+        'tax_code' => '2',
+        'sri_percentage_code' => '4',
+        'rate' => '15.000000',
+        'base_cents' => 10_000,
+        'amount_cents' => 1_500,
+    ]);
+
     $this->actingAs($this->owner)
         ->getJson("/api/v1/fiscal_documents/{$fiscal_document->public_id}")
         ->assertOk()
         ->assertJsonPath('data.items.0.description', 'Consultoría contable')
+        ->assertJsonPath('data.items.0.taxes.0.sri_percentage_code', '4')
+        ->assertJsonPath('data.items.0.taxes.0.amount_cents', 1_500)
         ->assertJsonPath('data.items.0.classification.status', 'auto')
         ->assertJsonPath('data.items.0.classification.method', 'rule')
         ->assertJsonPath('data.items.0.classification.expense_category.name', 'Servicios profesionales');

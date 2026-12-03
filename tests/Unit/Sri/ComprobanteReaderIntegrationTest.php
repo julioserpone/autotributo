@@ -135,6 +135,12 @@ it('interpreta los ítems y sus impuestos', function (): void {
         ->and($first->mainCode)->toBe('SRV-001')
         ->and($first->subtotalCents)->toBe(9_000)
         ->and($first->totalCents)->toBe(10_350)
+        ->and($first->taxes)->toHaveCount(1)
+        ->and($first->taxes[0]->taxCode)->toBe('2')
+        ->and($first->taxes[0]->sriPercentageCode)->toBe('4')
+        ->and($first->taxes[0]->baseCents)->toBe(9_000)
+        ->and($first->taxes[0]->amountCents)->toBe(1_350)
+        ->and($fiscal_document->items[1]->taxes[0]->sriPercentageCode)->toBe('0')
         ->and($fiscal_document->itemsSubtotalCents())->toBe(10_000);
 });
 
