@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\V1\ManualFiscalDocumentController;
 use App\Http\Controllers\Api\V1\PasswordResetController;
 use App\Http\Controllers\Api\V1\PeriodAggregateController;
 use App\Http\Controllers\Api\V1\RealtimeStatusController;
+use App\Http\Controllers\Api\V1\RetentionLineController;
 use App\Http\Controllers\Api\V1\RetentionRateTableController;
 use App\Http\Controllers\Api\V1\SriCredentialController;
 use App\Http\Controllers\Api\V1\SyncRunController;
@@ -122,6 +123,16 @@ Route::middleware(['web', 'tenant.context', 'tenant.active', 'auth', '2fa.setup'
             ->name('api.v1.fiscal_documents.index');
         Route::get('fiscal_documents/{fiscal_document:public_id}', [FiscalDocumentController::class, 'show'])
             ->name('api.v1.fiscal_documents.show');
+        Route::get(
+            'fiscal_documents/{fiscal_document:public_id}/retentions/{retention_line}/supporting-document',
+            [FiscalDocumentController::class, 'supportingDocument'],
+        )->name('api.v1.fiscal_documents.supporting_document');
+        Route::patch(
+            'fiscal_documents/{fiscal_document:public_id}/retentions/{retention_line}',
+            [RetentionLineController::class, 'update'],
+        )->name('api.v1.fiscal_documents.retentions.update');
+        Route::get('fiscal_documents/{fiscal_document:public_id}/ride', [FiscalDocumentController::class, 'ride'])
+            ->name('api.v1.fiscal_documents.ride');
 
         Route::get('companies/{company}/period-aggregates', [PeriodAggregateController::class, 'index'])
             ->name('api.v1.companies.period_aggregates.index');

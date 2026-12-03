@@ -49,9 +49,15 @@ final class FiscalDocumentResource extends JsonResource
             'total_cents' => $fiscal_document->total_cents,
             'currency' => $fiscal_document->currency,
             'source' => $fiscal_document->source,
+            'ride_url' => $fiscal_document->ride_path !== null
+                ? route('api.v1.fiscal_documents.ride', ['fiscal_document' => $fiscal_document->public_id])
+                : null,
             'totals_mismatch' => $fiscal_document->totals_mismatch,
             'items' => $fiscal_document->relationLoaded('items')
                 ? FiscalDocumentItemResource::collection($fiscal_document->items)
+                : [],
+            'retentions' => $fiscal_document->relationLoaded('retentions')
+                ? RetentionLineResource::collection($fiscal_document->retentions)
                 : [],
             'created_at' => $fiscal_document->created_at?->toIso8601String(),
             'updated_at' => $fiscal_document->updated_at?->toIso8601String(),

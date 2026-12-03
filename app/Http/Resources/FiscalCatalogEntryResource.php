@@ -61,7 +61,7 @@ final class FiscalCatalogEntryResource extends JsonResource
             $entry instanceof RetentionRate => [
                 'tax_type' => $entry->tax_type->value,
                 'code' => $entry->code,
-                'rate' => $this->rate($entry),
+                'rate' => $entry->rate === null ? null : $this->rate($entry),
                 'label' => $entry->label,
                 'applies_to' => $entry->applies_to,
                 'legal_basis' => $entry->legal_basis,
