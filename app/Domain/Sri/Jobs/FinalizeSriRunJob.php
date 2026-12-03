@@ -116,10 +116,19 @@ final class FinalizeSriRunJob implements ShouldBeUnique, ShouldQueue
         ProcessSriRunJob::releaseLock($this->runId);
 
         if ($run instanceof SriSyncRun && $run->status === SriSyncRunStatus::Parsing) {
-            $run->markFailed(
-                'import_failed',
-                'No fue posible cerrar la importación del run tras varios intentos.',
-            );
+            try {
+                app(FinalizeSriRun::class)->failFromPersistedFiles(
+                    $run,
+                    'import_failed',
+                    'No fue posible cerrar la importación del run tras varios intentos.',
+                );
+            } catch (Throwable $finalizationException) {
+                report($finalizationException);
+                $run->refresh()->markFailed(
+                    'import_failed',
+                    'No fue posible cerrar la importación del run tras varios intentos.',
+                );
+            }
         }
     }
 }

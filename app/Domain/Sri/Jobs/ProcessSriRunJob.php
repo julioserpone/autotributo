@@ -6,6 +6,7 @@ namespace App\Domain\Sri\Jobs;
 
 use App\Domain\Sri\Actions\FinalizeSriRun;
 use App\Domain\Sri\Actions\ParseSriRun;
+use App\Domain\Sri\Data\SriIssuedPeriodBatch;
 use App\Domain\Sri\Data\SriPeriodBatch;
 use App\Domain\Sri\Enums\SriSyncRunStatus;
 use App\Domain\Sri\Models\SriSyncRun;
@@ -105,7 +106,10 @@ final class ProcessSriRunJob implements ShouldBeUnique, ShouldQueue
                 return;
             }
 
-            $jobs = $this->chunkJobs($run, $parsed['batches']);
+            $jobs = [
+                ...$this->chunkJobs($run, $parsed['batches']),
+                ...$this->issuedChunkJobs($run, $parsed['issued_batches']),
+            ];
 
             if ($jobs === []) {
                 app(FinalizeSriRun::class)->handle($run);
@@ -170,7 +174,25 @@ final class ProcessSriRunJob implements ShouldBeUnique, ShouldQueue
     }
 
     /**
-     * @param  list<ImportSriChunkJob>  $jobs
+     * @param  list<SriIssuedPeriodBatch>  $batches
+     * @return list<ImportSriIssuedChunkJob>
+     */
+    private function issuedChunkJobs(SriSyncRun $run, array $batches): array
+    {
+        $chunkSize = max(1, (int) config('sri.sync.chunk_size', 25));
+        $jobs = [];
+
+        foreach ($batches as $batch) {
+            foreach (array_chunk($batch->rows, $chunkSize) as $rows) {
+                $jobs[] = new ImportSriIssuedChunkJob($run->id, $batch->period, $rows);
+            }
+        }
+
+        return $jobs;
+    }
+
+    /**
+     * @param  list<ShouldQueue>  $jobs
      */
     private function dispatchBatch(SriSyncRun $run, TenantContext $context, array $jobs): void
     {

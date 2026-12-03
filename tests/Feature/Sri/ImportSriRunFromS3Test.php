@@ -13,6 +13,7 @@ use App\Domain\Sri\Data\AuthorizationQuery;
 use App\Domain\Sri\Data\AuthorizationResult;
 use App\Domain\Sri\Enums\AuthorizationStatus;
 use App\Domain\Sri\Enums\SriDocumentType;
+use App\Domain\Sri\Enums\SriSyncFlow;
 use App\Domain\Sri\Enums\SriSyncRunStatus;
 use App\Domain\Sri\Exceptions\SriGatewayException;
 use App\Domain\Sri\Models\SriSyncRun;
@@ -297,6 +298,32 @@ it('cierra el run cuando el robot terminó sin comprobantes para el período', f
         ->and($recovered->error_code)->toBe('no_documents')
         ->and($recovered->totals['found'])->toBe(0)
         ->and(FiscalDocument::query()->count())->toBe(0);
+});
+
+it('describe correctamente un run emitido sin comprobantes', function (): void {
+    $run = sriRun($this->company);
+    $run->flow = SriSyncFlow::Issued;
+    $run->save();
+
+    Storage::disk('sri')->put(
+        ReconcileFixtures::path($this->company, '2026-09')->manifest(),
+        json_encode([
+            'ambiente' => 'dev',
+            'ruc' => $this->company->ruc,
+            'periodo' => '2026-09',
+            'generadoEn' => now()->toIso8601String(),
+            'descargas' => [],
+            'emitidas' => ['descargas' => []],
+            'totalClaves' => 0,
+        ], JSON_THROW_ON_ERROR),
+    );
+
+    $recovered = app(RecoverSriRunFromS3::class)->handle($run);
+
+    expect($recovered->flow)->toBe(SriSyncFlow::Issued)
+        ->and($recovered->error_code)->toBe('no_documents')
+        ->and($recovered->error_message)
+        ->toBe('El robot no encontró comprobantes emitidos para el período consultado.');
 });
 
 it('el comando sri:recover-run recupera e importa un run sin callback', function (): void {

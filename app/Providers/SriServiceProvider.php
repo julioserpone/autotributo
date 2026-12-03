@@ -6,10 +6,13 @@ namespace App\Providers;
 
 use App\Domain\Classification\Actions\ClassifyFiscalDocumentItems;
 use App\Domain\Sri\Actions\FinalizeSriRun;
+use App\Domain\Sri\Actions\ImportSriIssuedRows;
 use App\Domain\Sri\Actions\ImportSriKeys;
 use App\Domain\Sri\Actions\ImportSriRun;
+use App\Domain\Sri\Actions\ParseSriIssuedRun;
 use App\Domain\Sri\Actions\ParseSriRun;
 use App\Domain\Sri\Actions\PersistSriFiscalDocument;
+use App\Domain\Sri\Actions\PersistSriIssuedReportRow;
 use App\Domain\Sri\Actions\ReconcileSriRun;
 use App\Domain\Sri\Actions\ReconcileSriRuns;
 use App\Domain\Sri\Actions\RecoverSriRunFromS3;
@@ -24,6 +27,8 @@ use App\Domain\Sri\Contracts\SriXmlRecovery;
 use App\Domain\Sri\Models\SriSyncRun;
 use App\Domain\Sri\Observers\SriSyncRunObserver;
 use App\Domain\Sri\Parsers\PeriodBatchBuilder;
+use App\Domain\Sri\Parsers\SriIssuedReportParser;
+use App\Domain\Sri\Parsers\SriRideRetentionParser;
 use App\Integrations\Sri\FakeSriAuthorizationGateway;
 use App\Integrations\Sri\FakeSriRobotGateway;
 use App\Integrations\Sri\FilesystemSriRobotObjectStore;
@@ -59,13 +64,16 @@ final class SriServiceProvider extends ServiceProvider
                 throw new InvalidArgumentException("Driver de consulta SRI no soportado: {$driver}.");
             }
 
-            $environment = SriEnvironment::fromCode((string) config('sri.authorization.environment', '1'));
+            $clients = [];
 
-            $transport = new SoapTransport(
-                wsdl: $environment->wsdl(SriService::AUTORIZACION),
-                connectionTimeout: (float) config('sri.authorization.connection_timeout', 10),
-                timeout: (float) config('sri.authorization.timeout', 30),
-            );
+            foreach ([SriEnvironment::PRUEBAS, SriEnvironment::PRODUCCION] as $environment) {
+                $transport = new SoapTransport(
+                    wsdl: $environment->wsdl(SriService::AUTORIZACION),
+                    connectionTimeout: (float) config('sri.authorization.connection_timeout', 10),
+                    timeout: (float) config('sri.authorization.timeout', 30),
+                );
+                $clients[$environment->value] = new AutorizacionClient($transport);
+            }
 
             $retry = new RetryPolicy(
                 maxAttempts: (int) config('sri.authorization.retry.attempts', 3),
@@ -74,7 +82,7 @@ final class SriServiceProvider extends ServiceProvider
             );
 
             return new PackageSriAuthorizationGateway(
-                new AutorizacionClient($transport),
+                $clients,
                 $retry,
             );
         });
@@ -175,12 +183,34 @@ final class SriServiceProvider extends ServiceProvider
             );
         });
 
+        $this->app->singleton(ParseSriIssuedRun::class, function (Application $app): ParseSriIssuedRun {
+            return new ParseSriIssuedRun(
+                $app->make(SriRobotObjectStore::class),
+                new SriIssuedReportParser,
+                (string) config('sri.robot.environment', 'dev'),
+            );
+        });
+
+        $this->app->singleton(ImportSriIssuedRows::class, function (Application $app): ImportSriIssuedRows {
+            return new ImportSriIssuedRows(
+                $app->make(SriAuthorizationGateway::class),
+                $app->make(SriFiscalDocumentParser::class),
+                $app->make(SriRobotObjectStore::class),
+                new SriRideRetentionParser,
+                $app->make(PersistSriIssuedReportRow::class),
+                $app->make(PersistSriFiscalDocument::class),
+                (string) config('sri.robot.environment', 'dev'),
+                (int) config('sri.authorization.issued_window_days', 15),
+            );
+        });
+
         $this->app->singleton(FinalizeSriRun::class, fn (): FinalizeSriRun => new FinalizeSriRun);
 
         $this->app->singleton(ImportSriRun::class, function (Application $app): ImportSriRun {
             return new ImportSriRun(
                 $app->make(ParseSriRun::class),
                 $app->make(ImportSriKeys::class),
+                $app->make(ImportSriIssuedRows::class),
                 $app->make(FinalizeSriRun::class),
             );
         });
@@ -191,6 +221,7 @@ final class SriServiceProvider extends ServiceProvider
                 new PeriodBatchBuilder,
                 (string) config('sri.robot.environment', 'dev'),
                 $app->make(RecoverSriRunFromS3::class),
+                $app->make(ParseSriIssuedRun::class),
             );
         });
     }

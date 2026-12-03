@@ -7,6 +7,7 @@ namespace App\Domain\Sri\Actions;
 use App\Domain\Sri\Contracts\SriRobotObjectStore;
 use App\Domain\Sri\Contracts\SriXmlRecovery;
 use App\Domain\Sri\Data\SriRobotObjectPath;
+use App\Domain\Sri\Enums\SriSyncFlow;
 use App\Domain\Sri\Enums\SriSyncRunFileStatus;
 use App\Domain\Sri\Enums\SriSyncRunStatus;
 use App\Domain\Sri\Models\SriSyncRun;
@@ -110,7 +111,9 @@ final readonly class RecoverSriRunFromS3
             ...$totals,
         ];
         $run->error_code = 'no_documents';
-        $run->error_message = 'El robot no encontró comprobantes recibidos para el período consultado.';
+        $run->error_message = $run->flow === SriSyncFlow::Issued
+            ? 'El robot no encontró comprobantes emitidos para el período consultado.'
+            : 'El robot no encontró comprobantes recibidos para el período consultado.';
         $run->transitionTo(SriSyncRunStatus::Failed);
 
         return $run->refresh();
@@ -229,7 +232,9 @@ final readonly class RecoverSriRunFromS3
                 return false;
             }
 
-            $entries = $data['descargas'] ?? null;
+            $entries = $run->flow === SriSyncFlow::Issued
+                ? (is_array($data['emitidas'] ?? null) ? ($data['emitidas']['descargas'] ?? null) : null)
+                : ($data['descargas'] ?? null);
         } catch (Throwable $exception) {
             report($exception);
 
