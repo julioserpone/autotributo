@@ -6,6 +6,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Docs — Diagnóstico de run recibido cerrado sin documentos (2026-12-03)
+
+- `docs/10-sri-integration.md` (§«Recuperación desde S3»): se documenta que la app todavía no confirma que el manifiesto leído sea el de la publicación en curso y se añade una guía de diagnóstico para runs con `error_code=no_documents`.
+- `docs/09-progress.md`: revisión 2026-12-03 con el caso del run recibido del RUC `1793212211001` / período `2026-11`, la reproducción con un run nuevo (`completed`, 226 documentos) y los huecos del código detectados (frescura por `ejecucion.estado`, manifiestos incompletos clasificados como vacíos y pérdida de las filas `missing`/`invalid` al cerrar).
+
 ### Docs — Plan del Formulario 104 (2026-11-25)
 
 - `docs/02-implementation-plan.md` §7: nueva **F5-07 · Confiabilidad de los agregados** (fase 0 del 104) con §7.1 y **F5-09 · Alcance completo del Formulario 104** con §7.2; F5-08 pasa a «Exportaciones y validación contable». Prioridad **P1.5** añadida en §17 y desviación registrada en §16.

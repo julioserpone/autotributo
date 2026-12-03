@@ -347,6 +347,37 @@ Si el robot terminó sin comprobantes (`descargas: []` en el manifiesto), el run
 se cierra en `failed` con `error_code=no_documents` y `found=0`: no es un fallo
 técnico, pero tampoco debe quedarse activo para siempre.
 
+**Confirmación obligatoria del manifiesto (pendiente).** El código actual no
+comprueba que el manifiesto sea de la publicación de en curso antes de
+declararlo completo. `ReconcileSriRun::manifestIsFresh()` solo compara
+`generadoEn` con `started_at`/`created_at` del run y `S3SriXmlRecovery` acepta
+cualquier `manifest.json` cuyos `ambiente`, `ruc` y `periodo` coincidan. El
+manifest v2 ya trae `ejecucion.estado` (publicación en curso) y
+`ejecuciones[]`, pero la app no los lee; además `S3SriXmlRecovery` no valida la
+antigüedad del manifiesto. Un run recibido puede leer el manifiesto del período
+mientras el robot lo reescribe y, si en ese instante la lista todavía no está
+completa, la reconciliación lo marca `invalid` o cierra el run antes de que
+terminen las descargas. Ver `docs/09-progress.md` (F2-05 / F2-10c, anomalías
+abiertas).
+
+Para diagnosticar un `no_documents`:
+
+1. Consultar el run: `status`, `error_code`, `totals`, `created_at`,
+   `finished_at` y `manifest_generated_at`. Un run que termina en pocos minutos
+   para un período con cientos de comprobantes es señal de cierre prematuro.
+2. Revisar `sri_sync_run_files` del run: si hay filas `invalid` con
+   «El manifiesto no tiene una lista de descargas válida» o «no coincide con el
+   manifiesto del robot», se leyó una publicación a medias.
+3. Comparar con el manifiesto vigente (`generadoEn`, `ejecucion.estado`,
+   `totalClaves` y `descargas[].totalClaves`) y con la fecha de modificación de
+   los TXT/JSON en el bucket.
+4. Comprobar la ventana `SRI_AUTHORIZATION_WINDOW_DAYS`: los comprobantes fuera
+   de ella se importan solo desde `*-xml/` (`from_s3`). Si `from_s3 = 0` y hay
+   comprobantes antiguos, el robot no publicó los XML.
+5. Si los artefactos están en S3, **no** relanzar el robot: usar
+   `sri:recover-run {run|public_id}` para reconciliar e importar sin gastar
+   cuota.
+
 Comandos:
 
 ```text

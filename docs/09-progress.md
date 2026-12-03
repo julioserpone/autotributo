@@ -292,3 +292,44 @@
   typecheck`, `npm run lint`, `npm run test:unit -- --run`, `make e2e` (1
   prueba) y `git diff --check` también pasaron. La exportación OpenAPI mostró
   una advertencia JR001 preexistente sobre inferencia de `FiscalCatalogEntryResource`.
+
+---
+
+## Revisión 2026-12-03 — diagnóstico de run recibido sin documentos (F2-05 / F2-10c)
+
+- **Caso observado:** el run `01M8YJKFA9TZ1YJ9DW9MRJK2H2` (RUC
+  `1793212211001`, período `2026-11`, flujo `received`) terminó en
+  `failed`/`no_documents` seis segundos después de crearse. El robot sí había
+  descargado el período: el manifiesto declara seis descargas (facturas,
+  liquidaciones, NC, ND y retenciones) y en `*-xml/` hay respaldo XML para las
+  claves.
+- **Relanzar el flujo funcionó:** un run nuevo con el mismo payload, los mismos
+  tipos usados por la plataforma (`01,03,04,05,07`) y el robot real terminó en
+  `completed` (226 documentos). Por tanto, no es una regresión determinista del
+  código actual.
+- **Causa probable (no confirmada por logs):** cierre prematuro. El run se
+  cerró antes de que el robot terminara de escribir el período, y el período
+  anterior estaba siendo reescrito por el robot. El bloque `ejecucion` del
+  manifest v2 no se almacena en `sri_sync_run_files`, así que la evidencia de
+  qué publicación se leyó se perdió al cerrarse el run.
+- **Huecos detectados en el código:**
+  1. `ReconcileSriRun` y `S3SriXmlRecovery` no comprueban que el manifiesto sea
+     de la publicación en curso (`ejecucion.estado`, `event_id` cuando el run ya
+     lo conoce). `manifestIsFresh()` solo usa `generadoEn` con 5 minutos de
+     tolerancia.
+  2. `S3SriXmlRecovery::discover()` no valida la antigüedad del manifiesto que
+     usa para verificar el período.
+  3. Un manifiesto que declara un tipo sin `clavesAcceso` válidas no bloquea
+     `completeEmpty`/`manifestReportsNothing`: el TXT y el JSON se registran
+     `missing`/`invalid`, y si `descargas` viene vacía el run se cierra como
+     `no_documents`.
+  4. Los archivos `missing`/`invalid` de la reconciliación no se conservan al
+     cerrar el run porque `ParseSriRun` los reescribe como `processed`, lo que
+     borra el diagnóstico.
+- **Recuperación sin gastar cuota:** para un run recibido al que le falta
+  importar, usar `sri:recover-run {run|public_id}` o una clave de idempotencia
+  nueva si hace falta volver a consultar el robot. El run original no se reabre.
+- **Además:** el archivo `*-claves.json` no se reescribe en una segunda
+  ejecución del mismo período (quedó con fecha del run anterior mientras el TXT
+  y el manifiesto se regeneraron), lo que amplía la ventana de verificación
+  inconsistente. Conviene documentarlo con el equipo del robot.
