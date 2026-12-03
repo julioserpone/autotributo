@@ -126,6 +126,29 @@ it('no duplica comprobantes al reimportar el mismo run', function (): void {
         ->and(FiscalDocument::query()->count())->toBe(3);
 });
 
+it('completa el receptor de una retención ya importada al reimportar el mismo XML', function (): void {
+    publishKeys($this->company, '2026-09', $this->keys);
+    bindGateway($this->keys);
+    $run = runInParsing($this->company);
+
+    app(ImportSriRun::class)->handle($run);
+
+    // Simula una fila importada antes de que el parser leyera el receptor.
+    $document = FiscalDocument::query()->firstOrFail();
+    $document->receiver_ruc = null;
+    $document->receiver_name = null;
+    $document->save();
+
+    $again = runInParsing($this->company);
+    $again->status = SriSyncRunStatus::Parsing;
+    $again->save();
+
+    $result = app(ImportSriRun::class)->handle($again);
+
+    expect($document->refresh()->receiver_ruc)->not->toBeNull()
+        ->and($result['report']->updated)->toBeGreaterThan(0);
+});
+
 it('deja partial cuando alguna clave no está disponible', function (): void {
     publishKeys($this->company, '2026-09', $this->keys);
     bindGateway($this->keys, [$this->keys[1]]);
