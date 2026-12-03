@@ -36,6 +36,7 @@ const formCompanyId = ref('');
 const formFrom = ref(currentPeriod());
 const formTo = ref(currentPeriod());
 const formForce = ref(false);
+const formFlow = ref<'received' | 'issued'>('received');
 const selectedTypes = ref<string[]>(documentTypeOptions.map((type) => type.value));
 const starting = ref(false);
 const startError = ref<string | null>(null);
@@ -47,6 +48,19 @@ const companyOptions = computed(() => companyStore.companies.map((company) => ({
     value: company.id,
 })));
 
+const flowOptions = [
+    { label: 'Recibidos', value: 'received' },
+    { label: 'Emitidos', value: 'issued' },
+];
+
+const availableDocumentTypes = computed(() => formFlow.value === 'issued'
+    ? [...documentTypeOptions, { label: 'Guías de remisión', value: '06' }]
+    : documentTypeOptions);
+
+watch(formFlow, () => {
+    selectedTypes.value = availableDocumentTypes.value.map((type) => type.value);
+});
+
 const documentTypesSummary = computed(() => {
     if (selectedTypes.value.length === 0) {
         return 'Ningún tipo seleccionado';
@@ -57,7 +71,7 @@ const documentTypesSummary = computed(() => {
     }
 
     if (selectedTypes.value.length === 1) {
-        const selected = documentTypeOptions.find((type) => type.value === selectedTypes.value[0]);
+        const selected = availableDocumentTypes.value.find((type) => type.value === selectedTypes.value[0]);
         return selected?.label ?? '1 tipo seleccionado';
     }
 
@@ -107,6 +121,7 @@ async function startSync(): Promise<void> {
         companyId: company?.id ?? formCompanyId.value,
         periods,
         documentTypes: selectedTypes.value,
+        flow: formFlow.value,
         force: formForce.value,
     });
 
@@ -226,7 +241,7 @@ onUnmounted(() => {
             </template>
           </UAlert>
 
-          <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <UFormField
               label="Empresa"
               name="company"
@@ -243,12 +258,26 @@ onUnmounted(() => {
             </UFormField>
 
             <UFormField
+              label="Dirección"
+              name="flow"
+            >
+              <USelect
+                v-model="formFlow"
+                :items="flowOptions"
+                color="neutral"
+                variant="outline"
+                size="md"
+                class="w-full"
+              />
+            </UFormField>
+
+            <UFormField
               label="Tipos de documento"
               name="document_types"
             >
               <USelectMenu
                 v-model="selectedTypes"
-                :items="documentTypeOptions"
+                :items="availableDocumentTypes"
                 value-key="value"
                 multiple
                 :search-input="false"
@@ -296,7 +325,7 @@ onUnmounted(() => {
                 v-model="formForce"
                 label="Forzar re-descarga"
               />
-              <UTooltip text="Vuelve a descargar e importar los comprobantes aunque ya se hayan registrado. Úsalo si un archivo se importó mal o quedó incompleto; sin esta opción, los comprobantes ya registrados se omiten.">
+              <UTooltip text="Vuelve a consultar el período en el robot aunque el TXT ya esté completo. Los comprobantes registrados se procesan de forma idempotente; los RIDEs que ya existen en S3 se reutilizan.">
                 <UButton
                   color="neutral"
                   variant="ghost"

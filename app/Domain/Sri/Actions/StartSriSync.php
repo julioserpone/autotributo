@@ -213,6 +213,14 @@ final readonly class StartSriSync
             ->first();
 
         if ($existing instanceof SriSyncRun) {
+            if ($existing->flow !== $request->flow
+                || $existing->periods !== $periods
+                || $existing->document_types !== $request->documentTypes
+                || ($existing->issued_states ?? []) !== $request->issuedStatuses
+                || $existing->force !== $request->force) {
+                throw new InvalidArgumentException('La clave de idempotencia ya se usó con otra solicitud.');
+            }
+
             return $existing;
         }
 
@@ -227,6 +235,8 @@ final readonly class StartSriSync
                 'date_to' => $window->to->toDateString(),
                 'periods' => $periods,
                 'document_types' => $request->documentTypes,
+                'flow' => $request->flow,
+                'issued_states' => $request->issuedStatuses,
                 'idempotency_key' => $runKey,
                 'force' => $request->force,
                 'totals' => [
@@ -283,6 +293,8 @@ final readonly class StartSriSync
             documentTypes: $request->documentTypes,
             force: $request->force,
             credentials: $request->credentials,
+            flow: $request->flow,
+            issuedStatuses: $request->issuedStatuses,
         );
 
         try {

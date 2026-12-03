@@ -5,10 +5,40 @@ import {
   fileErrorLabel,
   fileStatusLabel,
   formatDocumentTypes,
+  formatIssuedStates,
   formatPeriods,
   importOutcomeLabel,
   syncErrorLabel,
+  syncErrorMessage,
+  syncFlowLabel,
 } from "@/lib/sri";
+
+describe("syncFlowLabel", () => {
+  it("distingue sincronizaciones recibidas y emitidas", () => {
+    expect(syncFlowLabel("received")).toBe("Recibidos");
+    expect(syncFlowLabel("issued")).toBe("Emitidos");
+  });
+});
+
+describe("formatIssuedStates", () => {
+  it("traduce los estados del portal", () => {
+    expect(formatIssuedStates(["AUT", "NAT", "PPR"])).toBe(
+      "Autorizados, No autorizados, Por procesar",
+    );
+    expect(formatIssuedStates([])).toBe("Todos los estados");
+  });
+});
+
+describe("syncErrorMessage", () => {
+  it("corrige los mensajes de no-documentos según el flujo", () => {
+    expect(syncErrorMessage("no_documents", "issued", "mensaje anterior")).toBe(
+      "El robot no encontró comprobantes emitidos para el período consultado.",
+    );
+    expect(syncErrorMessage("no_documents", "received", null)).toBe(
+      "El robot no encontró comprobantes recibidos para el período consultado.",
+    );
+  });
+});
 
 describe("syncErrorLabel", () => {
   it("traduce los códigos de error del run a texto legible", () => {

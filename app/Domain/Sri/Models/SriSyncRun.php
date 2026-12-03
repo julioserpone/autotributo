@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Sri\Models;
 
 use App\Domain\Companies\Models\Company;
+use App\Domain\Sri\Enums\SriSyncFlow;
 use App\Domain\Sri\Enums\SriSyncRunStatus;
 use App\Domain\Sri\Events\SriSyncProgressUpdated;
 use App\Domain\Tenancy\Models\Concerns\BelongsToTenant;
@@ -22,7 +23,7 @@ use InvalidArgumentException;
  * El estado se mueve con transiciones explícitas; un run final no se reabre
  * por un callback o reintento tardío.
  *
- * @property int $id
+ * @property int<1, max> $id
  * @property string $public_id
  * @property int $tenant_id
  * @property int $company_id
@@ -32,6 +33,8 @@ use InvalidArgumentException;
  * @property Carbon $date_to
  * @property list<string> $periods
  * @property list<string> $document_types
+ * @property SriSyncFlow $flow
+ * @property list<string>|null $issued_states
  * @property string $idempotency_key
  * @property string|null $lambda_request_id
  * @property string|null $callback_event_id
@@ -63,6 +66,8 @@ final class SriSyncRun extends Model
         'date_to' => 'date',
         'periods' => 'array',
         'document_types' => 'array',
+        'flow' => SriSyncFlow::class,
+        'issued_states' => 'array',
         'totals' => 'array',
         'started_at' => 'datetime',
         'finished_at' => 'datetime',
@@ -76,6 +81,8 @@ final class SriSyncRun extends Model
             if (blank($run->public_id)) {
                 $run->public_id = (string) Str::ulid();
             }
+
+            $run->flow ??= SriSyncFlow::Received;
         });
 
         self::saved(function (self $run): void {

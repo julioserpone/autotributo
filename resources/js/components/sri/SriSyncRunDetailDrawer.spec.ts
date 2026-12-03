@@ -49,6 +49,8 @@ const baseRun = {
   date_to: "2026-09-30",
   periods: ["2026-09"],
   document_types: ["01", "04"],
+  flow: "received",
+  issued_states: [],
   totals: { found: 44, imported: 43, skipped: 1, failed: 0 },
   progress: null,
   error_code: "partial_import",
@@ -65,6 +67,7 @@ const baseRun = {
  */
 async function mountDrawer(): Promise<{
   text: () => string;
+  expandFiles: () => Promise<void>;
   /** Título del `UAlert` de error (Nuxt UI lo expone como `[data-slot=title]`). */
   alertTitle: () => HTMLElement | null;
 }> {
@@ -82,6 +85,12 @@ async function mountDrawer(): Promise<{
 
   return {
     text: () => dialog()?.textContent ?? "",
+    expandFiles: async () => {
+      const button = [...(dialog()?.querySelectorAll("button") ?? [])]
+        .find((element) => element.textContent?.includes("Archivos ("));
+      button?.click();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    },
     alertTitle: () => {
       const titles = dialog()?.querySelectorAll("[data-slot=title]") ?? [];
       const alert = titles[titles.length - 1] ?? null;
@@ -110,6 +119,20 @@ describe("SriSyncRunDetailDrawer", () => {
     expect(drawer.alertTitle()?.textContent).toBe("Importación parcial");
     expect(drawer.text()).toContain("43 comprobante(s) no se pudieron importar.");
     expect(drawer.text()).not.toContain("partial_import");
+  });
+
+  it("muestra procesados frente al total esperado y separa nuevos de actualizados", async () => {
+    store.selectedRun = {
+      ...baseRun,
+      totals: { found: 649, imported: 0, updated: 550, skipped: 0, failed: 99 },
+    };
+
+    const drawer = await mountDrawer();
+
+    expect(drawer.text()).toContain("Procesados / esperados");
+    expect(drawer.text()).toContain("550 / 649");
+    expect(drawer.text()).toContain("Nuevos importados");
+    expect(drawer.text()).toContain("Actualizados");
   });
 
   it("no muestra la alerta cuando el run terminó sin error", async () => {
@@ -188,6 +211,49 @@ describe("SriSyncRunDetailDrawer", () => {
 
     expect(drawer.text()).toContain("0%");
     expect(drawer.text()).not.toContain("100%");
+  });
+
+  it("muestra el flujo y corrige el mensaje antiguo para emitidos", async () => {
+    store.selectedRun = {
+      ...baseRun,
+      flow: "issued",
+      issued_states: ["AUT", "NAT", "PPR"],
+      status: "failed",
+      error_code: "no_documents",
+      error_message: "El robot no encontró comprobantes recibidos para el período consultado.",
+    };
+
+    const drawer = await mountDrawer();
+
+    expect(drawer.text()).toContain("Emitidos");
+    expect(drawer.text()).toContain("Autorizados, No autorizados, Por procesar");
+    expect(drawer.text()).toContain("El robot no encontró comprobantes emitidos para el período consultado.");
+    expect(drawer.text()).not.toContain("El robot no encontró comprobantes recibidos");
+  });
+
+  it("agrupa archivos por tipo y muestra el número sin claves largas", async () => {
+    store.selectedRun = { ...baseRun, flow: "issued" };
+    store.selectedFiles = [
+      {
+        id: 1,
+        file_name: "001-001-000000123",
+        document_number: "001-001-000000123",
+        file_kind: "RIDE (PDF)",
+        document_type: "01",
+        status: "available",
+        error_code: null,
+        error_message: null,
+        import_outcome: null,
+      },
+    ];
+
+    const drawer = await mountDrawer();
+    await drawer.expandFiles();
+
+    expect(drawer.text()).toContain("RIDE (PDF) · Facturas (01)");
+    expect(drawer.text()).toContain("001-001-000000123");
+    expect(drawer.text()).toContain("RIDE (PDF)");
+    expect(drawer.text()).not.toMatch(/\d{49}/);
   });
 
   it("muestra el loader mientras carga y no reutiliza el run anterior", async () => {

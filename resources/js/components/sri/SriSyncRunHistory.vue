@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import SriSyncRunStatus from '@/components/sri/SriSyncRunStatus.vue';
-import { formatDocumentTypes, formatPeriods } from '@/lib/sri';
+import { formatDocumentTypes, formatPeriods, syncFlowLabel } from '@/lib/sri';
 import { type SyncRun, useSyncStore } from '@/stores/sync';
 
 defineProps<{
@@ -65,9 +65,19 @@ function isActive(run: SyncRun): boolean {
               </p>
             </div>
             <div class="mt-1 flex items-center justify-between gap-3">
-              <p class="min-w-0 truncate text-xs text-muted">
-                Documentos consultados: {{ formatDocumentTypes(run.document_types) }}
-              </p>
+              <div class="flex min-w-0 items-center gap-2">
+                <UBadge
+                  color="neutral"
+                  variant="subtle"
+                  size="sm"
+                  class="shrink-0"
+                >
+                  {{ syncFlowLabel(run.flow) }}
+                </UBadge>
+                <p class="min-w-0 truncate text-xs text-muted">
+                  Documentos consultados: {{ formatDocumentTypes(run.document_types) }}
+                </p>
+              </div>
               <SriSyncRunStatus
                 :run="run"
                 class="flex shrink-0 items-center gap-3 sm:hidden"

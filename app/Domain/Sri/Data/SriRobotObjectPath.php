@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Domain\Sri\Data;
 
 use App\Domain\Sri\Enums\SriDocumentType;
+use App\Domain\Sri\Enums\SriIssuedStatus;
+use App\Domain\Sri\Enums\SriSyncFlow;
 use InvalidArgumentException;
 
 /**
@@ -57,14 +59,45 @@ final readonly class SriRobotObjectPath
         return $this->directory().'/';
     }
 
-    public function textReport(SriDocumentType $type): string
-    {
-        return "{$this->directory()}/{$type->slug()}-recibidas-{$this->period}.txt";
+    public function textReport(
+        SriDocumentType $type,
+        SriSyncFlow $flow = SriSyncFlow::Received,
+        ?SriIssuedStatus $status = null,
+    ): string {
+        if ($flow === SriSyncFlow::Received) {
+            return "{$this->directory()}/{$type->slug()}-recibidas-{$this->period}.txt";
+        }
+
+        if ($status === null) {
+            throw new InvalidArgumentException('El estado es obligatorio para construir la ruta de emitidos.');
+        }
+
+        return "{$this->directory()}/{$type->slug()}-emitidas-{$this->period}-{$status->slug()}.txt";
     }
 
-    public function accessKeys(SriDocumentType $type): string
+    public function accessKeys(
+        SriDocumentType $type,
+        SriSyncFlow $flow = SriSyncFlow::Received,
+        ?SriIssuedStatus $status = null,
+    ): string {
+        if ($flow === SriSyncFlow::Received) {
+            return "{$this->directory()}/{$type->slug()}-recibidas-{$this->period}-claves.json";
+        }
+
+        if ($status === null) {
+            throw new InvalidArgumentException('El estado es obligatorio para construir la ruta de claves emitidas.');
+        }
+
+        return "{$this->directory()}/{$type->slug()}-emitidas-{$this->period}-{$status->slug()}-claves.json";
+    }
+
+    public function ride(SriDocumentType $type, SriIssuedStatus $status, string $accessKey): string
     {
-        return "{$this->directory()}/{$type->slug()}-recibidas-{$this->period}-claves.json";
+        if (preg_match('/^\d{49}$/', $accessKey) !== 1) {
+            throw new InvalidArgumentException('Clave de acceso inválida.');
+        }
+
+        return "{$this->directory()}/{$type->slug()}-emitidas-{$this->period}-ride/{$status->slug()}/{$accessKey}.pdf";
     }
 
     /**

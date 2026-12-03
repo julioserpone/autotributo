@@ -15,6 +15,8 @@ const run: SyncRun = {
     date_to: '2026-08-31',
     periods: ['2026-08'],
     document_types: ['01', '04'],
+    flow: 'received',
+    issued_states: [],
     totals: { found: 24, imported: 16, updated: 4, skipped: 0, failed: 0 },
     progress: 83.3,
     error_code: null,
@@ -54,6 +56,14 @@ describe('SriSyncRunHistory', () => {
         const wrapper = mountHistory();
 
         expect(wrapper.text()).toContain('20/24');
+    });
+
+    it('identifica en el historial las sincronizaciones emitidas', () => {
+        const wrapper = mountHistory({
+            runs: [{ ...run, flow: 'issued' }],
+        });
+
+        expect(wrapper.text()).toContain('Emitidos');
     });
 
     it('mantiene la lista visible mientras se refresca en segundo plano', () => {

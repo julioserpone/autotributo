@@ -33,6 +33,8 @@ export interface SyncRun {
     date_to: string | null;
     periods: string[];
     document_types: string[] | null;
+    flow: 'received' | 'issued';
+    issued_states: string[];
     totals: SyncRunTotals;
     progress: number | null;
     error_code: string | null;
@@ -45,7 +47,8 @@ export interface SyncRun {
 export interface SyncRunFile {
     id: number;
     file_name: string;
-    s3_key: string;
+    document_number: string | null;
+    file_kind: string;
     checksum: string | null;
     document_type: string | null;
     status: string;
@@ -206,6 +209,7 @@ export const useSyncStore = defineStore('sync', () => {
         companyId: string;
         periods: string[];
         documentTypes: string[];
+        flow: 'received' | 'issued';
         force: boolean;
     }): Promise<string | null> {
         const idempotencyKey = (typeof crypto !== 'undefined' && 'randomUUID' in crypto)
@@ -221,6 +225,7 @@ export const useSyncStore = defineStore('sync', () => {
                 company_id: payload.companyId,
                 periods: payload.periods,
                 document_types: payload.documentTypes,
+                flow: payload.flow,
                 force: payload.force,
             }, { 'Idempotency-Key': idempotencyKey });
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domain\Sri\Data\SriRobotCredentials;
 use App\Domain\Sri\Data\SriRobotRequest;
+use App\Domain\Sri\Enums\SriSyncFlow;
 
 it('construye el contrato exacto del robot', function (): void {
     $request = new SriRobotRequest(
@@ -17,6 +18,25 @@ it('construye el contrato exacto del robot', function (): void {
         'ruc' => '1758871873001',
         'periodos' => ['2026-08', '2026-09'],
         'tipos' => ['01', '04'],
+        'forzar' => true,
+    ]);
+});
+
+it('construye el payload de emitidos con todos los estados del portal', function (): void {
+    $request = new SriRobotRequest(
+        ruc: '1758871873001',
+        periods: ['2026-08'],
+        documentTypes: ['01', '04'],
+        flow: SriSyncFlow::Issued,
+        force: true,
+    );
+
+    expect($request->toPayload())->toBe([
+        'ruc' => '1758871873001',
+        'periodos' => ['2026-08'],
+        'flujo' => 'emitidos',
+        'tipos_emitidos' => ['01', '04'],
+        'estados_emitidos' => ['AUT', 'NAT', 'PPR'],
         'forzar' => true,
     ]);
 });

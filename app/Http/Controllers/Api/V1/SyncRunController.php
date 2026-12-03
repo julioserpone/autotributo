@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domain\Companies\Models\Company;
 use App\Domain\Sri\Actions\BuildSriRobotRequest;
 use App\Domain\Sri\Actions\StartSriSync;
+use App\Domain\Sri\Enums\SriSyncFlow;
 use App\Domain\Sri\Models\SriSyncRun;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Sri\StoreSyncRunRequest;
@@ -87,6 +88,8 @@ final class SyncRunController extends Controller
             (bool) $request->boolean('force'),
             $request->user()?->getKey(),
             $request->ip(),
+            SriSyncFlow::from((string) $request->input('flow', 'received')),
+            $request->input('issued_statuses'),
         );
 
         $batch = $this->startSync->handle(

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Domain\Sri\Data;
 
 use App\Domain\Sri\Enums\SriDocumentType;
+use App\Domain\Sri\Enums\SriIssuedStatus;
+use App\Domain\Sri\Enums\SriSyncFlow;
 use InvalidArgumentException;
 
 /**
@@ -25,9 +27,13 @@ final readonly class SriRobotRequest
     /** @var list<string> */
     public array $documentTypes;
 
+    /** @var list<string> */
+    public array $issuedStatuses;
+
     /**
      * @param  list<string>  $periods  Formatos YYYY-MM o YYYY-MM-DD.
      * @param  list<string>  $documentTypes  Códigos de la ficha técnica del SRI.
+     * @param  list<string>  $issuedStatuses  Estados del portal para emitidos.
      */
     public function __construct(
         public string $ruc,
@@ -35,6 +41,8 @@ final readonly class SriRobotRequest
         array $documentTypes = [],
         public bool $force = false,
         public ?SriRobotCredentials $credentials = null,
+        public SriSyncFlow $flow = SriSyncFlow::Received,
+        array $issuedStatuses = ['AUT', 'NAT', 'PPR'],
     ) {
         if (preg_match('/^\d{10}(\d{3})?$/', $this->ruc) !== 1) {
             throw new InvalidArgumentException('El RUC debe tener 10 o 13 dígitos.');
@@ -62,10 +70,28 @@ final readonly class SriRobotRequest
             if (SriDocumentType::tryFrom($documentType) === null) {
                 throw new InvalidArgumentException("Tipo de comprobante no soportado: {$documentType}.");
             }
+
+            if ($this->flow === SriSyncFlow::Received
+                && ! in_array($documentType, SriDocumentType::syncableCodes(), true)) {
+                throw new InvalidArgumentException("Tipo de comprobante no disponible para recibidos: {$documentType}.");
+            }
+        }
+
+        $issuedStatuses = array_values(array_unique($issuedStatuses));
+
+        foreach ($issuedStatuses as $issuedStatus) {
+            if (SriIssuedStatus::tryFrom($issuedStatus) === null) {
+                throw new InvalidArgumentException("Estado de emitidos no soportado: {$issuedStatus}.");
+            }
+        }
+
+        if ($issuedStatuses === []) {
+            throw new InvalidArgumentException('La solicitud de emitidos debe incluir al menos un estado.');
         }
 
         $this->periods = $periods;
         $this->documentTypes = $documentTypes;
+        $this->issuedStatuses = $issuedStatuses;
     }
 
     /**
@@ -76,7 +102,7 @@ final readonly class SriRobotRequest
      * llamador debe entregar el sobre ya sellado; así no se puede construir
      * por accidente un payload sin credenciales en modo dinámico.
      *
-     * @return array{ruc: string, periodos: list<string>, tipos: list<string>, forzar: bool, sealed_credentials?: string}
+     * @return array<string, mixed>
      */
     public function toPayload(?string $sealedCredentials = null): array
     {
@@ -91,9 +117,17 @@ final readonly class SriRobotRequest
         $payload = [
             'ruc' => $this->ruc,
             'periodos' => $this->periods,
-            'tipos' => $this->documentTypes,
-            'forzar' => $this->force,
         ];
+
+        if ($this->flow === SriSyncFlow::Received) {
+            $payload['tipos'] = $this->documentTypes;
+        } else {
+            $payload['flujo'] = $this->flow->robotValue();
+            $payload['tipos_emitidos'] = $this->documentTypes;
+            $payload['estados_emitidos'] = $this->issuedStatuses;
+        }
+
+        $payload['forzar'] = $this->force;
 
         if ($sealedCredentials !== null) {
             $payload['sealed_credentials'] = $sealedCredentials;

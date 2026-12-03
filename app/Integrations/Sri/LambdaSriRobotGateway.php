@@ -71,7 +71,10 @@ final readonly class LambdaSriRobotGateway implements SriRobotGateway
             throw SriGatewayException::robotInvocationFailed($this->functionName, $exception);
         }
 
-        $requestId = $result['ResponseMetadata']['RequestId'] ?? null;
+        $requestId = $result['@metadata']['headers']['x-amzn-requestid']
+            ?? $result['@metadata']['headers']['x-amzn-request-id']
+            ?? $result['ResponseMetadata']['RequestId']
+            ?? null;
 
         return new SriRobotDispatch(
             functionName: $this->functionName,
