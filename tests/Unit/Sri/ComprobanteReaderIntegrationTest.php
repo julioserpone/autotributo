@@ -235,6 +235,17 @@ it('interpreta retenciones anidadas con su documento de sustento', function (): 
         ->and($retention->totalsMismatch())->toBeFalse();
 });
 
+it('toma el sujeto retenido como receptor de la retención emitida', function (): void {
+    $retention = $this->parser->parse(keyed('retention/comprobante-retencion-sujeto-retenido.xml', '07'));
+
+    // El esquema 2.0.0 no trae `identificacionComprador`: el proveedor que
+    // practicó la retención va en `identificacionSujetoRetenido`.
+    expect($retention->receiverRuc)->toBe('1791927966001')
+        ->and($retention->receiverName)->toBe('PROVEEDOR RETENIDO S.A.')
+        ->and($retention->issuerRuc)->toBe('1790012345001')
+        ->and($retention->retentions)->toHaveCount(2);
+});
+
 it('rechaza un XML malformado', function (): void {
     expect(fn () => $this->parser->parse('<factura><infoTributaria>'))
         ->toThrow(SriXmlException::class, 'no es válido');

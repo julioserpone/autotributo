@@ -6,6 +6,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Fixed — Documento de sustento en retenciones emitidas (2026-12-03)
+
+- **Bandeja de comprobantes:** el enlace al documento de sustento de una retención emitida devolvía 404 («El recurso solicitado no existe»). El controlador buscaba el emisor del sustento con `receiver_ruc`, que las retenciones del reporte del portal guardan en `null`. Ahora, para retenciones emitidas, busca la factura de la misma empresa por tipo, establecimiento, punto y secuencial con `direction = received` y receptor igual al RUC de la empresa (o `null`); el flujo recibido conserva el filtro por emisor y el aislamiento cross-tenant.
+- **Parser de retenciones:** el esquema XML 2.0.0 no trae `identificacionComprador`; el sujeto retenido está en `identificacionSujetoRetenido`. `PackageSriFiscalDocumentParser` lo lee y lo expone como receptor, de modo que las nuevas importaciones guardan `receiver_ruc`. Los XML ya importados requieren `sri:retry-issued-import --refresh` para poblarlo.
+- Pruebas: `SupportingDocumentIssuedTest` y el caso de sujeto retenido en `ComprobanteReaderIntegrationTest`; suite completa en verde (765), PHPStan y Pint limpios.
+
 ### Docs — Plan del Formulario 104 (2026-11-25)
 
 - `docs/02-implementation-plan.md` §7: nueva **F5-07 · Confiabilidad de los agregados** (fase 0 del 104) con §7.1 y **F5-09 · Alcance completo del Formulario 104** con §7.2; F5-08 pasa a «Exportaciones y validación contable». Prioridad **P1.5** añadida en §17 y desviación registrada en §16.
