@@ -57,18 +57,38 @@ final readonly class PersistSriFiscalDocument
                 ->first();
 
             if ($fiscal_document !== null && $fiscal_document->xml_sha256 === $checksum && ! ($force || ($run instanceof SriSyncRun && $run->force))) {
+                $changed = false;
+
                 if ($ridePath !== null && $fiscal_document->ride_path !== $ridePath) {
                     $fiscal_document->ride_path = $ridePath;
-                    if ($run !== null) {
-                        $fiscal_document->sync_run_id = $run->id;
-                    }
-                    $fiscal_document->updated_or_created_at = $now;
-                    $fiscal_document->save();
-
-                    return new SriImportResult($fiscal_document, SriImportOutcome::Updated);
+                    $changed = true;
                 }
 
-                return new SriImportResult($fiscal_document, SriImportOutcome::Skipped);
+                // Un XML idéntico puede corresponder a datos derivados que antes
+                // no se leían (p. ej. el receptor de una retención, que el lector
+                // tomaba de `identificacionComprador`). Reimportar completa esos
+                // campos aunque el checksum no cambie.
+                $receiverRuc = $data->receiverRuc === '' ? null : $data->receiverRuc;
+                $receiverName = $data->receiverName === '' ? null : $data->receiverName;
+
+                if ($receiverRuc !== null && $fiscal_document->receiver_ruc !== $receiverRuc) {
+                    $fiscal_document->receiver_ruc = $receiverRuc;
+                    $fiscal_document->receiver_name = $receiverName;
+                    $changed = true;
+                }
+
+                if (! $changed) {
+                    return new SriImportResult($fiscal_document, SriImportOutcome::Skipped);
+                }
+
+                if ($run !== null) {
+                    $fiscal_document->sync_run_id = $run->id;
+                }
+
+                $fiscal_document->updated_or_created_at = $now;
+                $fiscal_document->save();
+
+                return new SriImportResult($fiscal_document, SriImportOutcome::Updated);
             }
 
             $isNew = $fiscal_document === null;
