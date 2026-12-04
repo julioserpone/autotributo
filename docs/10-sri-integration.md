@@ -599,6 +599,7 @@ sri:import-run {run|public_id}
 |---|---|
 | Clave nueva | `created`, con ítems, impuestos y retenciones |
 | Misma clave y mismo `xml_sha256` | `skipped`, no se escribe nada |
+| Mismo `xml_sha256` pero falta un dato derivado (p. ej. `receiver_ruc`) | `updated`, solo se completa el receptor; los hijos no se tocan |
 | Misma clave y XML distinto | `updated`, los hijos se reemplazan |
 | XML ilegible o no autorizado | Cuenta en `failed`; el run sigue con el resto |
 
@@ -614,6 +615,12 @@ Reglas:
   falló y otros se guardaron, `failed` (`import_failed`) si no se guardó nada.
 - **`ParseSriRun` deja el run en `parsing`**: el veredicto final lo da la
   importación, que es la que sabe cuántos comprobantes quedaron guardados.
+- **Reimportar corrige datos derivados.** Si el XML no cambia pero el parser
+  ahora obtiene un campo que antes no leía, la reimportación lo completa sin
+  reescribir hijos. Es el caso del receptor de una retención
+  (`identificacionSujetoRetenido` en el esquema 2.0.0): para filas históricas
+  basta `sri:retry-issued-import {run} --refresh`; no hay que volver a
+  descargar del portal.
 
 ## 5. Ejecución en cola y lotes (F2-10)
 
