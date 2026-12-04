@@ -10,7 +10,7 @@
 |---|---|---|---|
 | F0 · Descubrimiento | Completado (con pendiente) | 9/9 | Decisiones, ADRs y entorno local · **falta el informe de `F0-05` en `docs/reports/`** |
 | F1 · Núcleo tenant-ready | Completado | 11/11 | F1-11 · Staging efímero en AWS (EC2, Neon, DuckDNS, TLS, deploy, smoke tests) |
-| F2 · Ingesta SRI | Completado | 12/12 + F2-13 + F2-16 | F2-16 · Ingesta de comprobantes emitidos |
+| F2 · Ingesta SRI | Completado | 12/12 + F2-13 + F2-16 | F2-16 · Ingesta de comprobantes emitidos (reimportación completa el receptor de retenciones) |
 | F3 · Motor fiscal + IA | En curso | 7/9 | F3-06 · Riesgos fiscales y hallazgos (#97) |
 | F4 · Frontend | En curso | 8/11 + F4-08b/F4-13 | F4-09 · Vista del Formulario 104 (estructura) |
 | F5 · Declaraciones | En curso | 8/9 + F5-01b | F5-04 · Formulario 102/101 |
@@ -163,6 +163,9 @@
 | #105 | Invitaciones y aceptación en la UI | F4-03c |
 | #106 | Agregados por período (`fiscal_periods`, `period_aggregates`) | F5-01 |
 | #114 | Carga diferida de rutas, Vite y OPcache en desarrollo | Rendimiento |
+| #139 | Documento de sustento de retenciones emitidas | F4-05 |
+| #140 | Manifiesto SRI atribuido a la ejecución del run; ventana XML emitidos a 45 días | F2-05 / F2-10c / F2-16 |
+| #141 | Reimportación completa el receptor de una retención | F2-08 / F2-16 |
 
 ## Fase 5 · Declaraciones
 
@@ -398,3 +401,35 @@ Pruebas nuevas: `tests/Feature/FiscalDocuments/SupportingDocumentIssuedTest.php`
 y el caso de `identificacionSujetoRetenido` en
 `tests/Unit/Sri/ComprobanteReaderIntegrationTest.php`. Suite completa en verde
 (765 tests), PHPStan y Pint limpios.
+
+### Corrección 2026-12-03 — reimportación completa datos derivados (F2-08 / F2-16)
+
+**Síntoma:** tras corregir el parser para leer `identificacionSujetoRetenido`,
+ejecutar `sri:retry-issued-import --refresh` no poblaba `receiver_ruc` en las
+retenciones ya importadas.
+
+**Causa:** `PersistSriFiscalDocument` devolvía `skipped` cuando el
+`xml_sha256` no cambiaba, así que el refresco nunca reescribía la fila aunque
+el parser nuevo sí obtuviera el receptor.
+
+**Corrección:** en esa rama se actualizan `receiver_ruc`/`receiver_name` cuando
+el XML trae un receptor distinto del persistido, sin reescribir ítems,
+impuestos ni retenciones. Si nada cambia, sigue siendo `skipped`. Prueba nueva
+en `tests/Feature/Sri/ImportSriRunTest.php`.
+
+**Verificación en local (run emitido del RUC `1793212211001`):**
+
+```
+Antes:   64 retenciones emitidas con receiver_ruc = null
+Comando: php artisan sri:retry-issued-import 16 --refresh
+Run 19:  found=64 updated=64 failed=0
+Después: 0 retenciones sin receptor
+```
+
+Caso reportado: retención `001-001-000001186` → receptor
+`1793213819001` (THE PROLOGISTICS SAS); sustento `001-001-000000558` →
+receptor `1793212211001` (NEWHOMEDESIGN S.A.S.).
+
+**Progreso del plan:** F2-08 y F2-16 quedan con la reimportación completa;
+F4-05 queda cerrada con el sustento resuelto para retenciones emitidas. Suite
+completa en verde (777 tests), PHPStan y Pint limpios.

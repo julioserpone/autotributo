@@ -13,6 +13,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - `SRI_ISSUED_AUTHORIZATION_WINDOW_DAYS` pasa a **45** días por defecto (config y `.env*.example`), alineado con la ventana de comprobantes recibidos.
 - 11 pruebas nuevas en `tests/Feature/Sri/SriManifestExecutionTest.php`; suite completa en verde (774).
 
+### Fixed — Reimportación completa datos derivados del XML (2026-12-03)
+
+- **`PersistSriFiscalDocument`:** cuando el `xml_sha256` no cambiaba devolvía `skipped`, así que reimportar (`sri:retry-issued-import --refresh`) no aplicaba datos derivados que antes no se leían. Ahora, en esa rama, actualiza `receiver_ruc`/`receiver_name` si el XML trae un receptor distinto, sin reescribir ítems, impuestos ni retenciones; si nada cambia, sigue siendo `skipped`. Verificado en local: el refresco del run emitido del RUC `1793212211001` pasó de 64 retenciones sin receptor a **0** (`found=64`, `updated=64`, `failed=0`). Prueba nueva en `tests/Feature/Sri/ImportSriRunTest.php`.
+
 ### Fixed — Documento de sustento en retenciones emitidas (2026-12-03)
 
 - **Bandeja de comprobantes:** el enlace al documento de sustento de una retención emitida devolvía 404 («El recurso solicitado no existe»). El controlador buscaba el emisor del sustento con `receiver_ruc`, que las retenciones del reporte del portal guardan en `null`. Ahora, para retenciones emitidas, busca la factura de la misma empresa por tipo, establecimiento, punto y secuencial con `direction = received` y receptor igual al RUC de la empresa (o `null`); el flujo recibido conserva el filtro por emisor y el aislamiento cross-tenant.
