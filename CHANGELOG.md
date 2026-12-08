@@ -6,6 +6,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Docs — Formulario 104: manual del contador, errata y matriz de reglas (2026-12-08)
+
+- **Referencia preservada:** `docs/fiscal/form-104/manual-contable-104-referencia.md` conserva el manual técnico contable aportado por el contador, con la advertencia de que usa la numeración anterior a 2024.
+- **Errata:** `errata-contador-104.md` y su PDF corrigen ocho casilleros contra el formulario vigente (5 %, 0 % con derecho, exportaciones, 508/518, 609/620, 801/859/890, 601/602 y 563/564) y dejan cuatro preguntas para el contador.
+- **Matriz de reglas:** `matriz-reglas-104.md` define una fila por casillero con origen (XML, fórmula, criterio, externo, no aplica), dependencias, default y firma, e incluye los pendientes de confirmar contra el XLS vigente.
+- Sin cambios de código ni de cifras fiscales.
+
 ### Fixed — Manifiesto de otra ejecución y run recibido sin documentos (2026-12-03)
 
 - **Causa raíz del run `no_documents`:** el robot escribe el manifiesto del período al terminar cada corrida y **fusiona** `descargas`; una corrida de emitidos que termina después reescribe `generadoEn` y `ejecucion` sin tocar la lista de recibidos. La app comparaba solo `generadoEn` y tomaba ese manifiesto como publicación del run recibido. Nuevo `SriManifestScan` (Data) que atribuye el manifiesto a la ejecución por `ejecucion.run_id` o `event_id`, exige `estado = ok` y descarta `origen = manual`. `ReconcileSriRun`, `S3SriXmlRecovery` y `RecoverSriRunFromS3` lo usan; un manifiesto de otra ejecución ya no completa el período, ni verifica XML, ni se interpreta como «sin comprobantes». Solo aplica a runs recibidos: el flujo emitido no cambia.
