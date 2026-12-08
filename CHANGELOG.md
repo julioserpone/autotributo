@@ -6,11 +6,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
-### Docs — Formulario 104: manual v2, versiones y matriz de reglas (2026-12-08)
+### Docs — Formulario 104: especificación v3, versiones y matriz de reglas (2026-12-08)
 
-- **Manual v2 preservado:** `docs/fiscal/form-104/manual-contable-104-referencia-v2.md` incorpora el eje de versiones (`V2025_02`, `V2024_04`, `V2016`), las vigencias del 5 % (ventas abril-2024, compras febrero-2025), el ruteo XML, el grafo de fórmulas y los campos editables por el contador. La v1 se conserva en `manual-contable-104-referencia.md` solo para trazabilidad.
-- **Errata actualizada:** `errata-contador-104.md` y su PDF marcan los ocho puntos como resueltos por la v2 y dejan cinco preguntas abiertas: fórmula del 615, inclusión del 560 en el 564, composición del 499, signo de 608/610-614 y vigencia de tarifas. El ruteo JSON de la v2 aún no cubre ventas 0 %, exportaciones, compras sin derecho, activos fijos de compra ni importaciones.
-- **Matriz de reglas:** `matriz-reglas-104.md` añade la selección de ruleset por período y corrige 406, 532, 541/542 y las fórmulas de totales; marca como pendientes las contradicciones internas de la v2 (615, 499, 620) antes de codificar.
+- **Especificación v3 preservada:** `docs/fiscal/form-104/especificacion-tecnica-104-v3.md` actualiza el manual y cierra la fórmula del 615 (`MAX(0, 602+605−608)`), el signo de 608/610-614 y la inclusión del 560 en el 564. Mantiene 609/620, 403-408, 508/518, 531/532 y 541/542.
+- **Manual v2:** `manual-contable-104-referencia-v2.md` se conserva por el esqueleto versionado (`V2025_02`, `V2024_04`, `V2016`), el ruteo XML y los campos editables; la v3 no repite ese JSON. La v1 queda como histórica.
+- **Errata actualizada:** `errata-contador-104.md` y su PDF marcan 615 y signos 608/610-614 como resueltos; dejan parciales el 499, la regla 560 (proporcional vs. derecho pleno) y las vigencias 14/13/8. Añaden dos regresiones de la v3: el ruteo del 0 % en 1.2 y la omisión de 406/416.
+- **Matriz de reglas:** `matriz-reglas-104.md` incorpora las fórmulas v3 del 615, 620, 564, 902 y 999, corrige la naturaleza de 607/608, añade la tabla de vigencias de tarifas y la nota de conflicto 406/416. Sigue marcando como pendientes el 499, el 617 y los totales 409/419/509/519/529.
 - Sin cambios de código ni de cifras fiscales.
 
 ### Fixed — Manifiesto de otra ejecución y run recibido sin documentos (2026-12-03)

@@ -6,18 +6,20 @@ Documentación de referencia para la construcción automática del Formulario 10
 
 | Archivo | Rol | Autoridad |
 | :-- | :-- | :-- |
-| `manual-contable-104-referencia-v2.md` | **Manual vigente.** Agrega el eje de versiones (`V2025_02`, `V2024_04`, `V2016`), las vigencias del 5 %, el catálogo de ruteo XML, el grafo de fórmulas y la lista de campos editables. | Referencia principal para el motor versionado. |
+| `especificacion-tecnica-104-v3.md` | **Especificación vigente.** Manual actualizado que cierra la fórmula del 615, el signo de 608/610-614 y la inclusión del 560 en el 564. Mantiene la lógica contable y los campos editables. | Referencia principal para fórmulas y criterio contable. |
+| `manual-contable-104-referencia-v2.md` | Manual con el **esqueleto versionado** (`V2025_02`, `V2024_04`, `V2016`), ruteo XML, grafo de fórmulas y campos editables. La v3 no repite ese JSON. | Referencia para el motor versionado. |
 | `manual-contable-104-referencia.md` | Versión 1 del manual, conservada solo para trazabilidad. Usa la numeración anterior y no debe transcribirse. | Histórica. No usar. |
-| `errata-contador-104.md` / `.pdf` | Estado de las ocho correcciones de numeración: resueltas por la v2 y puntos que siguen abiertos. | Vinculante una vez confirmada. |
-| `matriz-reglas-104.md` | Una fila por casillero con origen (XML, fórmula, criterio, externo, no aplica), dependencias, default y firma. Incluye la selección de versión por período. | Contrato de cálculo para el motor y la UI. |
+| `errata-contador-104.md` / `.pdf` | Estado de las ocho correcciones de numeración y de los cinco puntos abiertos, actualizado contra la v3. | Vinculante una vez confirmada. |
+| `matriz-reglas-104.md` | Una fila por casillero con origen (XML, fórmula, criterio, externo, no aplica), dependencias, default y firma. Incluye la selección de versión por período y las vigencias de tarifas. | Contrato de cálculo para el motor y la UI. |
 
 ## Precedencia
 
 1. Formulario oficial vigente del SRI (Resolución NAC-DGERCGC16-00000210 y guía de llenado).
 2. `errata-contador-104.md` (correcciones acordadas y puntos abiertos).
 3. `matriz-reglas-104.md` (implementación).
-4. `manual-contable-104-referencia-v2.md` (contexto, versiones y criterio contable).
-5. `manual-contable-104-referencia.md` (solo histórica).
+4. `especificacion-tecnica-104-v3.md` (fórmulas y criterio contable actualizados).
+5. `manual-contable-104-referencia-v2.md` (esqueleto versionado y ruteo XML).
+6. `manual-contable-104-referencia.md` (solo histórica).
 
 ## Eje de versiones
 

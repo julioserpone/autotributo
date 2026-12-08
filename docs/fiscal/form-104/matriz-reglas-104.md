@@ -1,6 +1,6 @@
 # Matriz de reglas · Formulario 104 (IVA)
 
-> Base: manual técnico contable v2 (`manual-contable-104-referencia-v2.md`) + formulario vigente del SRI.
+> Base: especificación técnica v3 (`especificacion-tecnica-104-v3.md`) + manual versionado v2 (`manual-contable-104-referencia-v2.md`) + formulario vigente del SRI.
 > Numeración: formulario vigente (609/620, 413/414, 425/435/445, 540/550/560).
 > Los casilleros marcados `?` deben confirmarse contra el XLS vigente antes de implementarse.
 
@@ -16,6 +16,20 @@ El catálogo de casilleros y las fórmulas dependen del período fiscal. El moto
 | `LEGACY_PRE_2016` | — | 2016-05-31 | Pendiente de mapa de casilleros (607/619) |
 
 Regla: la versión se elige por la fecha del período, no por la fecha de presentación. Un ruleset deshabilitado no debe aceptar valores en sus casilleros.
+
+## Vigencias de tarifas
+
+| Tarifa / código | Desde | Hasta | Estado |
+| :-- | :-- | :-- | :-- |
+| 12 % (`2`) | — | 2024-03-31 | Confirmado por la v3 |
+| 15 % (`4`) | 2024-04-01 | vigente | Confirmado por la v3 |
+| 5 % (`5`) ventas | 2024-04-01 | vigente | Confirmado por la v3 |
+| 5 % (`5`) compras | 2025-02-01 | vigente | Confirmado por la v3 |
+| 14 % (`3`) | 2016 | 2016 | Fechas exactas por confirmar |
+| 13 % (`10`) | — | — | Temporal; fechas por confirmar |
+| 8 % (`8`) | — | — | Feriados turísticos; fechas por confirmar |
+
+El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declaración. Un XML de 2023 con código `4` (15 %) es inconsistente aunque el catálogo lo conozca.
 
 ## Códigos de origen
 
@@ -74,7 +88,9 @@ Regla: la versión se elige por la fecha del período, no por la fecha de presen
 | 485 | F | 482 − 484 | — | no |
 | 486 | E ? | Diferimiento / ajuste de ventas a crédito | 0 | sí |
 | 487 | E ? | Diferimiento / ajuste de ventas a crédito | 0 | sí |
-| 499 | F ? | Si no difiere: 429. Si difiere: composición 482-485 por confirmar (v2 propone 482+483+484+485; la matriz anterior usaba 483+484) | — | no |
+| 499 | F ? | Si no difiere: 429. Si difiere: porción exigible del período + cuotas devengadas de meses previos, sin duplicar (v3). Falta fórmula operativa y calendario | — | no |
+
+> **Conflicto v3:** la sección 3.1 omite 406/416, pero el 563 y el 419 los incluyen. La matriz los mantiene hasta que el contador confirme si existen para su caso.
 
 ## Sección 500 · Adquisiciones
 
@@ -123,7 +139,7 @@ Regla: la versión se elige por la fecha del período, no por la fecha de presen
 | 555 | F | 545 − NC (04) | — | no |
 | 560 | X | IVA 5 % de compras locales | — | no |
 | 563 | F | (411+412+415+416+417+418) / 419, 6 decimales HALF_UP | — | no |
-| 564 | F ? | (520+521+523+524+525+526) × 563; confirmar si 560 entra en el factor o va completo | — | no |
+| 564 | F ? | (520+521+523+524+525+526+560) × 563 (v3); el 560 puede ir a derecho pleno según actividad/régimen. Falta la condición objetiva | — | no |
 
 ## Sección 600 · Resumen impositivo
 
@@ -135,19 +151,19 @@ Regla: la versión se elige por la fecha del período, no por la fecha de presen
 | 604 | C/E | Compensación por zonas afectadas | 0 | sí |
 | 605 | E/F | Saldo de 615 de la declaración anterior | 0 confirmado | sí |
 | 606 | E/F | Saldo de 617 de la declaración anterior | 0 confirmado | sí |
-| 607 | E/F | Saldo de 618 de la declaración anterior | 0 | sí |
-| 608 | E/F | Saldo de 619 de la declaración anterior | 0 | sí |
+| 607 | C/E | Compensación de IVA por uso de medios electrónicos | 0 | sí |
+| 608 | C/E | Ajuste por IVA devuelto o rechazado imputable a crédito | 0 | sí |
 | 609 | X | Retenciones de IVA recibidas en el período | — | no |
 | 610 | C/E | Ajuste por IVA devuelto/descontado (medio electrónico) | 0 | sí |
 | 611 | C/E | Ajuste por IVA devuelto/descontado (zonas afectadas) | 0 | sí |
 | 612 | C/E | Ajuste por devoluciones de IVA | 0 | sí |
 | 613 | C/E | Ajuste por retenciones devueltas o rechazadas | 0 | sí |
 | 614 | C/E | Ajuste por otras instituciones del sector público | 0 | sí |
-| 615 | F ? | Crédito no consumido: máx(0, 602 + 605 − 608). La v2 propone restar también 499, pero su escenario 3B lo contradice | — | no |
+| 615 | F | Crédito no consumido: máx(0, 602 + 605 − 608) (fórmula v3, coincide con el escenario 3B) | — | no |
 | 617 | F ? | Retenciones no compensadas: máx(0, 606 + 609 − remanente) | — | no |
 | 618 | F/E | Saldo por compensación con medio electrónico | 0 | sí |
 | 619 | F/E | Saldo por zonas afectadas | 0 | sí |
-| 620 | F ? | 601−603−604−605−606−607−609 + 608 + 610…614, mínimo 0. Signo de 608 y 610-614 por confirmar (la v2 suma 608; la matriz anterior lo restaba) | — | no |
+| 620 | F | máx(0, 601 − 605 − 606 − 609 + 608 − 603 − 604 − 607 + 610…614) (fórmula v3) | — | no |
 | 621 | N | IVA presuntivo (solo ejercicios anteriores a 2013) | 0 (no aplica) | sí |
 | 622 | E ? | IVA pagado y no compensado que se carga al gasto | 0 | sí |
 | 623 | E ? | IVA pagado y no compensado que se carga al gasto | 0 | sí |
@@ -182,11 +198,11 @@ Regla: la versión se elige por la fecha del período, no por la fecha de presen
 | 897 | E | Interés imputado al pago (sustitutivas) | 0 | sí |
 | 898 | E | Impuesto imputado al pago (sustitutivas) | 0 | sí |
 | 899 | E | Multa imputada al pago (sustitutivas) | 0 | sí |
-| 902 | F | 859 − 898 | — | no |
+| 902 | F | máx(0, 859 − 890) (fórmula v3) | — | no |
 | 903 | E | Interés por mora | 0 | sí |
 | 904 | E | Multa | 0 | sí |
 | 907 | E | Total pagado mediante notas de crédito | 0 | sí |
-| 999 | F | 902 + 903 + 904 | — | no |
+| 999 | F | 902 + 897 + 898 (fórmula v3); confirmar el rol de 899/903/904 | — | no |
 
 ## Reglas transversales
 
@@ -196,16 +212,18 @@ Regla: la versión se elige por la fecha del período, no por la fecha de presen
 4. **El 5 % no se agrupa con la tarifa general.** Ventas en 425/435/445 desde abril-2024; compras en 540/550/560 desde febrero-2025. Antes se agrupan en 401/500/520.
 5. **Los códigos 6/7 no son RIMPE.** 431/441 para ventas; 531/532 y 541/542 para compras. 508/518 es solo RIMPE Negocio Popular.
 6. **La retención recibida va en 609; la practicada en 721-731/799.**
-7. **563 y 564 están validados (2026-11-28) en su núcleo.** La única pregunta abierta es si 560 se multiplica por 563; no reabrir el resto sin motivo formal.
+7. **563 y 564 tienen fórmula v3.** El 564 incluye el 560; falta la regla objetiva de derecho pleno vs. proporcional. No reabrir el resto sin motivo formal.
 8. **Toda diferencia entre el valor calculado y el declarado exige motivo** antes de aprobar (F5-06).
 
 ## Pendiente de confirmar contra el XLS vigente
 
-- Cómo entran 425/435/445 en 409/419/429 y 540/550/560 en 509/519/529 (la v2 ya propone fórmulas; falta el XLS).
-- Composición exacta de 482-485 y 499 cuando hay diferimiento.
-- Fórmula exacta de 615 y 617; signo de 608 y 610-614 en 615, 617 y 620.
-- Si el IVA del 5 % de compras (560) se multiplica por 563 en el 564.
-- Vigencia exacta de tarifas (12 %, 14 %, 15 %, 13 %, 8 %) y códigos XML aceptados por período.
+- Corregir en la v3 el ruteo del 0 % (405/415 para con derecho) y la redacción de 6/7 en compras (531/532 y 541/542).
+- Fórmula operativa y calendario del 499 cuando hay diferimiento de ventas a crédito.
+- Condición objetiva para que el 560 vaya a derecho pleno en lugar de multiplicarse por 563.
+- Decisión sobre 406/416: restaurarlos en la sección 3.1 de la v3 o eliminarlos también del 563 y del 419.
+- Fórmula exacta del 617 ("remanente de impuesto debido").
+- Cómo entran 425/435/445 en 409/419/429 y 540/550/560 en 509/519/529.
+- Vigencia exacta de las tarifas 14 %, 13 % y 8 %.
 - Denominación y fórmula exacta de 410/420/430 y 534 (tarifa variable).
 - 434/442/443/444/453/454 (reembolsos y NC por compensar).
 - 486/487, 527, 622-625, 700-702, 802.
