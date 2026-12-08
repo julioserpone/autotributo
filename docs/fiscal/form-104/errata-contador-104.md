@@ -12,7 +12,16 @@
 
 La lógica contable del *Manual técnico contable del Formulario 104* es correcta y se usará tal cual: notas de crédito que restan solo en neto e IVA, notas de débito que suman en bruto y neto, liquidaciones de compra con retención del 100 %, y separación entre retenciones recibidas y practicadas. La aritmética de sus escenarios también cierra.
 
-El manual, sin embargo, describe la **numeración anterior** del formulario y las tarifas anteriores a abril de 2024. Por eso necesitamos corregir ocho números de casillero: si se transcriben literales al portal del SRI, las cifras caen en campos equivocados aunque el total cuadre.
+El manual, sin embargo, mezcla versiones del formulario. No es que toda la numeración sea “anterior a 2024”: hay cuatro causas distintas.
+
+| Causa | Puntos | Explicación |
+| :-- | :-- | :-- |
+| **Campos nuevos** | 1 | El bloque del 5 % no existía cuando se fijó la regla: 425/435/445 en ventas (abril-2024) y 540/550/560 en compras (febrero-2025). Antes se agrupaba en 401/500/520. |
+| **Numeración anterior a 2016** | 5, 6 | La sección 600 del manual (607 retenciones, 619 subtotal, 801 = 699+799, 859 = pago previo) no coincide con la resolución de 2016 que el propio manual cita: ese formulario ya usaba 609, 620 y la cadena 859/890/902. |
+| **Desplazamiento de bloque** | 2, 3, 4 | El manual colapsa las seis filas de ventas 0 % y exportaciones en cuatro: pone el 0 % con derecho en 404/414 (que es 405/415), corre las exportaciones a 405/406 (que son 407/408) y mezcla 508/518 (RIMPE) con no objeto/exentas (531/532 y 541/542). Eso no corresponde a ninguna versión oficial. |
+| **Simplificación de fórmula** | 7, 8 | 601 se explica como 429−564 (oficial: 499−564) y 564 como (520+521)×563 (oficial: incluye 523-526). El ejemplo del 563 usa 414/415/416 en lugar de 415/416/417/418. Son equivalentes solo si no hay diferimiento ni importaciones. |
+
+Por eso necesitamos corregir ocho números. Si se transcriben literales, unas cifras quedan en campos equivocados y otras cambian el impuesto: el 0 % con derecho entra en el factor 563 y, por tanto, en el crédito 564.
 
 ## 1. Correcciones
 
