@@ -6,16 +6,31 @@ Documentación de referencia para la construcción automática del Formulario 10
 
 | Archivo | Rol | Autoridad |
 | :-- | :-- | :-- |
-| `manual-contable-104-referencia.md` | Manual técnico contable aportado por el contador. Describe la lógica de negocio, los perfiles de contribuyente y los escenarios numéricos. | Referencia. Usa la numeración anterior a 2024; no se transcribe literal. |
-| `errata-contador-104.md` / `.pdf` | Ocho correcciones de numeración contra el formulario vigente, listas para revisión del contador. | Vinculante una vez confirmada. |
-| `matriz-reglas-104.md` | Una fila por casillero con origen (XML, fórmula, criterio, externo, no aplica), dependencias, default y firma. | Contrato de cálculo para el motor y la UI. |
+| `manual-contable-104-referencia-v2.md` | **Manual vigente.** Agrega el eje de versiones (`V2025_02`, `V2024_04`, `V2016`), las vigencias del 5 %, el catálogo de ruteo XML, el grafo de fórmulas y la lista de campos editables. | Referencia principal para el motor versionado. |
+| `manual-contable-104-referencia.md` | Versión 1 del manual, conservada solo para trazabilidad. Usa la numeración anterior y no debe transcribirse. | Histórica. No usar. |
+| `errata-contador-104.md` / `.pdf` | Estado de las ocho correcciones de numeración: resueltas por la v2 y puntos que siguen abiertos. | Vinculante una vez confirmada. |
+| `matriz-reglas-104.md` | Una fila por casillero con origen (XML, fórmula, criterio, externo, no aplica), dependencias, default y firma. Incluye la selección de versión por período. | Contrato de cálculo para el motor y la UI. |
 
 ## Precedencia
 
 1. Formulario oficial vigente del SRI (Resolución NAC-DGERCGC16-00000210 y guía de llenado).
-2. `errata-contador-104.md` (correcciones acordadas).
+2. `errata-contador-104.md` (correcciones acordadas y puntos abiertos).
 3. `matriz-reglas-104.md` (implementación).
-4. `manual-contable-104-referencia.md` (contexto y criterio contable).
+4. `manual-contable-104-referencia-v2.md` (contexto, versiones y criterio contable).
+5. `manual-contable-104-referencia.md` (solo histórica).
+
+## Eje de versiones
+
+El motor no debe tener una sola estructura de casilleros. Debe resolver el ruleset por período:
+
+| Ruleset | Desde | Hasta | Particularidad |
+| :-- | :-- | :-- | :-- |
+| `FORM_104_V2025_02_CURRENT` | 2025-02-01 | vigente | 5 % en ventas (`425/435/445`) y compras (`540/550/560`) |
+| `FORM_104_V2024_04_TO_2025_01` | 2024-04-01 | 2025-01-31 | 5 % solo en ventas; compras al 5 % se agrupan en `500/510/520` |
+| `FORM_104_V2016_NAC_0210_PRE_5PCT` | 2016-06-01 | 2024-03-31 | Sin bloques diferenciados de 5 % |
+| `LEGACY_PRE_2016` | — | 2016-05-31 | Mencionado en el manual; aún sin mapa de casilleros |
+
+La versión se selecciona por la fecha del período fiscal, no por la fecha de la declaración. Los campos de criterio contable se confirman por declaración; nunca se rellenan con cero tácito.
 
 ## Reglas transversales
 

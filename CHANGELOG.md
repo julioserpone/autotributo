@@ -6,11 +6,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
-### Docs — Formulario 104: manual del contador, errata y matriz de reglas (2026-12-08)
+### Docs — Formulario 104: manual v2, versiones y matriz de reglas (2026-12-08)
 
-- **Referencia preservada:** `docs/fiscal/form-104/manual-contable-104-referencia.md` conserva el manual técnico contable aportado por el contador, con la advertencia de que usa la numeración anterior a 2024.
-- **Errata:** `errata-contador-104.md` y su PDF corrigen ocho casilleros contra el formulario vigente (5 %, 0 % con derecho, exportaciones, 508/518, 609/620, 801/859/890, 601/602 y 563/564) y dejan cuatro preguntas para el contador.
-- **Matriz de reglas:** `matriz-reglas-104.md` define una fila por casillero con origen (XML, fórmula, criterio, externo, no aplica), dependencias, default y firma, e incluye los pendientes de confirmar contra el XLS vigente.
+- **Manual v2 preservado:** `docs/fiscal/form-104/manual-contable-104-referencia-v2.md` incorpora el eje de versiones (`V2025_02`, `V2024_04`, `V2016`), las vigencias del 5 % (ventas abril-2024, compras febrero-2025), el ruteo XML, el grafo de fórmulas y los campos editables por el contador. La v1 se conserva en `manual-contable-104-referencia.md` solo para trazabilidad.
+- **Errata actualizada:** `errata-contador-104.md` y su PDF marcan los ocho puntos como resueltos por la v2 y dejan cinco preguntas abiertas: fórmula del 615, inclusión del 560 en el 564, composición del 499, signo de 608/610-614 y vigencia de tarifas. El ruteo JSON de la v2 aún no cubre ventas 0 %, exportaciones, compras sin derecho, activos fijos de compra ni importaciones.
+- **Matriz de reglas:** `matriz-reglas-104.md` añade la selección de ruleset por período y corrige 406, 532, 541/542 y las fórmulas de totales; marca como pendientes las contradicciones internas de la v2 (615, 499, 620) antes de codificar.
 - Sin cambios de código ni de cifras fiscales.
 
 ### Fixed — Manifiesto de otra ejecución y run recibido sin documentos (2026-12-03)

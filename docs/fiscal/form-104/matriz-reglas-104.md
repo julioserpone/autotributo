@@ -1,8 +1,21 @@
 # Matriz de reglas · Formulario 104 (IVA)
 
-> Base: manual técnico contable del contador + formulario vigente del SRI.
+> Base: manual técnico contable v2 (`manual-contable-104-referencia-v2.md`) + formulario vigente del SRI.
 > Numeración: formulario vigente (609/620, 413/414, 425/435/445, 540/550/560).
 > Los casilleros marcados `?` deben confirmarse contra el XLS vigente antes de implementarse.
+
+## Versiones del formulario
+
+El catálogo de casilleros y las fórmulas dependen del período fiscal. El motor resuelve el ruleset antes de calcular:
+
+| Ruleset | Desde | Hasta | Cambio |
+| :-- | :-- | :-- | :-- |
+| `FORM_104_V2025_02_CURRENT` | 2025-02-01 | vigente | Ventas 5 % en 425/435/445; compras 5 % en 540/550/560 |
+| `FORM_104_V2024_04_TO_2025_01` | 2024-04-01 | 2025-01-31 | Ventas 5 % en 425/435/445; compras 5 % agrupadas en 500/510/520 |
+| `FORM_104_V2016_NAC_0210_PRE_5PCT` | 2016-06-01 | 2024-03-31 | Sin bloques 425/435/445 ni 540/550/560 |
+| `LEGACY_PRE_2016` | — | 2016-05-31 | Pendiente de mapa de casilleros (607/619) |
+
+Regla: la versión se elige por la fecha del período, no por la fecha de presentación. Un ruleset deshabilitado no debe aceptar valores en sus casilleros.
 
 ## Códigos de origen
 
@@ -22,27 +35,27 @@
 | 401 | X | Base IVA tarifa ≠ 0 de facturas (01) y ND (05) emitidas, sin activo fijo | todo no activo fijo | no |
 | 402 | C | Reclasificación de facturas de activo fijo gravadas | 0 | sí |
 | 403 | C | Ventas locales 0 % sin derecho a crédito | 0 % sin derecho | sí |
-| 404 | C | Ventas de activo fijo 0 % sin derecho | 0 | sí |
+| 404 | C | Ventas de activos fijos y otros 0 % sin derecho | 0 | sí |
 | 405 | C | Ventas locales 0 % con derecho a crédito | ninguna | sí |
-| 406 | C | Ventas de activo fijo 0 % con derecho | 0 | sí |
+| 406 | C | Transferencias de bienes o servicios 0 % con derecho (casos especiales/paquetes) | 0 | sí |
 | 407 | C | Exportaciones de bienes | 0 (no exporta) | sí |
 | 408 | C | Exportaciones de servicios | 0 (no exporta) | sí |
-| 409 | F | 401+402+403+404+405+406+407+408 (+425 ?) | — | no |
+| 409 | F ? | 401+402+403+404+405+406+407+408+425+431 (fórmula v2; confirmar contra XLS) | — | no |
 | 411 | F | 401 − NC (04) tarifa ≠ 0 | — | no |
 | 412 | F | 402 − NC (04) de activo fijo | — | no |
 | 413 | F | 403 − NC (04) 0 % sin derecho | — | no |
 | 414 | F | 404 − NC (04) activo fijo 0 % sin derecho | — | no |
 | 415 | F | 405 − NC (04) 0 % con derecho | — | no |
-| 416 | F | 406 − NC (04) activo fijo 0 % con derecho | — | no |
+| 416 | F | 406 − NC (04) transferencias 0 % con derecho | — | no |
 | 417 | F | 407 − NC (04) exportaciones de bienes | — | no |
 | 418 | F | 408 − NC (04) exportaciones de servicios | — | no |
-| 419 | F | 411+412+413+414+415+416+417+418 (+435 ?) | — | no |
+| 419 | F ? | 411+412+413+414+415+416+417+418+435+441 (fórmula v2; confirmar contra XLS) | — | no |
 | 421 | X/F | IVA de 01+05 − IVA de NC (04) tarifa ≠ 0 | — | no |
 | 422 | F | IVA de ventas de activo fijo (o 412 × tarifa) | — | no |
 | 423 | F | Ajuste a pagar por NC con tarifa menor | — | no |
 | 424 | F | Ajuste a favor por NC con tarifa mayor | — | no |
 | 425 | X | Base 5 % de ventas locales (materiales de construcción) | 0 (no 5 %) | sí |
-| 429 | F | 421+422+423−424 (+445 ?) | — | no |
+| 429 | F ? | 421+422+445 (+423/424 según v2; confirmar) | — | no |
 | 431 | X | Base de comprobantes emitidos con código 6/7 | — | no |
 | 434 | E | Ingresos por reembolso como intermediario (bruto) | 0 | sí |
 | 435 | F | 425 − NC (04) 5 % | — | no |
@@ -61,7 +74,7 @@
 | 485 | F | 482 − 484 | — | no |
 | 486 | E ? | Diferimiento / ajuste de ventas a crédito | 0 | sí |
 | 487 | E ? | Diferimiento / ajuste de ventas a crédito | 0 | sí |
-| 499 | F | 483 + 484 | — | no |
+| 499 | F ? | Si no difiere: 429. Si difiere: composición 482-485 por confirmar (v2 propone 482+483+484+485; la matriz anterior usaba 483+484) | — | no |
 
 ## Sección 500 · Adquisiciones
 
@@ -76,7 +89,7 @@
 | 506 | E | Importación 0 % | 0 | sí |
 | 507 | X | Base 0 % (incluye activo fijo) | — | no |
 | 508 | X | Nota de venta (02) de RIMPE Negocio Popular | 0 (no RIMPE) | no |
-| 509 | F | 500+501+502+503+504+505+506+507+508 (+540 ?) | — | no |
+| 509 | F ? | 500+501+502+503+504+505+506+507+508 (+540 y no objeto/exentas según XLS) | — | no |
 | 510 | F | 500 − NC (04) | — | no |
 | 511 | F | 501 − NC (04) | — | no |
 | 512 | F | 502 − NC (04) | — | no |
@@ -86,7 +99,7 @@
 | 516 | F | 506 − NC (04) | — | no |
 | 517 | F | 507 − NC (04) | — | no |
 | 518 | F | 508 − NC (02) | — | no |
-| 519 | F | Total neto (510…518 + 550 ?) | — | no |
+| 519 | F ? | Total neto (510…518 + 550; confirmar no objeto/exentas) | — | no |
 | 520 | X/F | IVA ≠ 0 con derecho − IVA de NC (04) | — | no |
 | 521 | F | IVA de activo fijo con derecho | — | no |
 | 522 | C/F | IVA de compras sin derecho | — | no |
@@ -94,14 +107,14 @@
 | 524 | F | IVA de importación de bienes | — | no |
 | 525 | F | IVA de importación de activo fijo | — | no |
 | 526 | F | Ajuste por NC con distinta tarifa | — | no |
-| 529 | F | 520+521+522+523+524+525+526 (+560 ?) | — | no |
+| 529 | F ? | 520+521+522+523+524+525+526+560 (fórmula v2; confirmar contra XLS) | — | no |
 | 531 | C/E | Adquisiciones no objeto de IVA (bruto) | 0 | sí |
-| 532 | C/E | Adquisiciones exentas (bruto) | 0 | sí |
+| 532 | F | 531 − NC (04) no objeto (neto) | — | no |
 | 534 | E ? | Adquisiciones tarifa variable | 0 | sí |
 | 535 | E | Reembolsos como intermediario (bruto) | 0 | sí |
 | 540 | X | Base 5 % de compras locales | 0 (no 5 %) | sí |
-| 541 | F | 531 − NC (04) | — | no |
-| 542 | F | 532 − NC (04) | — | no |
+| 541 | C/E | Adquisiciones exentas de IVA (bruto) | 0 | sí |
+| 542 | F | 541 − NC (04) exentas (neto) | — | no |
 | 543 | E | NC 0 % por compensar próximo mes | 0 | sí |
 | 544 | E | NC tarifa ≠ 0 por compensar próximo mes | 0 | sí |
 | 545 | F | 535 − NC (04) | — | no |
@@ -110,7 +123,7 @@
 | 555 | F | 545 − NC (04) | — | no |
 | 560 | X | IVA 5 % de compras locales | — | no |
 | 563 | F | (411+412+415+416+417+418) / 419, 6 decimales HALF_UP | — | no |
-| 564 | F | (520+521+523+524+525+526) × 563 | — | no |
+| 564 | F ? | (520+521+523+524+525+526) × 563; confirmar si 560 entra en el factor o va completo | — | no |
 
 ## Sección 600 · Resumen impositivo
 
@@ -130,11 +143,11 @@
 | 612 | C/E | Ajuste por devoluciones de IVA | 0 | sí |
 | 613 | C/E | Ajuste por retenciones devueltas o rechazadas | 0 | sí |
 | 614 | C/E | Ajuste por otras instituciones del sector público | 0 | sí |
-| 615 | F ? | Crédito no consumido de adquisiciones: máx(0, 605 + 602 − 601) | — | no |
+| 615 | F ? | Crédito no consumido: máx(0, 602 + 605 − 608). La v2 propone restar también 499, pero su escenario 3B lo contradice | — | no |
 | 617 | F ? | Retenciones no compensadas: máx(0, 606 + 609 − remanente) | — | no |
 | 618 | F/E | Saldo por compensación con medio electrónico | 0 | sí |
 | 619 | F/E | Saldo por zonas afectadas | 0 | sí |
-| 620 | F ? | 601−603−604−605−606−607−608−609+610+611+612+613+614, mínimo 0 | — | no |
+| 620 | F ? | 601−603−604−605−606−607−609 + 608 + 610…614, mínimo 0. Signo de 608 y 610-614 por confirmar (la v2 suma 608; la matriz anterior lo restaba) | — | no |
 | 621 | N | IVA presuntivo (solo ejercicios anteriores a 2013) | 0 (no aplica) | sí |
 | 622 | E ? | IVA pagado y no compensado que se carga al gasto | 0 | sí |
 | 623 | E ? | IVA pagado y no compensado que se carga al gasto | 0 | sí |
@@ -180,17 +193,21 @@
 1. **Un campo, una regla.** `catalogs:validate` debe fallar si un casillero oficial no tiene exactamente una fila en esta matriz.
 2. **Nunca un cero por defecto.** `E` bloquea la aprobación; `N` exige confirmación explícita de "no aplica".
 3. **La NC no resta del bruto.** Solo reduce neto e IVA. La ND suma en bruto y neto.
-4. **El 5 % no se agrupa con la tarifa general.** 425/435/445 y 540/550/560 desde abril-2024.
+4. **El 5 % no se agrupa con la tarifa general.** Ventas en 425/435/445 desde abril-2024; compras en 540/550/560 desde febrero-2025. Antes se agrupan en 401/500/520.
 5. **Los códigos 6/7 no son RIMPE.** 431/441 para ventas; 531/532 y 541/542 para compras. 508/518 es solo RIMPE Negocio Popular.
 6. **La retención recibida va en 609; la practicada en 721-731/799.**
-7. **563 y 564 ya están validados (2026-11-28).** No reabrir sin motivo formal.
+7. **563 y 564 están validados (2026-11-28) en su núcleo.** La única pregunta abierta es si 560 se multiplica por 563; no reabrir el resto sin motivo formal.
 8. **Toda diferencia entre el valor calculado y el declarado exige motivo** antes de aprobar (F5-06).
 
 ## Pendiente de confirmar contra el XLS vigente
 
-- Cómo entran 425/435/445 en 409/419/429 y 540/550/560 en 509/519/529.
+- Cómo entran 425/435/445 en 409/419/429 y 540/550/560 en 509/519/529 (la v2 ya propone fórmulas; falta el XLS).
+- Composición exacta de 482-485 y 499 cuando hay diferimiento.
+- Fórmula exacta de 615 y 617; signo de 608 y 610-614 en 615, 617 y 620.
+- Si el IVA del 5 % de compras (560) se multiplica por 563 en el 564.
+- Vigencia exacta de tarifas (12 %, 14 %, 15 %, 13 %, 8 %) y códigos XML aceptados por período.
 - Denominación y fórmula exacta de 410/420/430 y 534 (tarifa variable).
 - 434/442/443/444/453/454 (reembolsos y NC por compensar).
 - 486/487, 527, 622-625, 700-702, 802.
-- Fórmulas exactas de 615, 617 y 620 (arrastre y absorción).
+- Mapa de casilleros de `LEGACY_PRE_2016` (607/619) si se soportan declaraciones anteriores a 2016.
 - Periodicidad semestral y habilitación de bloques por perfil (RIMPE Emprendedor / Negocio Popular).

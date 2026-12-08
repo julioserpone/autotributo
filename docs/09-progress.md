@@ -436,7 +436,7 @@ completa en verde (777 tests), PHPStan y Pint limpios.
 
 ## Revisión 2026-12-08 — documentación contable del Formulario 104
 
-- **Manual del contador:** `docs/fiscal/form-104/manual-contable-104-referencia.md` preserva el documento aportado. Se trata como referencia, no como especificación: usa la numeración anterior a 2017 y las tarifas anteriores a abril de 2024.
-- **Errata:** `errata-contador-104.md` (+ PDF) corrige ocho casilleros contra el formulario vigente (5 %, 0 % con derecho, exportaciones, 508/518, 609/620, 801/859/890, 601/602 y 563/564) y deja cuatro preguntas para el contador.
-- **Matriz de reglas:** `matriz-reglas-104.md` clasifica cada casillero como XML, fórmula, criterio, externo o no aplica, con dependencias, default y firma. Es el contrato de cálculo de la entrega 1 del 104.
-- **Estado:** documentación lista; F5-09 sigue pendiente de confirmación contable y de implementación. Sin cambios de código ni de cifras fiscales.
+- **Manual v2:** `docs/fiscal/form-104/manual-contable-104-referencia-v2.md` es la referencia vigente. Agrega el eje de versiones (`V2025_02`, `V2024_04`, `V2016`), las vigencias del 5 % (ventas abril-2024, compras febrero-2025), el ruteo XML, el grafo de fórmulas y la lista de campos editables. La v1 queda como histórica.
+- **Errata:** `errata-contador-104.md` (+ PDF) marca los ocho puntos como resueltos por la v2 y deja cinco preguntas abiertas: fórmula del 615, inclusión del 560 en el 564, composición del 499, signo de 608/610-614 y vigencia de tarifas.
+- **Matriz de reglas:** `matriz-reglas-104.md` añade la selección de ruleset por período, corrige 406, 532 y 541/542, y marca las contradicciones internas de la v2 (615, 499, 620) antes de codificar. Es el contrato de cálculo de la entrega 1 del 104.
+- **Estado:** la v2 resuelve la numeración, pero el motor aún no se implementa. F5-09 sigue pendiente de confirmación contable y de los cinco puntos abiertos. Sin cambios de código ni de cifras fiscales.
