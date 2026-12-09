@@ -404,7 +404,7 @@ Este bloque es la referencia normativa del cálculo; el código debe implementar
     "484": "sum(rate * cash_base(rate))",
     "485": "max(0, 482 - 484)",
     "499": "483 + 484",
-    "563": "419 > 0 ? min(1.000000, max(0.000000, round((411 + 412 + 415 + 416 + 417 + 418) / 419, 6))) : 0.000000",
+    "563": "419 > 0 ? min(1.000000, max(0.000000, round((411 + 412 + 415 + 416 + 417 + 418 + 420) / 419, 6))) : 0.000000",
     "564": "(563 == 1.000000 || full_credit_560) ? round(((520 + 521 + 523 + 524 + 525 + 526) * 563) + 560, 2) : round((520 + 521 + 523 + 524 + 525 + 526 + 560) * 563, 2)",
     "601": "max(0.00, round(499 - 564, 2))",
     "602": "max(0.00, round(564 - 499, 2))",
@@ -452,13 +452,25 @@ Este bloque es la referencia normativa del cálculo; el código debe implementar
 
 ## **6.2 Puntos que requieren firma del contador**
 
+**Nota de control:** la fórmula de 563 varía en documentos internos y no existe aquí copia de la guía/XLS oficial del período que permita certificar el campo 420. No se debe presentar como fórmula firmada. Mantener 563 no disponible hasta comparar su numerador con la fuente primaria oficial vigente y registrar el resultado de la prueba independiente.
+
+> **Directiva del contador (2026-12-09).** Se admite la lectura de la v4: el numerador del 563 incluye el campo 420 (ventas netas con tarifa variable o reducida por decreto que dan derecho a crédito). El 420 **no** entra en el 419 porque no es una operación adicional; es una porción de la base neta que ya está en el denominador. El campo se expone como dato manual del borrador y el factor **no se estima**: con la clasificación de naturaleza IVA pendiente, cualquier factor parcial tendería a 1,000000 y sobreestimaría el 564. El 563 se muestra como pendiente con su fórmula y se confirma por override al cerrar la declaración.
+
+> **Directiva del contador (2026-12-09) — tarifa 15 %.** El 15 % (código 4) es una sola franja continua desde 2024-04-01 hasta hoy, confirmada para 2026 por la Circular NAC-DGECCGC25-00006; no se abre fila adicional. El código 10 (13 %) cierra el 2024-03-31 como tarifa base legal no efectiva; cualquier fila posterior del código 10 se conserva solo como nota de control técnica y un comprobante que lo traiga se marca para revisión.
+
+**Estado de las 5 decisiones (Directiva del contador 2026-12-09):** (1) `full_credit_560` — cerrada, se interpreta como parámetro de contribuyente con contabilidad separada y se confirma por declaración; (2) diferimiento 480–499 — cerrada, sin diferimiento `483 = 485 = 0`, `484 = 429` y `499 = 429`, y con diferimiento se usa la base de contado por tarifa; (3) total 409/419 — cerrada, el bloque 5 % entra y 431/441 queda fuera; (4) 8 % turismo — abierta por período, se administra con el calendario de decretos; (5) remanente 617 — cerrada con la fórmula de la tabla. Las decisiones cerradas no requieren nueva firma, solo su registro en cada declaración cuando el contribuyente use la excepción.
+
+> **Directiva del contador (2026-12-09).** Se admite la lectura de la v4: el numerador del 563 incluye el campo 420 (ventas netas con tarifa variable o reducida por decreto que dan derecho a crédito). El 420 **no** entra en el 419 porque no es una operación adicional; es una porción de la base neta que ya está en el denominador. El campo se expone como dato manual del borrador y el factor **no se estima**: con la clasificación de naturaleza IVA pendiente, cualquier factor parcial tendería a 1,000000 y sobreestimaría el 564. El 563 se muestra `pending` con su fórmula y se confirma por override al cerrar la declaración.
+
+> **Directiva del contador (2026-12-09) — tarifa 15 %.** El 15 % (código 4) es una sola franja continua desde 2024-04-01 hasta hoy, confirmada para 2026 por la Circular NAC-DGECCGC25-00006; no se abre fila adicional. El código 10 (13 %) cierra el 2024-03-31 como tarifa base legal no efectiva; cualquier fila posterior del código 10 se conserva solo como nota de control técnica y un comprobante que lo traiga se marca para revisión.
+
 | # | Punto | Qué se firma | Efecto si no se firma |
 | :-- | :-- | :-- | :-- |
 | 1 | 5 % con derecho pleno | Criterio de contabilidad separada / centros de costo exclusivos (`full_credit_560`) | El 560 se prorratea siempre por 563 |
 | 2 | Diferimiento 480–499 | Si aplica Art. 67 LRTI y la base de contado por tarifa | 484 se estima y se marca como estimación |
 | 3 | Total 409/419 | Si el bloque 5 % entra en el total y si 431/441 queda fuera | 409/419 se muestran como provisionales |
 | 4 | 8 % turismo | Decretos y fechas que aplican a los períodos declarados | Los comprobantes al 8 % se marcan para revisión |
-| 5 | 617 | Fórmula del remanente de retenciones | 617 queda como pendiente, no como cero |
+| 5 | 617 | Fórmula del remanente de retenciones: `617 = max(0, 606 + 609 − max(0, 601 − 605))`. Se confirma como la interpretación vigente: el remanente de retenciones solo existe si las retenciones disponibles superan lo que no absorbió el crédito del mes anterior. | 617 queda como pendiente, no como cero |
 
 ## **6.3 Captura de 480/481 y confirmación de casilleros**
 

@@ -23,8 +23,8 @@ Regla: la versión se elige por la fecha del período, no por la fecha de presen
 | :-- | :-- | :-- | :-- |
 | 12 % (`2`) | 2017-06-01 | 2024-03-31 | Confirmado por la v4 |
 | 14 % (`3`) | 2016-06-01 | 2017-05-31 | Confirmado por la v4 |
-| 15 % (`4`) | 2024-04-01 | vigente | Confirmado por la v4 (Decreto Ejecutivo 198; vigente en 2026) |
-| 13 % (`10`) | — | 2024-03-31 | Base legal no efectiva: el Decreto 198 fijó 15 % desde 2024-04-01 |
+| 15 % (`4`) | 2024-04-01 | vigente (abierta) | Confirmado por la v4 (Decreto Ejecutivo 198) y por la Circular SRI NAC-DGECCGC25-00006: una sola franja continua, sin corte en 2025 ni fila aparte para 2026 |
+| 13 % (`10`) | — | 2024-03-31 | Base legal no efectiva: el Decreto 198 fijó 15 % desde el mismo 2024-04-01. Filas posteriores del código `10` se conservan solo como nota de control técnica y nunca mandan sobre la tarifa del ruleset (Directiva del contador 2026-12-09) |
 | 5 % (`5`) ventas | 2024-04-01 | vigente | Confirmado por la v4 |
 | 5 % (`5`) compras | 2025-02-01 | vigente | Confirmado por la v4 |
 | 8 % (`8`) | por decreto | por decreto | Ventana de feriado turístico; requiere calendario, no rango |
