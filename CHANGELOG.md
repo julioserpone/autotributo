@@ -6,6 +6,15 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Docs — Directiva del contador y guía de las 9 etapas de Validación contable (2026-12-09)
+- **Directiva del contador (sección nueva en `docs/fiscal-signoff.md`):** el 15 % (código 4) es una sola franja continua desde 2024-04-01, confirmada para 2026 por la Circular NAC-DGECCGC25-00006; el código 10 (13 %) no es tarifa efectiva y solo queda como nota de control. `563 = (411 + 412 + 415 + 416 + 417 + 418 + 420) / 419` (el 420 no se suma al 419). 409/419 incluyen el bloque 5 % y excluyen 431/441. 617 con la fórmula de la tabla. Activos fijos sin deducción inmediata. Las 5 decisiones de firma de la v4 quedan cerradas, salvo el calendario de decretos del 8 %.
+- **Catálogos:** se consolida el 15 % en una sola fila abierta desde 2024-04-01 (las filas con la misma clave van por orden natural, el duplicado ganaba la resolución por fecha), se retira la validación de ventanas fijas de `ValidateFiscalCatalogs` y las retenciones se agrupan por tabla para no reportar solapamientos entre publicaciones. `iva-2020-09` se reingresa por naturaleza del pago (721-731) con la Resolución NAC-DGERCGC20-00000061 como fuente.
+- **Agregados:** `ComputePeriodAggregates` resuelve la tarifa por **fecha de emisión** de cada comprobante y el catálogo manda sobre la tarifa del XML; una discordancia se marca como código desconocido.
+- **Borrador 104:** el campo 420 se expone como dato manual (118 líneas) y el 563 deja de ser `unavailable`: se muestra pendiente con su fórmula, sin estimarse hasta clasificar la naturaleza IVA.
+- **API de validación contable:** toda decisión exige observaciones (422 sin comentario); una etapa inexistente responde 404 antes de validar el cuerpo. Versiones de etapa actualizadas: `iva-and-retention-catalogs` v4, `expense-categories` v3, `form104-proportionality` v4, `form104-official-lines` v4, `period-aggregate-rate-resolution` v5, `form104-complete-scope` v5, `ats-iva-nature-mapping` v3, `ats-retention-mapping` v3.
+- **UI:** la guía de las nueve etapas se reescribió con lo que ya está resuelto y lo que queda por declaración; la tarjeta muestra «Evidencia que debes revisar» con el texto de cada etapa, el campo de observaciones es obligatorio para OK y para solicitar cambios, y el visor de código queda junto a «Qué debo revisar».
+- Tests: `FiscalCatalogTest`, `FiscalSignoffApiTest`, `Form104DraftApiTest` y `FiscalSignoffsPage.spec` actualizados. Pint, PHPStan, Pest y `npm run lint`/`typecheck` en verde.
+
 ### Docs — Cierre del fiscal sign-off y rectificación de catálogos (2026-12-09)
 
 - `docs/fiscal-signoff.md`: todas las premisas pendientes del registro resueltas en acta de revisión fiscal (Formulario 102/103/104, catálogos, tarifas IVA, topes de gastos personales, proporcionalidad, riesgos, casilleros oficiales F4-09, agregados F5-07, alcance F5-09, borrador 104, manual contable y especificaciones técnicas v2-v4); cada ítem con diferencia 0,00 o criterio documentado, y las 5 decisiones de firma de la especificación técnica v4 registradas como abiertas por contribuyente y período.

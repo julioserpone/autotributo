@@ -456,3 +456,13 @@ completa en verde (777 tests), PHPStan y Pint limpios.
 - **UI:** botón de confirmación por casillero y diálogo de cifra + motivo; el estado «Confirmado» reemplaza al cálculo. El formulario no ofrece edición cuando el período está cerrado.
 - **OpenAPI y modelo de datos:** `docs/openapi.json` regenerado; `docs/03-data-model.md` documenta las dos tablas nuevas y la dimensión de pago.
 - **Validación:** `make check` verde (806 tests) y typecheck/ESLint/Vitest del 104 en verde. Persisten sin firma el diferimiento 480–499, el criterio de `full_credit_560`, el calendario del 8 %, la fórmula 409/419 y el 617.
+
+## Revisión 2026-12-09 — Directiva del contador y Validación contable
+
+- **Tarifa general de IVA:** el 15 % (código 4) queda en una sola franja abierta desde 2024-04-01, confirmada para 2026 por la Circular NAC-DGECCGC25-00006. El código 10 (13 %) cierra el 2024-03-31 y cualquier fila posterior se conserva como nota de control técnica que se marca para revisión. `ValidateFiscalCatalogs` ya no exige ventanas fijas 2025/2026.
+- **Retención de IVA:** la tabla `iva-2020-09` se reingresa por naturaleza del pago (10 %, 20 %, 30 %, 50 %, 70 % y 100 % → 721-731) con la Resolución NAC-DGERCGC20-00000061 como fuente; el validador agrupa las retenciones por tabla para no reportar solapamientos entre publicaciones.
+- **Agregados del 104:** la tarifa se resuelve con el catálogo vigente en la fecha de emisión de cada comprobante y el catálogo manda sobre la tarifa del XML; una tarifa discordante o un código fuera de ventana se marca como código desconocido.
+- **Borrador del 104:** el campo 420 se expone como dato manual (118 líneas con 117 casilleros del catálogo); el 563 deja de ser `unavailable` y se muestra pendiente con su fórmula, sin estimarse hasta clasificar la naturaleza IVA. La fórmula queda `(411 + 412 + 415 + 416 + 417 + 418 + 420) / 419`.
+- **Categorías:** los activos fijos dejan de marcarse como gasto deducible inmediato (propiedades, planta y equipo; deducción por depreciación).
+- **Validación contable:** toda decisión exige observaciones con fuente y conciliación (422 sin comentario); una etapa inexistente responde 404 antes de validar el cuerpo. Las nueve etapas suben de versión y la guía de la UI explica lo resuelto y lo que queda por declaración.
+- **Validación:** Pint, PHPStan, Pest, `npm run lint`, `npm run typecheck` y Vitest de la página de validación contable en verde.
