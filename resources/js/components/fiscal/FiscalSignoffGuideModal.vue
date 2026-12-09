@@ -127,7 +127,7 @@ const hasSourceFiles = computed(() => (props.stage?.source_files?.length ?? 0) >
               <li>En cada etapa, pulsa <strong>Qué debo revisar</strong> para leer la lista de comprobación, el resultado esperado y las limitaciones actuales.</li>
               <li>Contrasta la información con la guía y las tablas oficiales del SRI. Si el detalle o los documentos necesarios todavía no están disponibles, no registres un OK.</li>
               <li>Si encuentras un error o falta información, escribe qué dato debe corregirse y pulsa <strong>Solicitar cambios</strong>. La observación es obligatoria.</li>
-              <li>Si la evidencia respalda la regla, puedes escribir un comentario opcional y pulsar <strong>Dar OK</strong>.</li>
+              <li>Si la evidencia respalda la regla, escribe en las observaciones la fuente contrastada y la conciliación realizada, y pulsa <strong>Dar OK</strong>. La observación también es obligatoria: deja constancia de qué se revisó.</li>
             </ol>
           </section>
 

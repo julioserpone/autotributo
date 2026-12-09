@@ -9,6 +9,7 @@ import AppShell from '@/layouts/AppShell.vue';
 import type { FiscalSignoffDecision, FiscalSignoffStage } from '@/stores/fiscalSignoffs';
 import { useAuthStore } from '@/stores/auth';
 import { useFiscalSignoffStore } from '@/stores/fiscalSignoffs';
+import { fiscalSignoffGuidance } from '@/lib/fiscalSignoffGuidance';
 
 const authStore = useAuthStore();
 const store = useFiscalSignoffStore();
@@ -28,6 +29,19 @@ const canReview = computed(() => {
 const approvedCount = computed(() => store.stages.filter((stage) => stage.status === 'approved').length);
 const pendingCount = computed(() => store.stages.filter((stage) => stage.status === 'pending').length);
 const changesCount = computed(() => store.stages.filter((stage) => stage.status === 'changes_requested').length);
+
+/**
+ * Toda etapa fiscal exige que quien aprueba deje constancia de la evidencia
+ * revisada (fuente y conciliación); el backend valida lo mismo con 422.
+ * La nota de cada etapa explica la evidencia y el dato que queda abierto.
+ */
+function pendingEvidence(stage: FiscalSignoffStage): string | null {
+    return fiscalSignoffGuidance[stage.key]?.evidenceGap ?? null;
+}
+
+function hasPendingEvidence(stage: FiscalSignoffStage): boolean {
+    return pendingEvidence(stage) !== null;
+}
 
 function statusLabel(status: FiscalSignoffStage['status']): string {
     return {
@@ -87,7 +101,7 @@ onMounted(() => {
               ¿Primera vez en esta pantalla?
             </h2>
             <p class="mt-1 text-sm text-muted">
-              La guía explica el recorrido, cómo dejar una observación y qué información falta revisar en cada etapa.
+              La guía explica el recorrido, cómo dejar una observación y qué evidencia debes revisar en cada etapa antes de dar OK.
             </p>
           </div>
           <UButton
@@ -185,6 +199,15 @@ onMounted(() => {
             </UBadge>
           </div>
 
+          <UAlert
+            v-if="hasPendingEvidence(stage)"
+            color="info"
+            variant="subtle"
+            title="Evidencia que debes revisar"
+            :description="pendingEvidence(stage) ?? ''"
+            class="mt-3"
+          />
+
           <UButton
             color="neutral"
             variant="ghost"
@@ -193,6 +216,17 @@ onMounted(() => {
             label="Qué debo revisar"
             class="mt-3"
             @click="openGuide(stage)"
+          />
+
+          <UButton
+            v-if="canReview"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            icon="i-lucide-code-2"
+            label="Ver código fuente"
+            class="mt-3"
+            @click="openSource(stage)"
           />
 
           <div
@@ -250,7 +284,8 @@ onMounted(() => {
             <div class="w-full min-w-0 overflow-x-auto">
               <UTextarea
                 :model-value="comments[stage.key] ?? ''"
-                :label="stage.status === 'approved' ? 'Comentario opcional' : 'Observaciones (obligatorias para solicitar cambios)'"
+                label="Observaciones (obligatorias): fuente y conciliación revisadas"
+                placeholder="Ej.: contrasté la tabla de IVA con la Ficha Técnica y la Circular 25-00006; concilié los casilleros 401/411/421 con el comprobante 001-001-00000101."
                 :rows="4"
                 :maxlength="5000"
                 class="w-full"
@@ -266,6 +301,7 @@ onMounted(() => {
                 color="success"
                 icon="i-lucide-check"
                 label="Dar OK"
+                :disabled="!(comments[stage.key] ?? '').trim()"
                 :loading="store.savingStage === stage.key"
                 @click="submitReview(stage, 'approved')"
               />
@@ -277,15 +313,6 @@ onMounted(() => {
                 :disabled="!(comments[stage.key] ?? '').trim()"
                 :loading="store.savingStage === stage.key"
                 @click="submitReview(stage, 'changes_requested')"
-              />
-              <UButton
-                v-if="canReview"
-                color="neutral"
-                variant="outline"
-                size="sm"
-                icon="i-lucide-code-2"
-                label="Ver código fuente"
-                @click="openSource(stage)"
               />
             </div>
           </div>
