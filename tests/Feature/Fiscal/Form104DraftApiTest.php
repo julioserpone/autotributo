@@ -190,9 +190,10 @@ it('calcula ventas, IVA de compras, retenciones y crédito con fuente para drill
         ->and(form104Line($lines, '499')['value_cents'])->toBe(15_000)
         ->and(form104Line($lines, '499')['requires_signoff'])->toBeTrue();
 
-    // 563 y 564 quedan unavailable hasta la clasificación de naturaleza IVA (F5-09).
-    expect(form104Line($lines, '563')['unavailable'])->toBeTrue()
-        ->and(form104Line($lines, '563')['value_cents'])->toBeNull()
+    // 563: la fórmula ya está alineada con la guía (incluye 420), pero el
+    // factor no se estima mientras no exista clasificación de naturaleza IVA.
+    expect(form104Line($lines, '563')['value_cents'])->toBeNull()
+        ->and(form104Line($lines, '563')['requires_signoff'])->toBeTrue()
         ->and(form104Line($lines, '564')['unavailable'])->toBeTrue()
         ->and(form104Line($lines, '564')['value_cents'])->toBeNull();
 
@@ -315,7 +316,9 @@ it('usa los casilleros del catálogo vigentes en el último día del período', 
         ->count();
 
     expect($expected)->toBeGreaterThan(70);
-    expect($response->json('data.lines'))->toHaveCount(117);
+    // 117 casilleros del catálogo versionado + el campo 420 (manual, sin fila
+    // en form_lines) que el formulario vigente incluye en el factor 563.
+    expect($response->json('data.lines'))->toHaveCount(118);
 });
 
 it('separa el 5 % en 425/445 y 540/560 según el ruleset del período', function (): void {
