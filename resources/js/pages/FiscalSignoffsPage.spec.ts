@@ -11,6 +11,14 @@ const stages = [
         title: 'Catálogos de tarifas y retenciones',
         summary: 'Validar vigencias.',
         references: ['FiscalCatalogData.php'],
+        source_files: [
+            {
+                id: 'fiscal-catalog-data',
+                label: 'FiscalCatalogData.php',
+                language: 'php',
+                description: 'Catálogo',
+            },
+        ],
         fingerprint: 'fingerprint-1',
         status: 'pending',
         latest_review: null,
@@ -22,6 +30,14 @@ const stages = [
         title: 'Naturaleza IVA por código ATS',
         summary: 'Validar la relación entre códigos y naturaleza.',
         references: ['Ficha Técnica ATS'],
+        source_files: [
+            {
+                id: 'fiscal-catalog-data',
+                label: 'FiscalCatalogData.php',
+                language: 'php',
+                description: 'Catálogo',
+            },
+        ],
         fingerprint: 'fingerprint-2',
         status: 'approved',
         latest_review: {
@@ -50,6 +66,17 @@ const authStore = {
     user: { memberships: [{ tenant_id: 1, role: 'accountant' }] },
 };
 
+// La guía por etapa se importa en la página; se aísla con un doble corto para no
+// atar la prueba al texto fiscal completo.
+const guidance = vi.hoisted(() => ({
+    'iva-and-retention-catalogs': { evidenceGap: 'Compara la tabla de IVA con la Circular SRI 25-00006.' },
+    'ats-iva-nature-mapping': { evidenceGap: 'Falta la captura de naturaleza IVA por línea.' },
+}));
+
+vi.mock('@/lib/fiscalSignoffGuidance', () => ({
+    fiscalSignoffGuidance: guidance,
+}));
+
 vi.mock('@/stores/fiscalSignoffs', () => ({
     useFiscalSignoffStore: () => store,
 }));
@@ -58,14 +85,24 @@ vi.mock('@/stores/auth', () => ({
     useAuthStore: () => authStore,
 }));
 
-vi.mock('@nuxt/ui/composables/useToast', () => ({
+vi.mock('@/nuxt/ui/composables/useToast', () => ({
     useToast: () => ({ add: vi.fn() }),
 }));
 
-function mountPage() {
+async function mountPage(firstStageStatus: 'pending' | 'approved' | null = 'pending') {
+    store.stages = firstStageStatus === null
+        ? []
+        : stages.map((stage, index) => (index === 0 ? { ...stage, status: firstStageStatus } : stage));
+
     const router = createRouter({
         history: createMemoryHistory(),
-        routes: [{ path: '/fiscal-signoffs', name: 'fiscal-signoffs', component: FiscalSignoffsPage }],
+        routes: [
+            {
+                path: '/fiscal-signoffs',
+                name: 'fiscal-signoffs',
+                component: FiscalSignoffsPage,
+            },
+        ],
     });
 
     return router.push('/fiscal-signoffs').then(() =>
@@ -98,7 +135,7 @@ describe('FiscalSignoffsPage', () => {
         authStore.user.memberships[0]!.role = 'accountant';
     });
 
-    it('muestra las etapas, el estado, el historial y el aviso legal', async () => {
+    it('muestra las etapas, la evidencia pendiente y bloquea OK sin observaciones', async () => {
         const wrapper = await mountPage();
 
         expect(wrapper.text()).toContain('Validación contable');
@@ -111,6 +148,9 @@ describe('FiscalSignoffsPage', () => {
         expect(wrapper.text()).toContain('Puedes arrastrar la esquina inferior derecha');
         expect(wrapper.text()).toContain('Dar OK');
         expect(wrapper.text()).toContain('Solicitar cambios');
+        expect(wrapper.text()).toContain('Evidencia que debes revisar');
+        const approveButton = wrapper.findAll('button').find((button) => button.text() === 'Dar OK');
+        expect(approveButton?.attributes('disabled')).toBeDefined();
         expect(wrapper.text()).not.toContain('FiscalCatalogData.php');
         expect(wrapper.find('textarea').classes()).toContain('resize');
 
@@ -118,6 +158,11 @@ describe('FiscalSignoffsPage', () => {
         expect(stageGuideButton).toBeDefined();
         await stageGuideButton?.trigger('click');
         expect(wrapper.text()).toContain('Catálogos de tarifas y retenciones');
+
+        await wrapper
+            .find('textarea')
+            .setValue('Contrasté la tabla de IVA con la Ficha Técnica y concilié los casilleros 401/411/421.');
+        expect(approveButton?.attributes('disabled')).toBeUndefined();
     });
 
     it('oculta las acciones para roles que solo pueden consultar', async () => {
@@ -131,9 +176,8 @@ describe('FiscalSignoffsPage', () => {
 
     it('presenta los estados de carga y error', async () => {
         store.loading = true;
-        store.stages = [];
 
-        const loadingWrapper = await mountPage();
+        const loadingWrapper = await mountPage(null);
         expect(loadingWrapper.text()).toContain('Cargando etapas de validación');
 
         store.loading = false;
@@ -142,5 +186,13 @@ describe('FiscalSignoffsPage', () => {
         const errorWrapper = await mountPage();
         expect(errorWrapper.text()).toContain('No se pudieron cargar las validaciones.');
         expect(errorWrapper.text()).toContain('Reintentar');
+    });
+
+    it('exige observaciones también cuando la etapa ya está aprobada', async () => {
+        const wrapper = await mountPage('approved');
+
+        expect(wrapper.text()).toContain('Dar OK');
+        expect(wrapper.text()).not.toContain('Comentario opcional');
+        expect(wrapper.find('textarea').exists()).toBe(true);
     });
 });
