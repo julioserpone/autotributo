@@ -441,3 +441,10 @@ completa en verde (777 tests), PHPStan y Pint limpios.
 - **Errata:** `errata-contador-104.md` (+ PDF) marca 615 y signos como resueltos; dejan parciales el 499, la regla 560 (proporcional vs. derecho pleno) y las vigencias 14/13/8. Añade dos regresiones de la v3: ruteo del 0 % en 1.2 y omisión de 406/416.
 - **Matriz de reglas:** `matriz-reglas-104.md` incorpora las fórmulas v3 del 615, 620, 564, 902 y 999, corrige 607/608, añade la tabla de vigencias de tarifas y la nota de conflicto 406/416. Sigue pendiente el 499, el 617 y los totales 409/419/509/519/529.
 - **Estado:** la numeración y la liquidación 600 están casi cerradas; el motor aún no se implementa. F5-09 sigue pendiente de la firma contable y de los puntos marcados. Sin cambios de código ni de cifras fiscales.
+
+## Revisión 2026-12-08 — especificación v4 y reglas del motor
+
+- **Documentación consolidada:** `docs/fiscal/form-104/especificacion-tecnica-104-v4.md` reemplaza a la v3 como referencia vigente. Corrige el bloque 480–499 (483/485 estaban intercambiados), cierra el 13 % al 2024-03-31, modela el 8 % como ventana por decreto, restaura 406/416 y agrega el contrato JSON con los rulesets `FORM_104_*`.
+- **Errata y matriz:** los cinco puntos abiertos quedan resueltos o reducidos a firma (`full_credit_560`, diferimiento, total 409/419, calendario del 8 % y fórmula del 617). El PDF de la errata se regeneró.
+- **Código:** el borrador del 104 deja de agrupar el 5 % con la tarifa general y resuelve el ruleset por período; 425/435/445 y 540/550/560 se calculan con sus propias reglas y 429/409/419 se derivan de ellas. Los casilleros sin fuente siguen marcados, no en cero.
+- **Pendiente de firma:** `docs/fiscal-signoff.md` continúa sin firmas; el 560 se prorratea por defecto hasta que el contador confirme el derecho pleno.

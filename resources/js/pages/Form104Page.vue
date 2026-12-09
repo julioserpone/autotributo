@@ -326,6 +326,12 @@ onMounted(async () => {
               <p class="font-mono text-2xs text-muted">
                 RUC {{ draft.company.ruc }} · Formulario {{ draft.period.form_code }} ({{ draft.period.resolution }})
               </p>
+              <p
+                class="font-mono text-2xs text-muted"
+                :title="draft.period.ruleset"
+              >
+                {{ draft.period.ruleset_label }}
+              </p>
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-3 text-xs text-muted">

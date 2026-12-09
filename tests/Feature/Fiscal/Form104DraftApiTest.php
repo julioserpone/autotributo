@@ -306,7 +306,96 @@ it('usa los casilleros del catálogo vigentes en el último día del período', 
         ->count();
 
     expect($expected)->toBeGreaterThan(70);
-    expect($response->json('data.lines'))->toHaveCount(108);
+    expect($response->json('data.lines'))->toHaveCount(117);
+});
+
+it('separa el 5 % en 425/445 y 540/560 según el ruleset del período', function (): void {
+    // Ventas al 15 % y al 5 %; compras al 15 % y al 5 %.
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'sri_percentage_code' => '5',
+        'rate' => 5,
+        'base_cents' => 30_000,
+        'tax_cents' => 1_500,
+        'documents_count' => 1,
+    ]);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'direction' => 'purchases',
+        'sri_percentage_code' => '5',
+        'rate' => 5,
+        'base_cents' => 10_000,
+        'tax_cents' => 500,
+        'documents_count' => 1,
+    ]);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'direction' => 'purchases',
+        'base_cents' => 40_000,
+        'tax_cents' => 6_000,
+        'documents_count' => 2,
+    ]);
+
+    $response = $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104?year=2026&month=9');
+
+    $response->assertOk()
+        ->assertJsonPath('data.period.ruleset', 'FORM_104_V2025_02_CURRENT');
+
+    $lines = $response->json('data.lines');
+
+    // Ventas: la tarifa general y el 5 % no se mezclan.
+    expect(form104Line($lines, '401')['value_cents'])->toBe(100_000)
+        ->and(form104Line($lines, '421')['value_cents'])->toBe(15_000)
+        ->and(form104Line($lines, '425')['value_cents'])->toBe(30_000)
+        ->and(form104Line($lines, '445')['value_cents'])->toBe(1_500)
+        ->and(form104Line($lines, '435')['unavailable'])->toBeTrue()
+        ->and(form104Line($lines, '409')['value_cents'])->toBe(130_000)
+        ->and(form104Line($lines, '429')['value_cents'])->toBe(16_500)
+        ->and(form104Line($lines, '482')['value_cents'])->toBe(16_500);
+
+    // Compras: bloque propio del 5 % y total de IVA de adquisiciones.
+    expect(form104Line($lines, '540')['value_cents'])->toBe(10_000)
+        ->and(form104Line($lines, '560')['value_cents'])->toBe(500)
+        ->and(form104Line($lines, '550')['unavailable'])->toBeTrue()
+        ->and(form104Line($lines, '529')['value_cents'])->toBe(6_500);
+});
+
+it('agrupa el 5 % en la tarifa general cuando el ruleset no lo separa', function (): void {
+    $period = FiscalPeriod::query()->create([
+        'tenant_id' => $this->tenant->id,
+        'company_id' => $this->company->id,
+        'year' => 2023,
+        'month' => 6,
+        'status' => 'open',
+        'opened_at' => now(),
+    ]);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $period->id);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $period->id, [
+        'sri_percentage_code' => '5',
+        'rate' => 5,
+        'base_cents' => 30_000,
+        'tax_cents' => 1_500,
+    ]);
+
+    $response = $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104?year=2023&month=6');
+
+    $response->assertOk()
+        ->assertJsonPath('data.period.ruleset', 'FORM_104_V2016_NAC_0210_PRE_5PCT');
+
+    $lines = $response->json('data.lines');
+
+    expect(form104Line($lines, '401')['value_cents'])->toBe(130_000)
+        ->and(form104Line($lines, '429')['value_cents'])->toBe(16_500)
+        ->and(form104Line($lines, '409')['value_cents'])->toBe(130_000)
+        ->and(form104Line($lines, '425')['unavailable'])->toBeTrue()
+        ->and(form104Line($lines, '425')['applies_to'])->toBe('not_applicable')
+        ->and(form104Line($lines, '445')['applies_to'])->toBe('not_applicable')
+        ->and(form104Line($lines, '540')['applies_to'])->toBe('not_applicable');
 });
 
 it('cuenta los hallazgos abiertos del período como bloqueantes del cierre', function (): void {

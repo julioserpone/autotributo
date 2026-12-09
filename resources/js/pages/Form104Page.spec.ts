@@ -85,6 +85,8 @@ function draft(overrides: Record<string, unknown> = {}) {
       month: 9,
       from: "2026-09-01",
       to: "2026-09-30",
+      ruleset: "FORM_104_V2025_02_CURRENT",
+      ruleset_label: "Vigente desde 2025-02 (5 % en ventas y compras)",
       status: "open" as string | null,
       locked_at: null,
       computed_at: null as string | null,

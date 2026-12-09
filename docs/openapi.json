@@ -7113,6 +7113,12 @@
                                                         "to": {
                                                             "type": "string"
                                                         },
+                                                        "ruleset": {
+                                                            "type": "string"
+                                                        },
+                                                        "ruleset_label": {
+                                                            "type": "string"
+                                                        },
                                                         "status": {
                                                             "type": [
                                                                 "string",
@@ -7157,6 +7163,8 @@
                                                         "month",
                                                         "from",
                                                         "to",
+                                                        "ruleset",
+                                                        "ruleset_label",
                                                         "status",
                                                         "locked_at",
                                                         "computed_at",
@@ -7406,6 +7414,12 @@
                                                         "to": {
                                                             "type": "string"
                                                         },
+                                                        "ruleset": {
+                                                            "type": "string"
+                                                        },
+                                                        "ruleset_label": {
+                                                            "type": "string"
+                                                        },
                                                         "status": {
                                                             "type": [
                                                                 "string",
@@ -7450,6 +7464,8 @@
                                                         "month",
                                                         "from",
                                                         "to",
+                                                        "ruleset",
+                                                        "ruleset_label",
                                                         "status",
                                                         "locked_at",
                                                         "computed_at",

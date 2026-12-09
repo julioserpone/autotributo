@@ -87,6 +87,9 @@ export interface Form104Draft {
         month: number;
         from: string;
         to: string;
+        /** Ruleset del formulario resuelto por la fecha del período (v4). */
+        ruleset: string;
+        ruleset_label: string;
         status: string | null;
         locked_at: string | null;
         computed_at: string | null;

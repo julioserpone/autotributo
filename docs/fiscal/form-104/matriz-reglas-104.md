@@ -1,6 +1,6 @@
 # Matriz de reglas · Formulario 104 (IVA)
 
-> Base: especificación técnica v3 (`especificacion-tecnica-104-v3.md`) + manual versionado v2 (`manual-contable-104-referencia-v2.md`) + formulario vigente del SRI.
+> Base: especificación técnica v4 (`especificacion-tecnica-104-v4.md`) + manual versionado v2 (`manual-contable-104-referencia-v2.md`) + formulario vigente del SRI.
 > Numeración: formulario vigente (609/620, 413/414, 425/435/445, 540/550/560).
 > Los casilleros marcados `?` deben confirmarse contra el XLS vigente antes de implementarse.
 
@@ -21,15 +21,15 @@ Regla: la versión se elige por la fecha del período, no por la fecha de presen
 
 | Tarifa / código | Desde | Hasta | Estado |
 | :-- | :-- | :-- | :-- |
-| 12 % (`2`) | — | 2024-03-31 | Confirmado por la v3 |
-| 15 % (`4`) | 2024-04-01 | vigente | Confirmado por la v3 |
-| 5 % (`5`) ventas | 2024-04-01 | vigente | Confirmado por la v3 |
-| 5 % (`5`) compras | 2025-02-01 | vigente | Confirmado por la v3 |
-| 14 % (`3`) | 2016 | 2016 | Fechas exactas por confirmar |
-| 13 % (`10`) | — | — | Temporal; fechas por confirmar |
-| 8 % (`8`) | — | — | Feriados turísticos; fechas por confirmar |
+| 12 % (`2`) | 2017-06-01 | 2024-03-31 | Confirmado por la v4 |
+| 14 % (`3`) | 2016-06-01 | 2017-05-31 | Confirmado por la v4 |
+| 15 % (`4`) | 2024-04-01 | vigente | Confirmado por la v4 (Decreto Ejecutivo 198; vigente en 2026) |
+| 13 % (`10`) | — | 2024-03-31 | Base legal no efectiva: el Decreto 198 fijó 15 % desde 2024-04-01 |
+| 5 % (`5`) ventas | 2024-04-01 | vigente | Confirmado por la v4 |
+| 5 % (`5`) compras | 2025-02-01 | vigente | Confirmado por la v4 |
+| 8 % (`8`) | por decreto | por decreto | Ventana de feriado turístico; requiere calendario, no rango |
 
-El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declaración. Un XML de 2023 con código `4` (15 %) es inconsistente aunque el catálogo lo conozca.
+El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declaración. Un XML de 2023 con código `4` (15 %) es inconsistente aunque el catálogo lo conozca. El código `8` solo es válido si el comprobante cae en una ventana de decreto publicada.
 
 ## Códigos de origen
 
@@ -54,7 +54,7 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 | 406 | C | Transferencias de bienes o servicios 0 % con derecho (casos especiales/paquetes) | 0 | sí |
 | 407 | C | Exportaciones de bienes | 0 (no exporta) | sí |
 | 408 | C | Exportaciones de servicios | 0 (no exporta) | sí |
-| 409 | F ? | 401+402+403+404+405+406+407+408+425+431 (fórmula v2; confirmar contra XLS) | — | no |
+| 409 | F | 401+402+403+404+405+406+407+408+425; 431/441 no se suman | — | no |
 | 411 | F | 401 − NC (04) tarifa ≠ 0 | — | no |
 | 412 | F | 402 − NC (04) de activo fijo | — | no |
 | 413 | F | 403 − NC (04) 0 % sin derecho | — | no |
@@ -63,13 +63,13 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 | 416 | F | 406 − NC (04) transferencias 0 % con derecho | — | no |
 | 417 | F | 407 − NC (04) exportaciones de bienes | — | no |
 | 418 | F | 408 − NC (04) exportaciones de servicios | — | no |
-| 419 | F ? | 411+412+413+414+415+416+417+418+435+441 (fórmula v2; confirmar contra XLS) | — | no |
+| 419 | F | 411+412+413+414+415+416+417+418+435 (denominador del 563) | — | no |
 | 421 | X/F | IVA de 01+05 − IVA de NC (04) tarifa ≠ 0 | — | no |
 | 422 | F | IVA de ventas de activo fijo (o 412 × tarifa) | — | no |
 | 423 | F | Ajuste a pagar por NC con tarifa menor | — | no |
 | 424 | F | Ajuste a favor por NC con tarifa mayor | — | no |
 | 425 | X | Base 5 % de ventas locales (materiales de construcción) | 0 (no 5 %) | sí |
-| 429 | F ? | 421+422+445 (+423/424 según v2; confirmar) | — | no |
+| 429 | F | 421+422+445 (423/424 pendientes de confirmar) | — | no |
 | 431 | X | Base de comprobantes emitidos con código 6/7 | — | no |
 | 434 | E | Ingresos por reembolso como intermediario (bruto) | 0 | sí |
 | 435 | F | 425 − NC (04) 5 % | — | no |
@@ -83,14 +83,14 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 | 480 | X/E | Base gravada a contado (bloque `pagos`) | sin dato → E | sí |
 | 481 | X/E | Base gravada a crédito (plazo > 0) | sin dato → E | sí |
 | 482 | F | Trasládese 429 | — | no |
-| 483 | E/F | 485 de la declaración anterior | 0 confirmado | sí |
-| 484 | F | min(480 × tarifa, 429) | — | no |
-| 485 | F | 482 − 484 | — | no |
+| 483 | E/F | 485 de la declaración anterior (arrastre del mes previo) | 0 confirmado | sí |
+| 484 | F | IVA de la base de contado, por tarifa: Σ(tarifa × base contado). Fallback: 429 × 480/(480+481), marcado como estimación | — | no |
+| 485 | F | 482 − 484 (diferido al mes siguiente) | — | no |
 | 486 | E ? | Diferimiento / ajuste de ventas a crédito | 0 | sí |
 | 487 | E ? | Diferimiento / ajuste de ventas a crédito | 0 | sí |
-| 499 | F ? | Si no difiere: 429. Si difiere: porción exigible del período + cuotas devengadas de meses previos, sin duplicar (v3). Falta fórmula operativa y calendario | — | no |
+| 499 | F | 483 + 484 | — | no |
 
-> **Conflicto v3:** la sección 3.1 omite 406/416, pero el 563 y el 419 los incluyen. La matriz los mantiene hasta que el contador confirme si existen para su caso.
+> **Resuelto en la v4:** 406/416 existen en el formulario, se restauran y permanecen en el 419 y el 563. El 0 % con derecho va a 405/415 y 406/416; 403/413 y 404/414 son sin derecho.
 
 ## Sección 500 · Adquisiciones
 
@@ -138,8 +138,8 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 | 554 | E | NC tarifa ≠ 0 neta por compensar | 0 | sí |
 | 555 | F | 545 − NC (04) | — | no |
 | 560 | X | IVA 5 % de compras locales | — | no |
-| 563 | F | (411+412+415+416+417+418) / 419, 6 decimales HALF_UP | — | no |
-| 564 | F ? | (520+521+523+524+525+526+560) × 563 (v3); el 560 puede ir a derecho pleno según actividad/régimen. Falta la condición objetiva | — | no |
+| 563 | F | (411+412+415+416+417+418) / 419, 6 decimales HALF_UP; 0.000000 si 419 = 0 | — | no |
+| 564 | F | Regla general `(520+521+523+524+525+526+560) × 563`; 560 a derecho pleno solo si `563 = 1` o `full_credit_560 = true` (contabilidad separada) | — | sí (flag) |
 
 ## Sección 600 · Resumen impositivo
 
@@ -212,20 +212,21 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 4. **El 5 % no se agrupa con la tarifa general.** Ventas en 425/435/445 desde abril-2024; compras en 540/550/560 desde febrero-2025. Antes se agrupan en 401/500/520.
 5. **Los códigos 6/7 no son RIMPE.** 431/441 para ventas; 531/532 y 541/542 para compras. 508/518 es solo RIMPE Negocio Popular.
 6. **La retención recibida va en 609; la practicada en 721-731/799.**
-7. **563 y 564 tienen fórmula v3.** El 564 incluye el 560; falta la regla objetiva de derecho pleno vs. proporcional. No reabrir el resto sin motivo formal.
+7. **563 y 564 tienen fórmula cerrada.** El 564 incluye el 560 prorrateado; el derecho pleno exige `563 = 1` o `full_credit_560` firmado. No reabrir el resto sin motivo formal.
 8. **Toda diferencia entre el valor calculado y el declarado exige motivo** antes de aprobar (F5-06).
 
 ## Pendiente de confirmar contra el XLS vigente
 
-- Corregir en la v3 el ruteo del 0 % (405/415 para con derecho) y la redacción de 6/7 en compras (531/532 y 541/542).
-- Fórmula operativa y calendario del 499 cuando hay diferimiento de ventas a crédito.
-- Condición objetiva para que el 560 vaya a derecho pleno en lugar de multiplicarse por 563.
-- Decisión sobre 406/416: restaurarlos en la sección 3.1 de la v3 o eliminarlos también del 563 y del 419.
-- Fórmula exacta del 617 ("remanente de impuesto debido").
-- Cómo entran 425/435/445 en 409/419/429 y 540/550/560 en 509/519/529.
-- Vigencia exacta de las tarifas 14 %, 13 % y 8 %.
-- Denominación y fórmula exacta de 410/420/430 y 534 (tarifa variable).
+Resuelto en la v4: ruteo del 0 % con derecho (405/415 y 406/416), códigos 6/7 en compras (531/532 y 541/542), fórmula y calendario del 499 (483 + 484), condición del 560 (`full_credit_560`), decisión sobre 406/416 (se mantienen) y vigencia de las tarifas 12/14/15/13/8.
+
+Queda abierto:
+
+- Fórmula exacta del 617 ("remanente de impuesto debido"): depende del orden de absorción del 601 en el 605.
+- Alcance del total 409/419 con el bloque 5 % y con 431/441: la v4 suma 425/435 y deja 431/441 informativos, a falta de validación formal contra el XLS.
+- 423/424 (ajustes por NC con tarifa distinta) y su entrada en 429.
+- Denominación y fórmula exacta de 410/420/430 y 534 (tarifa variable); si 420 entra en el 563.
 - 434/442/443/444/453/454 (reembolsos y NC por compensar).
 - 486/487, 527, 622-625, 700-702, 802.
+- Calendario de decretos del 8 % turismo por período declarado.
 - Mapa de casilleros de `LEGACY_PRE_2016` (607/619) si se soportan declaraciones anteriores a 2016.
 - Periodicidad semestral y habilitación de bloques por perfil (RIMPE Emprendedor / Negocio Popular).

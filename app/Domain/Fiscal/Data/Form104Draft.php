@@ -36,6 +36,8 @@ final readonly class Form104Draft
      *     month: int,
      *     from: string,
      *     to: string,
+     *     ruleset: string,
+     *     ruleset_label: string,
      *     status: string|null,
      *     locked_at: string|null,
      *     computed_at: string|null,

@@ -6,6 +6,7 @@ namespace App\Domain\Fiscal\Actions;
 
 use App\Domain\Companies\Models\Company;
 use App\Domain\Fiscal\Catalogs\Form104OfficialForm;
+use App\Domain\Fiscal\Catalogs\Form104Ruleset;
 use App\Domain\Fiscal\Data\Form104Draft;
 use App\Domain\Fiscal\Enums\FiscalRiskCode;
 use App\Domain\Fiscal\Enums\FiscalRiskStatus;
@@ -48,6 +49,7 @@ final readonly class BuildForm104Draft
     {
         $start = Carbon::createFromDate($year, $month, 1)->startOfMonth();
         $end = $start->copy()->endOfMonth();
+        $ruleset = Form104Ruleset::forPeriod($year, $month);
 
         $period = FiscalPeriod::query()
             ->where('company_id', $company->id)
@@ -61,7 +63,7 @@ final readonly class BuildForm104Draft
             'date_to' => $end->toDateString(),
         ];
 
-        $values = $this->values($aggregates);
+        $values = $this->values($aggregates, $ruleset);
 
         $catalog = FormLine::query()
             ->validOn($end->toDateString())
@@ -76,7 +78,7 @@ final readonly class BuildForm104Draft
 
         foreach (Form104OfficialForm::sections() as $section) {
             foreach ($section['fields'] as $field) {
-                $lines[] = $this->line($section['key'], $field, $catalog, $values, $periodFilter);
+                $lines[] = $this->line($section['key'], $field, $catalog, $values, $periodFilter, $ruleset);
             }
         }
 
@@ -93,6 +95,10 @@ final readonly class BuildForm104Draft
                 'month' => $month,
                 'from' => $start->toDateString(),
                 'to' => $end->toDateString(),
+                // El formulario cambia por período: el motor resuelve el
+                // ruleset antes de calcular y lo expone para auditoría.
+                'ruleset' => $ruleset->value,
+                'ruleset_label' => $ruleset->label(),
                 'status' => $period?->status,
                 'locked_at' => $period?->locked_at?->toIso8601String(),
                 'computed_at' => $period?->aggregates()->max('computed_at'),
@@ -165,35 +171,33 @@ final readonly class BuildForm104Draft
     /**
      * Cifras intermedias del formulario, calculadas una sola vez.
      *
+     * El bloque del 5 % solo tiene casilleros propios en los rulesets que lo
+     * contemplan. Cuando el período es anterior, sus bases e IVA se agrupan con
+     * la tarifa general en 401/421/429 y 500/520/529, como exige el formulario
+     * de esa fecha.
+     *
      * @param  list<array<string, mixed>>  $aggregates
      * @return array<string, mixed>
      */
-    private function values(array $aggregates): array
+    private function values(array $aggregates, Form104Ruleset $ruleset): array
     {
-        $sales = $this->iva($aggregates, 'sales');
-        $purchases = $this->iva($aggregates, 'purchases');
+        $sales = $this->iva($aggregates, 'sales', $ruleset->hasFivePercentSales());
+        $purchases = $this->iva($aggregates, 'purchases', $ruleset->hasFivePercentPurchases());
 
-        // Ventas gravadas al 15 %: 401 base e 421 IVA. La tarifa 5 % entra en
-        // las mismas casillas porque el formulario no las separa.
-        $gravadasBase = $sales['general']['base_cents'] + $sales['five']['base_cents'];
-        $gravadasIva = $sales['general']['tax_cents'] + $sales['five']['tax_cents'];
+        // Ventas gravadas a tarifa general: 401 base e 421 IVA. Si el ruleset
+        // separa el 5 %, ese bloque sale de aquí y va a 425/445.
+        $gravadasBase = $sales['general']['base_cents'];
+        $gravadasIva = $sales['general']['tax_cents'];
 
-        // Ventas 0 % con derecho a crédito: el formulario separa locales (405)
-        // de activos fijos (406). El comprobante no distingue el activo fijo,
-        // así que todo va a 405 y 406 queda en cero explícito.
-        $zeroWithCredit = $sales['zero']['base_cents'];
+        $fiveBase = $sales['five']['base_cents'];
+        $fiveIva = $sales['five']['tax_cents'];
+
+        // El 0 % no se puede repartir entre 403/404/405/406 sin clasificación
+        // contable, pero sí sumarlo al total bruto (409), que no depende del
+        // derecho a crédito.
+        $zeroBase = $sales['zero']['base_cents'];
 
         $comprasIva = $purchases['general']['tax_cents'] + $purchases['five']['tax_cents'];
-
-        $salesGeneralBase = $sales['general']['base_cents'] + $sales['five']['base_cents'];
-
-        // El casillero 563 requiere distinguir las ventas 0 % con derecho a
-        // crédito (405/415) de las que no lo tienen (403/404) y de las
-        // exportaciones (407/408), y la base del 564 requiere la naturaleza IVA
-        // de las compras (520-526). El borrador no tiene esos datos, por lo que
-        // no calcula el factor ni el crédito: quedan `unavailable` hasta F5-09.
-        $factor = null;
-        $credito = null;
 
         return [
             'sales' => $sales,
@@ -201,12 +205,17 @@ final readonly class BuildForm104Draft
             'withholdings' => $this->withholdings($aggregates),
             'gravadas_base' => $gravadasBase,
             'gravadas_iva' => $gravadasIva,
-            'zero_with_credit' => $zeroWithCredit,
+            'five_base' => $fiveBase,
+            'five_iva' => $fiveIva,
             'compras_iva' => $comprasIva,
-            'credito' => $credito,
+            'compras_five_base' => $purchases['five']['base_cents'],
+            'compras_five_iva' => $purchases['five']['tax_cents'],
+            'total_sales_base' => $gravadasBase + $fiveBase + $zeroBase,
+            'total_sales_tax' => $gravadasIva + $fiveIva,
+            'zero_with_credit' => $zeroBase,
             'proportionality' => [
-                'sales_zero' => $zeroWithCredit,
-                'sales_general' => $salesGeneralBase,
+                'sales_zero' => $zeroBase,
+                'sales_general' => $gravadasBase + $fiveBase,
                 'proportionality_factor' => null,
                 'proportionality_complement' => null,
                 'purchases_common_tax_to_credit' => null,
@@ -221,7 +230,7 @@ final readonly class BuildForm104Draft
      * @param  array<string, string>  $periodFilter
      * @return array<string, mixed>
      */
-    private function line(string $section, array $field, $catalog, array $values, array $periodFilter): array
+    private function line(string $section, array $field, $catalog, array $values, array $periodFilter, Form104Ruleset $ruleset): array
     {
         /** @var FormLine|null $catalogLine */
         $catalogLine = $catalog->get($field['field']);
@@ -253,35 +262,61 @@ final readonly class BuildForm104Draft
             // Ventas gravadas. Solo se muestra una aproximación en el campo
             // ordinario; la clasificación de activos y los ajustes pendientes
             // impiden presentar los demás campos como cifras finales.
-            '401' => $this->amount($base, $values['gravadas_base'], 'ventas', $periodFilter, 'Provisional: el agregado no separa activos fijos ni permite confirmar el alcance de las ventas gravadas. Requiere revisión contable.', requiresSignoff: true),
+            '401' => $this->amount($base, $values['gravadas_base'], 'ventas', $periodFilter, $ruleset->hasFivePercentSales()
+                ? 'Provisional: base gravada a tarifa general. Excluye el 5 % (425) y el 0 % (403-406). El agregado no separa activos fijos.'
+                : 'Provisional: base gravada. El ruleset del período no separa el 5 %, así que incluye esa tarifa. El agregado no separa activos fijos.', requiresSignoff: true),
             '402' => $this->unavailable($base, 'No se identifica qué ventas gravadas corresponden a activos fijos; requiere clasificación por comprobante.'),
             '411', '412' => $this->unavailable($base, 'El valor neto requiere clasificar activos fijos y aplicar notas de crédito/débito (F5-02/F5-09).'),
-            '421' => $this->amount($base, $values['gravadas_iva'], 'ventas', $periodFilter, 'Provisional: el agregado no separa el IVA de activos fijos ni refleja ajustes revisados. Requiere revisión contable.', requiresSignoff: true),
+            '413', '414' => $this->unavailable($base, 'El valor neto 0 % sin derecho requiere clasificar la operación y aplicar notas de crédito (F5-02/F5-09).'),
+            '421' => $this->amount($base, $values['gravadas_iva'], 'ventas', $periodFilter, 'Provisional: IVA de ventas a tarifa general. No incluye el 5 % (445) ni separa activos fijos; requiere revisión contable.', requiresSignoff: true),
             '422' => $this->unavailable($base, 'No se identifica el IVA de ventas de activos fijos por separado.'),
             '423' => $this->unavailable($base, 'Diferencia entre ventas y notas de crédito con distinta tarifa: requiere el ajuste de NC de F5-02.'),
-            '429' => $this->amount($base, $values['gravadas_iva'], 'ventas', $periodFilter, 'Total IVA de ventas agregado; verificar notas de crédito/débito antes de declarar.', requiresSignoff: true),
+            '425' => $ruleset->hasFivePercentSales()
+                ? $this->amount($base, $values['five_base'], 'ventas', $periodFilter, 'Base de ventas al 5 % del período; el neto (435) queda pendiente de notas de crédito.', requiresSignoff: true)
+                : $this->notApplicable($base, 'El ruleset del período no tiene casillero propio para el 5 %; esas ventas se agrupan en 401/421.'),
+            '429' => $this->amount($base, $values['total_sales_tax'], 'ventas', $periodFilter, 'Total de IVA generado en ventas (421 + 445). El 422 de activos fijos y los ajustes de NC siguen pendientes.', requiresSignoff: true),
+            '435' => $ruleset->hasFivePercentSales()
+                ? $this->unavailable($base, 'El neto del 5 % requiere aplicar notas de crédito emitidas a esa tarifa (F5-02/F5-09).')
+                : $this->notApplicable($base, 'El ruleset del período no tiene casillero propio para el 5 %; esas ventas se agrupan en 411.'),
+            '445' => $ruleset->hasFivePercentSales()
+                ? $this->amount($base, $values['five_iva'], 'ventas', $periodFilter, 'IVA de ventas al 5 %; el neto de notas de crédito queda pendiente.', requiresSignoff: true)
+                : $this->notApplicable($base, 'El ruleset del período no tiene casillero propio para el 5 %; ese IVA se agrupa en 421.'),
             '403', '404', '405', '406', '415', '416' => $this->unavailable($base, 'El comprobante no determina la naturaleza IVA, el derecho a crédito ni si se trata de un activo fijo; requiere clasificación.'),
             '407', '417', '408', '418' => $this->unavailable($base, 'El comprobante no identifica exportaciones de bienes o servicios; requiere perfil/dato de la operación.'),
-            '409' => $this->amount($base, $values['gravadas_base'] + $values['zero_with_credit'], 'ventas', $periodFilter, 'Provisional: total de bases IVA agregadas; verificar exportaciones, operaciones no objeto/exentas y ajustes antes de declarar.', requiresSignoff: true),
+            '409' => $this->amount($base, $values['total_sales_base'], 'ventas', $periodFilter, 'Total bruto de ventas: general + 5 % + 0 %. No incluye 431/441 (no objeto o exentas). Verificar exportaciones antes de declarar.', requiresSignoff: true),
             '419' => $this->unavailable($base, 'El valor neto requiere clasificar todas las operaciones y aplicar notas de crédito/débito.'),
             '431', '441' => $this->unavailable($base, 'El comprobante no distingue transferencias no objeto o exentas; requiere clasificación de la operación.'),
 
             // Liquidación del IVA en el mes.
-            '480', '481' => $this->unavailable($base, 'El comprobante no distingue ventas a contado y a crédito; se completa en F5-02.'),
-            '482' => $this->amount($base, $values['gravadas_iva'], 'ventas', $periodFilter, 'Provisional: total de IVA de ventas agregado; sujeto a conciliación y revisión contable.', requiresSignoff: true),
-            '483', '484', '485', '499' => $this->unavailable($base, 'La liquidación del IVA depende de la forma de pago y del arrastre del mes anterior (F5-02).'),
+            '480', '481' => $this->unavailable($base, 'El comprobante no distingue ventas a contado y a crédito; el bloque <pagos> debe capturarse por comprobante (F5-09e).'),
+            '482' => $this->amount($base, $values['total_sales_tax'], 'ventas', $periodFilter, 'Trasládese el 429. Sujeto a conciliación y a la clasificación de activos fijos y notas de crédito.', requiresSignoff: true),
+            '483' => $this->unavailable($base, 'Arrastre del 485 de la declaración del período anterior; llega con el ciclo de vida de la declaración (F5-02/F5-05).'),
+            '484' => $this->unavailable($base, 'Porción exigible del mes: IVA de la base de contado por tarifa. Requiere 480 desglosado (F5-09e).'),
+            '485' => $this->unavailable($base, 'Diferido al próximo mes: 482 − 484. Depende de la base de contado (F5-09e).'),
+            '499' => $this->unavailable($base, 'Total a liquidar: 483 + 484. Sin diferimiento sería 429; requiere el arrastre y la forma de pago (F5-02/F5-09e).'),
 
             // Adquisiciones.
             '500', '501', '502' => $this->unavailable($base, 'Los agregados no distinguen activos fijos ni el derecho a crédito de cada adquisición; requiere clasificar la naturaleza IVA del ítem (F5-09).'),
-            '506', '507', '531', '532' => $this->unavailable($base, 'El comprobante no distingue importaciones, adquisiciones no objeto ni exentas; se ajusta en F5-02.'),
+            '506', '507', '531', '532', '541', '542' => $this->unavailable($base, 'El comprobante no distingue importaciones, adquisiciones no objeto ni exentas; se ajusta en F5-02.'),
+            '508' => $this->unavailable($base, 'Adquisiciones a RIMPE Negocio Popular: requiere identificar el comprobante (nota de venta, codDoc 02) del proveedor (F5-09c).'),
             '509' => $this->unavailable($base, 'El total depende de adquisiciones que aún no se pueden clasificar por naturaleza IVA ni separar entre locales e importadas.'),
             '510', '511' => $this->unavailable($base, 'El valor neto requiere clasificar el derecho a crédito y los activos fijos, y ajustar notas de crédito (F5-02/F5-09).'),
             '517' => $this->unavailable($base, 'El valor neto de adquisiciones al 0 % requiere ajustar notas de crédito (F5-02).'),
+            '518' => $this->unavailable($base, 'El neto de adquisiciones a RIMPE Negocio Popular requiere aplicar notas de crédito (F5-02).'),
             '520', '521' => $this->unavailable($base, 'Los agregados no distinguen activos fijos ni el derecho a crédito de cada adquisición; requiere clasificar la naturaleza IVA del ítem (F5-09).'),
             '522' => $this->unavailable($base, 'Los agregados no identifican adquisiciones gravadas sin derecho a crédito; requiere clasificar la naturaleza IVA del ítem (F5-09).'),
             '526' => $this->unavailable($base, 'Diferencia entre adquisiciones y notas de crédito con distinta tarifa: F5-02.'),
             '519' => $this->unavailable($base, 'El total neto depende de clasificar las adquisiciones y ajustar notas de crédito (F5-02/F5-09).'),
-            '529' => $this->amount($base, $values['compras_iva'], 'compras', $periodFilter, 'Total IVA generado en adquisiciones y pagos.'),
+            '529' => $this->amount($base, $values['compras_iva'], 'compras', $periodFilter, 'Total IVA generado en adquisiciones y pagos, incluido el 5 %.'),
+            '540' => $ruleset->hasFivePercentPurchases()
+                ? $this->amount($base, $values['compras_five_base'], 'compras', $periodFilter, 'Base de compras al 5 % del período; el neto (550) queda pendiente de notas de crédito.', requiresSignoff: true)
+                : $this->notApplicable($base, 'El ruleset del período no tiene casillero propio para compras al 5 %; esas compras se agrupan en 500/520.'),
+            '550' => $ruleset->hasFivePercentPurchases()
+                ? $this->unavailable($base, 'El neto del 5 % requiere aplicar notas de crédito recibidas a esa tarifa (F5-02/F5-09).')
+                : $this->notApplicable($base, 'El ruleset del período no tiene casillero propio para compras al 5 %; se agrupan en 510.'),
+            '560' => $ruleset->hasFivePercentPurchases()
+                ? $this->amount($base, $values['compras_five_iva'], 'compras', $periodFilter, 'IVA de compras al 5 %; se prorratea por 563 en el 564 salvo derecho pleno firmado.', requiresSignoff: true)
+                : $this->notApplicable($base, 'El ruleset del período no tiene casillero propio para compras al 5 %; ese IVA se agrupa en 520.'),
             '563' => $this->unavailable($base, 'El factor requiere distinguir ventas 0 % con/sin derecho a crédito (403/404) y exportaciones (407/408): clasificación de naturaleza IVA (F5-09).'),
             '564' => $this->unavailable($base, 'El crédito requiere la naturaleza IVA de las compras (520-526) y el factor 563: clasificación de naturaleza IVA (F5-09).'),
 
@@ -365,6 +400,25 @@ final readonly class BuildForm104Draft
     }
 
     /**
+     * Casillero que no existe en el ruleset del período.
+     *
+     * No es un cero: el formulario de esa fecha agrupa la operación en otro
+     * casillero, y el valor ya está contado allí.
+     *
+     * @param  array<string, mixed>  $base
+     * @return array<string, mixed>
+     */
+    private function notApplicable(array $base, string $note): array
+    {
+        return [
+            ...$base,
+            'applies_to' => 'not_applicable',
+            'unavailable' => true,
+            'note' => $note,
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $base
      * @return array<string, mixed>
      */
@@ -396,6 +450,7 @@ final readonly class BuildForm104Draft
      * IVA por dirección y tarifa según `sri_percentage_code`.
      *
      * @param  list<array<string, mixed>>  $aggregates
+     * @param  bool  $separateFive  El ruleset tiene casilleros propios para el 5 %
      * @return array{
      *     zero: array{base_cents: int, tax_cents: int},
      *     five: array{base_cents: int, tax_cents: int},
@@ -403,7 +458,7 @@ final readonly class BuildForm104Draft
      *     total_tax_cents: int,
      * }
      */
-    private function iva(array $aggregates, string $direction): array
+    private function iva(array $aggregates, string $direction, bool $separateFive): array
     {
         $result = [
             'zero' => ['base_cents' => 0, 'tax_cents' => 0],
@@ -419,7 +474,7 @@ final readonly class BuildForm104Draft
 
             $bucket = match (true) {
                 in_array($row['sri_percentage_code'], self::ZERO_PERCENTAGE_CODES, true) => 'zero',
-                $row['sri_percentage_code'] === self::PERCENTAGE_FIVE => 'five',
+                $row['sri_percentage_code'] === self::PERCENTAGE_FIVE && $separateFive => 'five',
                 default => 'general',
             };
 

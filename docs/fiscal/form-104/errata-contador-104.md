@@ -6,13 +6,15 @@
 
 **Fecha:** 2026-12-08
 
-**Asunto:** ocho precisiones de casilleros antes de automatizar el Formulario 104 · estado tras la especificación v3
+**Asunto:** ocho precisiones de casilleros antes de automatizar el Formulario 104 · estado tras la especificación v4
 
 ---
 
 La lógica contable del *Manual técnico contable del Formulario 104* es correcta y se usará tal cual: notas de crédito que restan solo en neto e IVA, notas de débito que suman en bruto y neto, liquidaciones de compra con retención del 100 %, y separación entre retenciones recibidas y practicadas. La aritmética de sus escenarios también cierra.
 
-La **versión 2** del manual y la **especificación v3** (2026-12-08) incorporan el eje de versiones del formulario, las vigencias de la tarifa del 5 % y el catálogo de campos abiertos. Con ello **corrigen los ocho puntos** de esta errata. La tabla de las cuatro causas se conserva para trazabilidad; ya no describe el manual vigente.
+La **especificación v4** (2026-12-08) consolida la v3 con el manual entregado y **corrige los defectos de esa entrega**: el bloque 480–499 tenía 483 y 485 intercambiados, el 13 % y el 15 % colisionaban en la misma fecha de vigencia, el 8 % se modelaba como vigencia continua y faltaban 406/416. Con ello los cinco puntos abiertos quedan resueltos o reducidos a una decisión de firma.
+
+Las ocho diferencias entre la versión 1 del manual y el formulario oficial se agrupan en cuatro causas. Se conservan como registro; el texto vigente (v4) ya las aplica.
 
 | Causa | Puntos | Explicación |
 | :-- | :-- | :-- |
@@ -34,7 +36,7 @@ La versión 2 y la v3 ya aplican estas correcciones en su texto. Se mantienen aq
 | 5 | 607 = retenciones recibidas; 619 = subtotal a pagar | Retenciones recibidas = **609**. Subtotal a pagar = **620**. 619 = saldo de zonas afectadas | Resuelto |
 | 6 | 801 = 699 + 799; 859 = pago previo | 801 = **799 − 800**. 859 = **699 + 801**. 890 = pago previo. 902 = **máx(0, 859 − 890)** | Resuelto |
 | 7 | 601 = 429 − 564 | **499 − 564** | Resuelto |
-| 8 | 564 = (520+521)×563; 563 con 414/415/416 | 564 = **(520+521+523+524+525+526)×563**. 563 = **(411+412+415+416+417+418)/419** | Resuelto; queda abierta la inclusión del bloque 560 |
+| 8 | 564 = (520+521)×563; 563 con 414/415/416 | 564 = **(520+521+523+524+525+526)×563**. 563 = **(411+412+415+416+417+418)/419** | Resuelto; la v4 fija la regla del 560 (prorrateo salvo `full_credit_560`) |
 
 ## 2. Criterios que se mantienen
 
@@ -45,36 +47,38 @@ La versión 2 y la v3 ya aplican estas correcciones en su texto. Se mantienen aq
 - Los códigos 6 y 7 del XML alimentan **431/441** en ventas y **531/532** en compras; no son RIMPE.
 - Los campos abiertos al criterio contable de la sección 4 del manual se implementan como campos editables y confirmables, nunca como ceros automáticos.
 
-## 3. Estado de los cinco puntos abiertos tras la especificación v3
+## 3. Estado de los cinco puntos abiertos tras la especificación v4
 
-La **especificación técnica v3** (2026-12-08) actualiza el manual y responde los cinco puntos. Este es el estado real:
+La **especificación técnica v4** (2026-12-08) consolida la v3 y cierra cuatro de los cinco puntos. El quinto queda como decisión de firma, no como vacío de fórmula.
 
 | # | Punto | Estado | Qué queda |
 | :-- | :-- | :-- | :-- |
-| 1 | Fórmula del **615** | **Resuelto** | La v3 fija `MAX(0, 602 + 605 - 608)`, que sí coincide con su escenario 3B (400 + 100 = 500). |
-| 2 | **564 y el bloque 560** | **Parcial** | La v3 incluye `560` en la fórmula: `(520+521+523+524+525+526+560) × 563`, pero admite "derecho pleno del 5 % en 560 según la actividad y régimen". Falta la regla objetiva para decidir proporcional vs. pleno. |
-| 3 | Fórmula del **499** | **Parcial** | La v3 define el principio: si no hay diferimiento, `499 = 429`; si hay, liquida la porción exigible del período más las cuotas devengadas de meses previos, sin duplicar. No da la fórmula operativa ni el calendario de diferimiento. |
-| 4 | Signo de **608 y 610-614** | **Resuelto** | La v3 confirma: en el 620 se suman `608` y `610-614` (disminuyen crédito) y se restan `603/604/607`; en el 615 se resta `608`. |
-| 5 | Vigencia de tarifas | **Parcial** | La v3 fija 12 % hasta 2024-03-31 y 15 % desde 2024-04-01. No da fechas exactas para 14 % (2016), 13 % (temporal) ni 8 % (feriados turísticos). |
+| 1 | Fórmula del **615** | **Resuelto** | `MAX(0, 602 + 605 - 608)`, coincide con el escenario 3B (400 + 100 = 500). Sin cambios respecto de la v3. |
+| 2 | **564 y el bloque 560** | **Resuelto con firma** | Regla general: `(520+521+523+524+525+526+560) × 563`. Derecho pleno solo si `563 = 1.000000` o `full_credit_560 = true` (contabilidad separada con centros de costo exclusivos de ventas gravadas). El contador firma el flag por contribuyente y período. |
+| 3 | Fórmula del **499** | **Resuelto** | `482 = 429`; `483` = arrastre del 485 anterior; `484` = IVA de la base de contado por tarifa; `485 = 482 − 484`; `499 = 483 + 484`. Es la lectura del XLS oficial. Sin diferimiento: `483 = 0`, `484 = 429`, `499 = 429`. |
+| 4 | Signo de **608 y 610-614** | **Resuelto** | En el 620 se suman `608` y `610-614` y se restan `603/604/607`; en el 615 se resta `608`. |
+| 5 | Vigencia de tarifas | **Resuelto** | 12 %: 2017-06-01 → 2024-03-31. 14 %: 2016-06-01 → 2017-05-31. 15 %: desde 2024-04-01 (Decreto 198), vigente en 2026. 13 % (código 10): base legal no efectiva, cierra 2024-03-31. 8 % (código 8): solo por decreto de feriado turístico, no es rango continuo. |
 
-### Nuevas observaciones de la v3
+### Correcciones aplicadas por la v4
 
-1. **Ruteo del código 0 en ventas:** la tabla 1.2 sigue diciendo "403/413 o 404/414 según derecho a crédito". Debe ser **405/415** para el 0 % con derecho; 404/414 es 0 % sin derecho. La tabla 3.1 sí lo separa bien.
-2. **Faltan 406/416:** la sección 3.1 salta de 405/415 a 407/417 y no incluye 406/416. Sin embargo, la fórmula del 563 sí incluye 416 y el escenario 2 suma `411+412+415+417+418` sin 416. Hay que decidir: restaurar 406/416 o eliminarlos también del 563 y del 419.
-3. **Códigos 6 y 7 en compras:** la tabla 1.2 dice "531/541 (bruto) y 532/542 (neto)". Eso mezcla no objeto con exentas. Lo correcto es **531/532** para no objeto y **541/542** para exentas, como ya está en la sección 3.2 y en la matriz.
-4. **La v3 no trae el JSON de versiones:** se conserva el de la v2 (`V2025_02`, `V2024_04`, `V2016`) como esqueleto del motor. La v3 aporta las fórmulas y el criterio contable, no el ruteo por período.
+1. **Bloque 480–499:** la entrega del contador traía 483 y 485 intercambiados y calculaba el 484 como porción diferida. La v4 usa las etiquetas del XLS y conserva la aritmética: el 484 es la porción exigible del mes.
+2. **13 %:** ya no colisiona con el 15 %; termina el 2024-03-31.
+3. **8 %:** pasa de `valid_from` fijo a ventana por decreto; el motor valida la fecha o lee `<tarifa>8.00</tarifa>`.
+4. **406/416:** restaurados en la tabla, el ruteo, el 409/419 y el 563.
+5. **Totales 409/419:** incluyen el bloque 5 % (425/435); 431/441 quedan informativos. Pendiente de validación formal contra el XLS.
 
 ## 4. Necesitamos que nos confirme
 
-1. ¿La empresa presenta el formulario vigente (609/620) o conserva la versión anterior (607/619)?
-2. Si difiere el IVA de ventas a crédito, ¿cómo se calcula el 499: qué parte del 429 se declara y cómo se arrastran las cuotas de meses previos?
-3. ¿El IVA del 5 % de compras (560) se multiplica siempre por 563 o hay casos de derecho pleno? ¿Cuál es la condición objetiva?
-4. ¿Se mantienen los casilleros 406/416 para transferencias 0 % con derecho? Si no, deben salir también del 563 y del 419.
-5. ¿Cuáles son las fechas exactas de vigencia de las tarifas 14 %, 13 % y 8 %?
+1. **560 con derecho pleno:** ¿el contribuyente tiene contabilidad separada y centros de costo exclusivos de ventas gravadas? Sin esa confirmación, el 560 se prorratea por 563.
+2. **Diferimiento 480–499:** ¿aplica el Art. 67 LRTI? Si aplica, ¿la base de contado se toma del bloque `<pagos>` por tarifa?
+3. **Total 409/419:** ¿el bloque 5 % entra en el total y las transferencias no objeto/exentas (431/441) quedan fuera, como asume la v4?
+4. **8 % turismo:** ¿qué decretos y fechas cubren los períodos que va a declarar la empresa?
+5. **617:** ¿la fórmula `606 + 609 − max(0, 601 − 605)` refleja el orden de absorción que usa el SRI?
 
 ## 5. Referencias
 
-- Especificación vigente: `docs/fiscal/form-104/especificacion-tecnica-104-v3.md`
+- Especificación vigente: `docs/fiscal/form-104/especificacion-tecnica-104-v4.md`
+- Especificación anterior (histórica): `docs/fiscal/form-104/especificacion-tecnica-104-v3.md`
 - Manual versionado: `docs/fiscal/form-104/manual-contable-104-referencia-v2.md`
 - Manual anterior (histórico): `docs/fiscal/form-104/manual-contable-104-referencia.md`
 - Matriz de reglas por casillero: `docs/fiscal/form-104/matriz-reglas-104.md`
