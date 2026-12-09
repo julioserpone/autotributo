@@ -156,6 +156,68 @@ it('normaliza los impuestos de cabecera con su código de porcentaje', function 
         ->and($fiscal_document->taxesTotalCents())->toBe(1_350);
 });
 
+it('interpreta las formas de pago, su plazo y el vencimiento', function (): void {
+    $xml = str_replace(
+        '</infoFactura>',
+        <<<'XML'
+        <pagos>
+          <pago>
+            <formaPago>01</formaPago>
+            <total>60.00</total>
+          </pago>
+          <pago>
+            <formaPago>19</formaPago>
+            <total>43.50</total>
+            <plazo>30</plazo>
+            <unidadTiempo>dias</unidadTiempo>
+          </pago>
+        </pagos>
+        </infoFactura>
+        XML,
+        xmlFixture('fiscal_document/factura.xml'),
+    );
+
+    $fiscal_document = $this->parser->parse($xml);
+
+    expect($fiscal_document->payments)->toHaveCount(2)
+        ->and($fiscal_document->paymentType())->toBe('mixed')
+        ->and($fiscal_document->payments[0]->paymentMethod)->toBe('01')
+        ->and($fiscal_document->payments[0]->totalCents)->toBe(6_000)
+        ->and($fiscal_document->payments[0]->termDays)->toBe(0)
+        ->and($fiscal_document->payments[0]->dueDate)->toBeNull()
+        ->and($fiscal_document->payments[1]->paymentMethod)->toBe('19')
+        ->and($fiscal_document->payments[1]->totalCents)->toBe(4_350)
+        ->and($fiscal_document->payments[1]->termDays)->toBe(30)
+        ->and($fiscal_document->payments[1]->dueDate)->toBe('2026-10-15');
+});
+
+it('convierte meses a días y no asume contado cuando no hay pagos', function (): void {
+    $xml = str_replace(
+        '</infoFactura>',
+        <<<'XML'
+        <pagos>
+          <pago>
+            <formaPago>19</formaPago>
+            <total>103.50</total>
+            <plazo>2</plazo>
+            <unidadTiempo>meses</unidadTiempo>
+          </pago>
+        </pagos>
+        </infoFactura>
+        XML,
+        xmlFixture('fiscal_document/factura.xml'),
+    );
+
+    $withPayments = $this->parser->parse($xml);
+    $withoutPayments = $this->parser->parse(xmlFixture('fiscal_document/factura.xml'));
+
+    expect($withPayments->payments[0]->termDays)->toBe(60)
+        ->and($withPayments->paymentType())->toBe('credit')
+        ->and($withPayments->payments[0]->dueDate)->toBe('2026-11-14')
+        ->and($withoutPayments->payments)->toBe([])
+        ->and($withoutPayments->paymentType())->toBe('unspecified');
+});
+
 it('marca los totales inconsistentes en lugar de corregirlos', function (): void {
     $xml = str_replace('<importeTotal>103.50</importeTotal>', '<importeTotal>104.00</importeTotal>', xmlFixture('fiscal_document/factura.xml'));
 

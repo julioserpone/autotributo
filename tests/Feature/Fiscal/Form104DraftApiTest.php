@@ -104,7 +104,7 @@ it('devuelve los campos del formulario oficial del 104 en su orden', function ()
         ->assertJsonPath('data.period.form_code', '104')
         ->assertJsonPath('data.period.resolution', 'NAC-DGERCGC16-00000210')
         ->assertJsonPath('data.status.draft', true)
-        ->assertJsonPath('data.status.editable', false);
+        ->assertJsonPath('data.status.editable', true);
 
     $fields = array_column($response->json('data.lines'), 'field');
 
@@ -482,6 +482,50 @@ it('separa no objeto y exento de la base gravada y rutea el 8 % como gravado', f
 
     // El IVA de compras solo suma las tarifas gravadas.
     expect(form104Line($lines, '529')['value_cents'])->toBe(6_000);
+});
+
+it('separa las ventas gravadas de contado y a crédito según el bloque de pagos', function (): void {
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'payment_type' => 'cash',
+        'base_cents' => 60_000,
+        'tax_cents' => 9_000,
+    ]);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'payment_type' => 'credit',
+        'base_cents' => 40_000,
+        'tax_cents' => 6_000,
+    ]);
+
+    $response = $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104?year=2026&month=9');
+
+    $response->assertOk();
+
+    $lines = $response->json('data.lines');
+
+    expect(form104Line($lines, '480')['value_cents'])->toBe(60_000)
+        ->and(form104Line($lines, '480')['requires_signoff'])->toBeTrue()
+        ->and(form104Line($lines, '480')['sources'][0]['filter']['payment_type'])->toBe('cash')
+        ->and(form104Line($lines, '481')['value_cents'])->toBe(40_000)
+        ->and(form104Line($lines, '481')['requires_signoff'])->toBeTrue()
+        ->and(form104Line($lines, '481')['sources'][0]['filter']['payment_type'])->toBe('credit');
+});
+
+it('deja 480 y 481 sin fuente cuando las ventas no tienen dato de pago', function (): void {
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id);
+
+    $response = $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104?year=2026&month=9');
+
+    $response->assertOk();
+
+    $lines = $response->json('data.lines');
+
+    expect(form104Line($lines, '480')['unavailable'])->toBeTrue()
+        ->and(form104Line($lines, '480')['value_cents'])->toBeNull()
+        ->and(form104Line($lines, '481')['unavailable'])->toBeTrue()
+        ->and(form104Line($lines, '481')['value_cents'])->toBeNull();
 });
 
 it('cuenta los hallazgos abiertos del período como bloqueantes del cierre', function (): void {

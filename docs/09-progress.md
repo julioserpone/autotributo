@@ -2,7 +2,7 @@
 
 > Tabla viva del proyecto. Se actualiza al cerrar cada tarea (una tarea = un commit/PR). La fuente de verdad del alcance sigue siendo `docs/02-implementation-plan.md`.
 
-**Última actualización:** 2026-12-03
+**Última actualización:** 2026-12-09
 
 ## Resumen por fase
 
@@ -181,7 +181,7 @@
 | F5-02a | Validación contable en la aplicación | Completado (flujo, guía y visor de código) | P1 | `/fiscal-signoffs`, catálogo de etapas/versiones con huella SHA-256, decisiones append-only, comentarios e historial; guía general y guía por etapa para la contadora; visor controlado de archivos fuente permitidos por etapa (`FiscalSignoffSourceCatalog`, `FiscalSignoffController::sourceFiles/sourceFile`) con allowlist, validación de ruta y límite de tamaño. Las guías identifican evidencia faltante. No es firma electrónica legal ni habilita cálculos sin validar |
 | F5-07 | Confiabilidad de los agregados (fase 0 del 104) | Completado | **P1.5** | Implementados estado/error/contador de intentos, alineación de índice y resolución por catálogo, reintento encolado ante fallos, endpoint y botón de recálculo, y código de salida no cero del comando. Validación integral cubierta por `PeriodAggregateIntegrationTest`: recálculo multi-mes con tarifas mixtas (12/15/0 %), ventas y compras, notas de crédito/débito, retenciones practicadas, idempotencia, código de porcentaje desconocido, comando para todos los meses y código de salida, y propagación de fallos del job para el reintento en cola. 10 tests nuevos |
 | F5-08 | Exportaciones y validación contable | Pendiente | P2 | PDF/Excel/CSV ATS + 12 escenarios dorados firmados |
-| F5-09 | Formulario 104 completo | En curso (entrega inicial) | P2 (cierre tras firma) | `docs/02` §7.2. Se preserva y expone el impuesto por línea de XML para revisión, y el borrador evita presentar como definitivos valores sin fuente. Pendiente naturaleza IVA, NC/ND relacionadas, arrastre, reconciliación de las 108 líneas del endpoint contra las 88 documentadas, perfil fiscal y cierre/pago |
+| F5-09 | Formulario 104 completo | En curso (entrega inicial) | P2 (cierre tras firma) | `docs/02` §7.2. Se preserva y expone el impuesto por línea de XML para revisión, y el borrador evita presentar como definitivos valores sin fuente. **2026-12-09:** `480/481` se calculan desde `<pagos>` (`fiscal_document_payments` + `payment_type` en los agregados) y los casilleros se pueden confirmar a mano con motivo (`form104_line_overrides`, `PUT/DELETE .../form-104/overrides/{lineCode}`). Pendiente naturaleza IVA, NC/ND relacionadas, arrastre, reconciliación de líneas contra las 88 documentadas, perfil fiscal y cierre/pago |
 | F5-02…F5-06 | 104, 103, 102/101, ciclo de vida y drill-down | Pendiente | P2 (tras firma) | Ver `docs/02` §7 |
 
 ## Pendientes transversales (2026-11-23)
@@ -448,3 +448,11 @@ completa en verde (777 tests), PHPStan y Pint limpios.
 - **Errata y matriz:** los cinco puntos abiertos quedan resueltos o reducidos a firma (`full_credit_560`, diferimiento, total 409/419, calendario del 8 % y fórmula del 617). El PDF de la errata se regeneró.
 - **Código:** el borrador del 104 deja de agrupar el 5 % con la tarifa general y resuelve el ruleset por período; 425/435/445 y 540/550/560 se calculan con sus propias reglas y 429/409/419 se derivan de ellas. Las operaciones no objeto (6) y exentas (7) se separan de la base gravada hacia 431/531/541, y el 8 % tributa como tarifa diferente de cero. La liquidación 480–499 se estima sin diferimiento (`483 = 0`, `484 = 429`, `485 = 0`, `499 = 429`) y queda marcada para firma; los casilleros sin fuente siguen marcados, no en cero.
 - **Pendiente de firma:** `docs/fiscal-signoff.md` continúa sin firmas; el 560 se prorratea por defecto hasta que el contador confirme el derecho pleno.
+
+## Revisión 2026-12-09 — pagos del comprobante y confirmación manual del 104
+
+- **480/481 desde el XML:** el parser lee `<pagos>` (forma, total, plazo y unidad de tiempo) y lo persiste en `fiscal_document_payments`; los meses se convierten a 30 días. `period_aggregates.payment_type` (`cash`, `credit`, `mixed`, `unspecified`) separa la base gravada de ventas por forma de pago. Una factura sin `<pagos>` no se asume de contado y un pago mixto no se reparte: ambos quedan como dato por revisar.
+- **Casilleros confirmados:** `form104_line_overrides` guarda el valor confirmado por el contador con motivo obligatorio, autor y borrado lógico. `PUT`/`DELETE /v1/companies/{company}/form-104/overrides/{lineCode}` aplican o retiran el override sobre el borrador; solo con el período abierto y solo para `owner`/`accountant`. El valor confirmado deja de pedir firma y `PersistForm104Declaration` lo registra como `manual_override`, incluido el cero confirmado.
+- **UI:** botón de confirmación por casillero y diálogo de cifra + motivo; el estado «Confirmado» reemplaza al cálculo. El formulario no ofrece edición cuando el período está cerrado.
+- **OpenAPI y modelo de datos:** `docs/openapi.json` regenerado; `docs/03-data-model.md` documenta las dos tablas nuevas y la dimensión de pago.
+- **Validación:** `make check` verde (806 tests) y typecheck/ESLint/Vitest del 104 en verde. Persisten sin firma el diferimiento 480–499, el criterio de `full_credit_560`, el calendario del 8 %, la fórmula 409/419 y el 617.

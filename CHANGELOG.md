@@ -6,6 +6,15 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Added — Formulario 104: captura de 480/481 y confirmación manual de casilleros (2026-12-09)
+
+- **Formas de pago del XML:** `PackageSriFiscalDocumentParser` lee el bloque `<pagos>` de cada factura (forma, total, plazo, unidad de tiempo), lo expone como `SriFiscalDocumentPaymentData` y `PersistSriFiscalDocument` lo guarda en la nueva tabla `fiscal_document_payments`. Los meses se convierten a 30 días y el vencimiento es informativo.
+- **Dimensión de pago en los agregados:** `period_aggregates.payment_type` (`cash`/`credit`/`mixed`/`unspecified`) entra en la clave única. `ComputePeriodAggregates` la deriva por comprobante solo para ventas; una factura sin `<pagos>` queda en `unspecified`, no se asume de contado, y los pagos mixtos tampoco se reparten.
+- **480/481:** el borrador suma la base gravada de ventas de contado y a crédito, excluyendo 0 %, no objeto (6) y exento (7). Si no hay base clasificada, el casillero se muestra pendiente; si es parcial, se advierte que faltan ventas sin dato de pago.
+- **Overrides del contador:** nueva tabla `form104_line_overrides` (motivo obligatorio, autor, borrado lógico) y endpoints `PUT`/`DELETE /v1/companies/{company}/form-104/overrides/{lineCode}`. El borrador aplica el valor confirmado sobre el cálculo (`overridden`, `override_reason`, deja de pedir firma) y solo se permite con el período abierto. `PersistForm104Declaration` registra el override como `manual_override`, incluidos los ceros confirmados; un cero calculado no se registra.
+- **UI:** botón de confirmación por casillero en `Form104SectionTable` y diálogo con cifra y motivo en `Form104Page`; el estado «Confirmado» reemplaza al cálculo.
+- Tests: parser y persistencia de pagos, agregados por tipo de pago, 480/481, overrides (permisos, período cerrado, aislamiento de tenant, traza manual) y componentes/store. `make check` en verde.
+
 ### Docs — Formulario 104: especificación v4 consolidada y reglas del motor (2026-12-08)
 
 - **Especificación v4:** `docs/fiscal/form-104/especificacion-tecnica-104-v4.md` reemplaza a la v3. Corrige el bloque 480–499 con las etiquetas del XLS (`482 = 429`, `483` arrastre previo, `484` porción de contado, `485 = 482 − 484`, `499 = 483 + 484`), cierra el 13 % el 2024-03-31 (base legal no efectiva desde el Decreto 198), modela el 8 % como ventana por decreto de feriado, restaura 406/416 y agrega el contrato JSON (`engine_version 4.1.0`) con los rulesets `FORM_104_*`.

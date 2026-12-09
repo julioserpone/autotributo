@@ -51,6 +51,7 @@ final readonly class Form104Draft
      *     editable: bool,
      *     source: string,
      *     requires_signoff: bool,
+     *     overrides_count: int,
      *     notice: string,
      * }  $status
      * @param  list<array<string, mixed>>  $lines

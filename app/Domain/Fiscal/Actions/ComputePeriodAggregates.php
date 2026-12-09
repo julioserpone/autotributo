@@ -112,7 +112,7 @@ final readonly class ComputePeriodAggregates
         $end = $start->copy()->endOfMonth();
 
         $documents = FiscalDocument::query()
-            ->with(['taxes', 'retentions'])
+            ->with(['taxes', 'retentions', 'payments'])
             ->where('company_id', $company->id)
             ->whereBetween('issue_date', [$start->toDateString(), $end->toDateString()])
             ->get();
@@ -143,6 +143,7 @@ final readonly class ComputePeriodAggregates
 
         foreach ($documents as $document) {
             $direction = $document->document_type->tradeDirection($document->direction);
+            $paymentType = $this->paymentType($document, $direction);
 
             foreach ($document->taxes as $tax) {
                 [$rate, $known] = $this->effectiveRate(
@@ -158,6 +159,7 @@ final readonly class ComputePeriodAggregates
                 $key = implode('|', [
                     $direction,
                     $document->document_type->value,
+                    $paymentType,
                     $tax->tax_code,
                     $tax->sri_percentage_code,
                     $rate,
@@ -167,6 +169,7 @@ final readonly class ComputePeriodAggregates
                     $buckets[$key] = [
                         'direction' => $direction,
                         'document_type' => $document->document_type->value,
+                        'payment_type' => $paymentType,
                         'tax_code' => $tax->tax_code,
                         'sri_percentage_code' => $tax->sri_percentage_code,
                         'rate' => $rate,
@@ -190,6 +193,7 @@ final readonly class ComputePeriodAggregates
                 $key = implode('|', [
                     $direction,
                     $document->document_type->value,
+                    'unspecified',
                     $retention->retention_code,
                     '',
                     (string) $retention->rate,
@@ -199,6 +203,7 @@ final readonly class ComputePeriodAggregates
                     $buckets[$key] = [
                         'direction' => $direction,
                         'document_type' => $document->document_type->value,
+                        'payment_type' => 'unspecified',
                         'tax_code' => $retention->retention_code,
                         'sri_percentage_code' => '',
                         'rate' => $retention->rate,
@@ -233,6 +238,7 @@ final readonly class ComputePeriodAggregates
                 'fiscal_period_id' => $period->id,
                 'direction' => $bucket['direction'],
                 'document_type' => $bucket['document_type'],
+                'payment_type' => $bucket['payment_type'],
                 'tax_code' => $bucket['tax_code'],
                 'sri_percentage_code' => $bucket['sri_percentage_code'],
                 'rate' => $bucket['rate'],
@@ -246,6 +252,43 @@ final readonly class ComputePeriodAggregates
         }
 
         return count($buckets);
+    }
+
+    /**
+     * Tipo de pago de la operación para la dimensión de los agregados.
+     *
+     * Solo las ventas pueden separarse: las compras y los documentos que no
+     * son factura (notas de crédito/débito) no traen formas de pago útiles
+     * para el 104. Una factura sin `<pagos>` queda como `unspecified` —no se
+     * asume contado— y una factura pagada en parte al contado y en parte a
+     * crédito también, porque el agregado no puede repartir el impuesto.
+     */
+    private function paymentType(FiscalDocument $document, string $direction): string
+    {
+        if ($direction !== 'sales') {
+            return 'unspecified';
+        }
+
+        $credit = false;
+        $cash = false;
+
+        foreach ($document->payments as $payment) {
+            if ($payment->term_days > 0) {
+                $credit = true;
+            } else {
+                $cash = true;
+            }
+        }
+
+        if ($credit && $cash) {
+            return 'mixed';
+        }
+
+        if ($credit) {
+            return 'credit';
+        }
+
+        return $cash ? 'cash' : 'unspecified';
     }
 
     /**

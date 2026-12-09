@@ -8,6 +8,7 @@ use App\Domain\Shared\Values\Money;
 use App\Domain\Sri\Contracts\SriFiscalDocumentParser;
 use App\Domain\Sri\Data\SriFiscalDocumentData;
 use App\Domain\Sri\Data\SriFiscalDocumentItemData;
+use App\Domain\Sri\Data\SriFiscalDocumentPaymentData;
 use App\Domain\Sri\Data\SriFiscalDocumentTaxData;
 use App\Domain\Sri\Data\SriRetentionData;
 use App\Domain\Sri\Enums\SriDocumentType;
@@ -61,6 +62,7 @@ final readonly class PackageSriFiscalDocumentParser implements SriFiscalDocument
                 $this->itemTaxes($xml),
                 $retentions,
                 $data->tipo === '07' ? $this->withholdingReceiver($xml) : null,
+                $this->payments($xml, $data->fechaEmision),
             );
         } catch (ComprobanteException $exception) {
             throw SriXmlException::unreadable($exception);
@@ -71,12 +73,14 @@ final readonly class PackageSriFiscalDocumentParser implements SriFiscalDocument
      * @param  list<list<SriFiscalDocumentTaxData>>  $itemTaxes
      * @param  list<RetencionData>  $retentions
      * @param  array{0: string, 1: string}|null  $withholdingReceiver
+     * @param  list<SriFiscalDocumentPaymentData>  $payments
      */
     private function map(
         ComprobanteData $data,
         array $itemTaxes,
         array $retentions,
         ?array $withholdingReceiver = null,
+        array $payments = [],
     ): SriFiscalDocumentData {
         $type = SriDocumentType::tryFrom($data->tipo);
 
@@ -122,6 +126,7 @@ final readonly class PackageSriFiscalDocumentParser implements SriFiscalDocument
             reason: $data->motivo,
             authorizationDate: $data->fechaAutorizacion,
             retentions: array_map($this->retention(...), $retentions),
+            payments: $payments,
         );
     }
 
@@ -244,6 +249,96 @@ final readonly class PackageSriFiscalDocumentParser implements SriFiscalDocument
         }
 
         return $date->format('Y-m-d');
+    }
+
+    /**
+     * Formas de pago del bloque `<pagos>`.
+     *
+     * El lector del paquete no interpreta este bloque; el 104 necesita el
+     * plazo de cada pago para separar ventas de contado (480) y a crédito
+     * (481). Un período sin pagos no se asume de contado: queda sin dato.
+     *
+     * @return list<SriFiscalDocumentPaymentData>
+     */
+    private function payments(string $xml, string $issueDate): array
+    {
+        $document = new DOMDocument;
+        $previous = libxml_use_internal_errors(true);
+
+        try {
+            if (! $document->loadXML($xml, LIBXML_NONET | LIBXML_NOBLANKS)) {
+                return [];
+            }
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($previous);
+        }
+
+        $xpath = new DOMXPath($document);
+        $nodes = $xpath->query('//*[local-name()="pagos"]/*[local-name()="pago"]');
+
+        if ($nodes === false) {
+            return [];
+        }
+
+        $payments = [];
+
+        foreach ($nodes as $node) {
+            if (! $node instanceof DOMElement) {
+                continue;
+            }
+
+            $total = $this->optionalText($xpath, 'total', $node);
+
+            if ($total === null) {
+                continue;
+            }
+
+            $termDays = $this->termDays($xpath, $node);
+
+            $payments[] = new SriFiscalDocumentPaymentData(
+                paymentMethod: $this->optionalText($xpath, 'formaPago', $node) ?? '',
+                totalCents: $this->moneyCents($total),
+                termDays: $termDays,
+                dueDate: $this->dueDate($issueDate, $termDays),
+            );
+        }
+
+        return $payments;
+    }
+
+    /**
+     * Plazo en días. El SRI expresa los meses como unidad de tiempo; se
+     * convierten a 30 días para clasificar contado/crédito, no para cobrar.
+     */
+    private function termDays(DOMXPath $xpath, DOMElement $node): int
+    {
+        $plazo = $this->optionalText($xpath, 'plazo', $node);
+
+        if ($plazo === null || ! is_numeric($plazo)) {
+            return 0;
+        }
+
+        $days = (int) $plazo;
+
+        if ($days <= 0) {
+            return 0;
+        }
+
+        $unit = strtolower($this->optionalText($xpath, 'unidadTiempo', $node) ?? '');
+
+        return str_starts_with($unit, 'mes') ? $days * 30 : $days;
+    }
+
+    private function dueDate(string $issueDate, int $termDays): ?string
+    {
+        if ($termDays <= 0) {
+            return null;
+        }
+
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $issueDate);
+
+        return $date === false ? null : $date->modify("+{$termDays} days")->format('Y-m-d');
     }
 
     /**

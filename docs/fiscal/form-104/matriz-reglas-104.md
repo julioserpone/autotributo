@@ -80,8 +80,8 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 | 445 | X | IVA 5 % de ventas locales | — | no |
 | 453 | E | IVA de NC por compensar próximo mes | 0 | sí |
 | 454 | E | IVA de reembolsos como intermediario | 0 | sí |
-| 480 | X/E | Base gravada a contado (bloque `pagos`) | sin dato → E | sí |
-| 481 | X/E | Base gravada a crédito (plazo > 0) | sin dato → E | sí |
+| 480 | X/E | Base gravada a contado: suma de ventas con `<pagos>` sin plazo (tarifa ≠ 0, 6, 7) | sin dato → pendiente (no 0), no se asume contado | sí |
+| 481 | X/E | Base gravada a crédito: suma de ventas con plazo > 0 (tarifa ≠ 0, 6, 7) | sin dato → pendiente (no 0); pagos mixtos no se reparten | sí |
 | 482 | F | Trasládese 429 | — | no |
 | 483 | E/F | 485 de la declaración anterior (arrastre del mes previo) | 0 confirmado | sí |
 | 484 | F | Sin diferimiento: 429. Con diferimiento: IVA de la base de contado por tarifa (Σ tarifa × base contado). Fallback: 429 × 480/(480+481), marcado como estimación | — | no |

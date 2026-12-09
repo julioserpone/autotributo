@@ -6,9 +6,12 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Companies\Models\Company;
 use App\Domain\Fiscal\Actions\BuildForm104Draft;
+use App\Domain\Fiscal\Actions\DeleteForm104LineOverride;
 use App\Domain\Fiscal\Actions\PersistForm104Declaration;
 use App\Domain\Fiscal\Actions\ReconcileDeclaration;
+use App\Domain\Fiscal\Actions\SaveForm104LineOverride;
 use App\Domain\Fiscal\Actions\TransitionDeclaration;
+use App\Domain\Fiscal\Catalogs\Form104OfficialForm;
 use App\Domain\Fiscal\Data\Form104Draft;
 use App\Domain\Fiscal\Enums\DeclarationStatus;
 use App\Domain\Fiscal\Exceptions\DeclarationLifecycleViolation;
@@ -20,6 +23,7 @@ use App\Domain\Tenancy\Permissions\RolePermissions;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Fiscal\DeclarationTransitionRequest;
 use App\Http\Requests\Fiscal\PersistForm104DeclarationRequest;
+use App\Http\Requests\Fiscal\SaveForm104LineOverrideRequest;
 use App\Models\User;
 use App\Support\Http\ProblemDetails;
 use Illuminate\Http\JsonResponse;
@@ -40,6 +44,8 @@ final class Form104Controller extends Controller
         private readonly PersistForm104Declaration $persist,
         private readonly TransitionDeclaration $transition,
         private readonly ReconcileDeclaration $reconcile,
+        private readonly SaveForm104LineOverride $saveLineOverride,
+        private readonly DeleteForm104LineOverride $deleteLineOverride,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -90,6 +96,70 @@ final class Form104Controller extends Controller
         }
 
         return response()->json(['data' => $this->declarationPayload($declaration)], 201);
+    }
+
+    /**
+     * Confirma el valor de un casillero del 104.
+     *
+     * Devuelve el borrador recalculado con el override aplicado, en la misma
+     * forma que el `GET`, para que la UI no tenga que volver a pedirlo.
+     */
+    public function saveOverride(SaveForm104LineOverrideRequest $request, Company $company, string $lineCode): JsonResponse
+    {
+        abort_unless(Form104OfficialForm::hasField($lineCode), 404);
+
+        $user = $request->user();
+
+        abort_unless($user instanceof User, 401);
+
+        $validated = $request->validated();
+
+        try {
+            $this->saveLineOverride->handle(
+                $company,
+                $user,
+                (int) $validated['year'],
+                (int) $validated['month'],
+                $lineCode,
+                (int) $validated['value_cents'],
+                (string) $validated['reason'],
+            );
+        } catch (DeclarationLifecycleViolation $exception) {
+            return $this->lifecycleProblem($exception);
+        }
+
+        return response()->json($this->payload(
+            $this->build->handle($company, (int) $validated['year'], (int) $validated['month']),
+        ));
+    }
+
+    /**
+     * Retira la confirmación manual de un casillero y devuelve el borrador
+     * recalculado.
+     */
+    public function deleteOverride(Request $request, Company $company, string $lineCode): JsonResponse
+    {
+        abort_unless(RolePermissions::sameTenant($company), 404);
+        Gate::authorize('create', TaxDeclaration::class);
+        abort_unless(Form104OfficialForm::hasField($lineCode), 404);
+
+        $request->validate([
+            'year' => ['required', 'integer', 'between:2000,2100'],
+            'month' => ['required', 'integer', 'between:1,12'],
+        ]);
+
+        $year = (int) $request->input('year');
+        $month = (int) $request->input('month');
+
+        try {
+            $this->deleteLineOverride->handle($company, $year, $month, $lineCode);
+        } catch (DeclarationLifecycleViolation $exception) {
+            return $this->lifecycleProblem($exception);
+        }
+
+        return response()->json($this->payload(
+            $this->build->handle($company, $year, $month),
+        ));
     }
 
     /**

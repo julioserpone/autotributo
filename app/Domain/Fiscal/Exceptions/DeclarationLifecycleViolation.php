@@ -62,6 +62,14 @@ final class DeclarationLifecycleViolation extends RuntimeException
         ), 409);
     }
 
+    public static function periodLocked(): self
+    {
+        return new self(
+            'El período está cerrado y no admite cambios manuales. Reábrelo o genera una versión nueva de la declaración.',
+            409,
+        );
+    }
+
     public function statusCode(): int
     {
         return $this->statusCode;

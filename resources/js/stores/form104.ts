@@ -2,7 +2,7 @@ import { computed, ref } from 'vue';
 
 import { defineStore } from 'pinia';
 
-import { getJson, postJson } from '@/lib/api';
+import { getJson, postJson, putJson, deleteJson } from '@/lib/api';
 
 /**
  * Borrador del Formulario 104 (F4-09).
@@ -34,6 +34,17 @@ export interface Form104Line {
     requires_signoff: boolean;
     unavailable: boolean;
     manual: boolean;
+    /** Cifra confirmada por el contador; reemplaza el cálculo automático. */
+    overridden: boolean;
+    override_reason: string | null;
+    override: {
+        id: number;
+        reason: string;
+        value_cents: number;
+        created_by: number | null;
+        updated_by: number | null;
+        updated_at: string | null;
+    } | null;
     note: string | null;
 }
 
@@ -104,6 +115,8 @@ export interface Form104Draft {
         editable: boolean;
         source: string;
         requires_signoff: boolean;
+        /** Cuántos casilleros confirmó el contador en el período. */
+        overrides_count: number;
         notice: string;
     };
     lines: Form104Line[];
@@ -129,6 +142,7 @@ export const useForm104Store = defineStore('form_104', () => {
     const loading = ref(false);
     const recomputing = ref(false);
     const saving = ref(false);
+    const savingOverride = ref<string | null>(null);
     const transitioningAction = ref<DeclarationTransition | null>(null);
     const transitioning = computed(() => transitioningAction.value !== null);
     const error = ref<string | null>(null);
@@ -195,6 +209,71 @@ export const useForm104Store = defineStore('form_104', () => {
             return false;
         } finally {
             recomputing.value = false;
+        }
+    }
+
+    /**
+     * Confirma el valor de un casillero del 104 (override del contador).
+     *
+     * El backend devuelve el borrador recalculado, así que la vista se
+     * actualiza sin una segunda petición. El motivo es obligatorio.
+     */
+    async function saveOverride(
+        companyId: string,
+        lineCode: string,
+        valueCents: number,
+        reason: string,
+    ): Promise<boolean> {
+        savingOverride.value = lineCode;
+        error.value = null;
+
+        try {
+            const response = await putJson<{ data: Form104Draft }>(
+                `/api/v1/companies/${companyId}/form-104/overrides/${lineCode}`,
+                {
+                    year: year.value,
+                    month: month.value,
+                    value_cents: valueCents,
+                    reason,
+                },
+            );
+
+            draft.value = response.data;
+
+            return true;
+        } catch (caught: unknown) {
+            error.value = caught instanceof Error
+                ? caught.message
+                : 'No se pudo confirmar el casillero.';
+
+            return false;
+        } finally {
+            savingOverride.value = null;
+        }
+    }
+
+    /** Retira la confirmación manual y vuelve al cálculo automático. */
+    async function deleteOverride(companyId: string, lineCode: string): Promise<boolean> {
+        savingOverride.value = lineCode;
+        error.value = null;
+
+        try {
+            const response = await deleteJson<{ data: Form104Draft }>(
+                `/api/v1/companies/${companyId}/form-104/overrides/${lineCode}`
+                    + `?year=${year.value}&month=${month.value}`,
+            );
+
+            draft.value = response.data;
+
+            return true;
+        } catch (caught: unknown) {
+            error.value = caught instanceof Error
+                ? caught.message
+                : 'No se pudo retirar la confirmación del casillero.';
+
+            return false;
+        } finally {
+            savingOverride.value = null;
         }
     }
 
@@ -300,6 +379,7 @@ export const useForm104Store = defineStore('form_104', () => {
         loading.value = false;
         recomputing.value = false;
         saving.value = false;
+        savingOverride.value = null;
         transitioningAction.value = null;
     }
 
@@ -309,6 +389,7 @@ export const useForm104Store = defineStore('form_104', () => {
         loading,
         recomputing,
         saving,
+        savingOverride,
         transitioning,
         transitioningAction,
         error,
@@ -326,6 +407,8 @@ export const useForm104Store = defineStore('form_104', () => {
         fetchDeclaration,
         recompute,
         saveDraft,
+        saveOverride,
+        deleteOverride,
         transitionDeclaration,
         setPeriod,
         reset,

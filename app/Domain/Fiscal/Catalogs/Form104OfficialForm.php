@@ -189,4 +189,27 @@ final class Form104OfficialForm
             ],
         ];
     }
+
+    /**
+     * Códigos de todos los casilleros del formulario, en orden oficial.
+     *
+     * @return list<string>
+     */
+    public static function fieldCodes(): array
+    {
+        $codes = [];
+
+        foreach (self::sections() as $section) {
+            foreach ($section['fields'] as $field) {
+                $codes[] = $field['field'];
+            }
+        }
+
+        return $codes;
+    }
+
+    public static function hasField(string $field): bool
+    {
+        return in_array($field, self::fieldCodes(), true);
+    }
 }

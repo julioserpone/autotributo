@@ -338,7 +338,7 @@ Este bloque es la referencia normativa del cálculo; el código debe implementar
 
 ```json
 {
-  "engine_version": "4.1.0",
+  "engine_version": "4.2.0",
   "rulesets": {
     "FORM_104_V2025_02_CURRENT": {
       "period_from": "2025-02-01",
@@ -447,6 +447,8 @@ Este bloque es la referencia normativa del cálculo; el código debe implementar
 | 6 | 560 | "derecho pleno según actividad" | Regla objetiva con `full_credit_560` y `563 = 1` |
 | 7 | 409/419 | Incluían 431/441 | Incluyen 425/435; 431/441 quedan informativos |
 | 8 | Contrato del motor | Sin JSON | JSON versionado con rulesets `FORM_104_*` |
+| 9 | 480/481 | Pendiente de captura manual | Derivados del bloque `<pagos>` del comprobante; sin pagos quedan pendientes, no en cero |
+| 10 | Casilleros confirmados | Solo cálculo automático | Tabla de overrides con motivo y autor; el valor confirmado reemplaza el cálculo y viaja en la declaración |
 
 ## **6.2 Puntos que requieren firma del contador**
 
@@ -457,4 +459,14 @@ Este bloque es la referencia normativa del cálculo; el código debe implementar
 | 3 | Total 409/419 | Si el bloque 5 % entra en el total y si 431/441 queda fuera | 409/419 se muestran como provisionales |
 | 4 | 8 % turismo | Decretos y fechas que aplican a los períodos declarados | Los comprobantes al 8 % se marcan para revisión |
 | 5 | 617 | Fórmula del remanente de retenciones | 617 queda como pendiente, no como cero |
+
+## **6.3 Captura de 480/481 y confirmación de casilleros**
+
+**480/481 desde el XML.** El motor lee el bloque `<pagos>` de cada factura y conserva una fila por forma de pago con su plazo en días (los meses se convierten a 30 días). La operación se clasifica como `cash` (todas las formas sin plazo), `credit` (todas con plazo), `mixed` (conviven ambas) o `unspecified` (el comprobante no informa pagos). `480` suma la base gravada de operaciones `cash` y `481` la de operaciones `credit`; solo entran tarifas distintas de 0 %, no objeto (6) y exento (7).
+
+- Una factura sin `<pagos>` **no se asume de contado**: no suma a `480` ni a `481` y el casillero se muestra pendiente si no hay otra base clasificada.
+- Una factura `mixed` tampoco se reparte: va a `unspecified` porque el agregado no puede separar el impuesto por forma de pago.
+- Cuando hay base clasificada y base sin dato en el mismo período, el casillero muestra la cifra parcial con una advertencia explícita.
+
+**Confirmación manual.** Mientras el período esté abierto (`fiscal_periods.locked_at` nulo y estado distinto de `locked`/`closed`), el contador puede confirmar cualquier casillero con `PUT /v1/companies/{company}/form-104/overrides/{lineCode}`. Cada confirmación exige `reason` y deja autor y fecha; `DELETE` sobre la misma ruta retira la confirmación y el borrador vuelve al cálculo automático. Un valor confirmado en cero es una decisión válida y se conserva como fuente manual en la declaración; un cero calculado no se registra.
 

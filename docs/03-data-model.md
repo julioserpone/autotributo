@@ -229,6 +229,7 @@ requieren reimportación para poblar esta tabla.
 
 ### `fiscal_document_payments`
 `id`, `tenant_id`, `fiscal_document_id`, `payment_method`, `total_cents`, `term_days`, `due_date`.
+Se llena desde el bloque `<pagos>` del XML. `term_days` es el plazo convertido a días (los meses se expresan como 30) y `due_date` es solo informativo. El 104 usa la presencia de plazo para separar ventas de contado (480) y a crédito (481); una factura sin `<pagos>` no se asume de contado.
 
 ### `retention_lines`
 Para documentos tipo `07`: `id`, `tenant_id`, `fiscal_document_id`, `tax_type` (`IR`,`IVA`), `retention_code` nullable, `base_cents`, `rate`, `amount_cents`, `retention_rate_id`, `document_number`, `support_document_type`, `support_document_date`. Cuando solo existe el RIDE, sus líneas permanecen sin código hasta clasificación manual; no entran en agregados ni en el borrador del Formulario 103 mientras estén pendientes.
@@ -312,9 +313,15 @@ Se conserva historial en `audit_logs`; para análisis de calidad se agrega `clas
 
 ### `period_aggregates`
 Agregados materializados por período y dimensión:
-`id`, `tenant_id`, `company_id`, `fiscal_period_id`, `direction` (`purchases`,`sales`), `document_type`, `tax_code`, `sri_percentage_code`, `rate`, `base_cents`, `tax_cents`, `retention_cents`, `documents_count`, `computed_at`, `version`.
+`id`, `tenant_id`, `company_id`, `fiscal_period_id`, `direction` (`purchases`,`sales`), `document_type`, `payment_type` (`cash`,`credit`,`mixed`,`unspecified`), `tax_code`, `sri_percentage_code`, `rate`, `base_cents`, `tax_cents`, `retention_cents`, `documents_count`, `computed_at`, `version`.
 
-Unique `(fiscal_period_id, direction, document_type, tax_code, sri_percentage_code)`. Se recalculan completos (idempotente) cuando cambia un comprobante del período.
+Unique `(fiscal_period_id, direction, document_type, payment_type, tax_code, sri_percentage_code, rate)`. `payment_type` solo se deriva para ventas; compras y notas de crédito/débito quedan en `unspecified`. Se recalculan completos (idempotente) cuando cambia un comprobante del período.
+
+### `form104_line_overrides`
+Valor confirmado por el contador para un casillero del 104:
+`id`, `tenant_id`, `company_id`, `form_code` (`104`), `year`, `month`, `line_code`, `value_cents`, `reason`, `created_by`, `updated_by`, `deleted_at` null, timestamps.
+
+Unique `(tenant_id, company_id, form_code, year, month, line_code)`. Se aplica sobre el borrador calculado; el valor confirmado reemplaza la cifra automática y viaja en el `payload` de la declaración. El borrado es lógico para conservar la traza de las confirmaciones retiradas. Solo se permite mientras el período esté abierto (`fiscal_periods.locked_at` nulo y estado distinto de `locked`/`closed`).
 
 ### `tax_declarations`
 Implementada en F5-02/F5-05 como tabla del formulario 104 (el modelo sigue sirviendo a 103/102/101).
@@ -341,7 +348,7 @@ Registro append-only de cada transición del ciclo de vida:
 `id`, `tenant_id`, `tax_declaration_id`, `from_status` null, `to_status`, `reason` null (obligatorio al devolver a borrador), `user_id` null, `created_at`. Índice `(tax_declaration_id, created_at)`. Es la evidencia de quién aprobó, presentó o pidió cambios y con qué motivo; no se edita ni se borra.
 
 ### `declaration_line_entries`
-Trazabilidad de cada casillero de una declaración persistida hacia sus fuentes (`period_aggregates`): `id`, `tenant_id`, `tax_declaration_id`, `line_code`, `source_type` (`period_aggregates`), `source_id` null (id del período fiscal de origen), `amount_cents`, `created_at`/`updated_at`. Índices `(tenant_id, tax_declaration_id)` y `(tenant_id, source_type, source_id)`. Se regenera al persistir la declaración. Permite el drill-down y la reconciliación (F5-06): una declaración se aprueba solo si no tiene diferencias con el cálculo actual o si se justifican.
+Trazabilidad de cada casillero de una declaración persistida hacia sus fuentes (`period_aggregates` o `form104_line_overrides`): `id`, `tenant_id`, `tax_declaration_id`, `line_code`, `source_type` (`period_aggregates`,`manual_override`), `source_id` (id del período fiscal o del override de origen), `amount_cents`, `created_at`/`updated_at`. Índices `(tenant_id, tax_declaration_id)` y `(tenant_id, source_type, source_id)`. Se regenera al persistir la declaración; un cero confirmado por el contador se registra, un cero calculado no. Permite el drill-down y la reconciliación (F5-06): una declaración se aprueba solo si no tiene diferencias con el cálculo actual o si se justifican.
 
 ### `declaration_lines`
 `id`, `tenant_id`, `declaration_id`, `line_code`, `section`, `label`, `value_cents`, `value_count`, `display_order`. Unique `(declaration_id, line_code)`.

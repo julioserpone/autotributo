@@ -25,6 +25,7 @@ final readonly class SriFiscalDocumentData
      * @param  list<SriFiscalDocumentTaxData>  $taxes
      * @param  list<SriRetentionData>  $retentions
      * @param  list<string>  $relatedAccessKeys  Claves de las facturas ajustadas (notas de crédito y débito)
+     * @param  list<SriFiscalDocumentPaymentData>  $payments  Formas de pago del bloque `<pagos>`
      */
     public function __construct(
         public string $accessKey,
@@ -53,7 +54,40 @@ final readonly class SriFiscalDocumentData
         public ?string $reason = null,
         public ?string $authorizationDate = null,
         public array $retentions = [],
+        public array $payments = [],
     ) {}
+
+    /**
+     * Clasificación de la operación para el 104.
+     *
+     * `cash` cuando todas las formas de pago son de contado, `credit` cuando
+     * todas declaran plazo, `mixed` cuando conviven ambas y `unspecified`
+     * cuando el comprobante no informa pagos. Un comprobante sin `<pagos>` no
+     * se asume de contado: el formulario lo deja como dato por confirmar.
+     */
+    public function paymentType(): string
+    {
+        if ($this->payments === []) {
+            return 'unspecified';
+        }
+
+        $credit = false;
+        $cash = false;
+
+        foreach ($this->payments as $payment) {
+            if ($payment->isCredit()) {
+                $credit = true;
+            } else {
+                $cash = true;
+            }
+        }
+
+        if ($credit && $cash) {
+            return 'mixed';
+        }
+
+        return $credit ? 'credit' : 'cash';
+    }
 
     /**
      * En notas de crédito y débito el total declarado es el ajuste, no la

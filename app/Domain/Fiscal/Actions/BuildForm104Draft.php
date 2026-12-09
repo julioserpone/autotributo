@@ -12,6 +12,7 @@ use App\Domain\Fiscal\Enums\FiscalRiskCode;
 use App\Domain\Fiscal\Enums\FiscalRiskStatus;
 use App\Domain\Fiscal\Models\FiscalFinding;
 use App\Domain\Fiscal\Models\FiscalPeriod;
+use App\Domain\Fiscal\Models\Form104LineOverride;
 use App\Domain\Fiscal\Models\FormLine;
 use App\Domain\Fiscal\Models\PeriodAggregate;
 use App\Domain\FiscalDocuments\Models\FiscalDocument;
@@ -79,14 +80,32 @@ final readonly class BuildForm104Draft
 
         /** @var Collection<string, FormLine> $catalog */
 
+        /** @var Collection<string, Form104LineOverride> $overrides */
+        $overrides = Form104LineOverride::query()
+            ->where('company_id', $company->id)
+            ->where('form_code', Form104Draft::FORM_CODE)
+            ->where('year', $year)
+            ->where('month', $month)
+            ->get()
+            ->keyBy('line_code');
+
         /** @var list<array<string, mixed>> $lines */
         $lines = [];
 
         foreach (Form104OfficialForm::sections() as $section) {
             foreach ($section['fields'] as $field) {
-                $lines[] = $this->line($section['key'], $field, $catalog, $values, $periodFilter, $ruleset);
+                $line = $this->line($section['key'], $field, $catalog, $values, $periodFilter, $ruleset);
+                $override = $overrides->get($field['field']);
+
+                $lines[] = $override instanceof Form104LineOverride
+                    ? $this->applyOverride($line, $override)
+                    : $line;
             }
         }
+
+        $editable = $period instanceof FiscalPeriod
+            && $period->locked_at === null
+            && ! in_array((string) $period->status, ['locked', 'closed'], true);
 
         return new Form104Draft(
             company: [
@@ -121,10 +140,11 @@ final readonly class BuildForm104Draft
             ],
             status: [
                 'draft' => true,
-                'editable' => false,
+                'editable' => $editable,
                 'source' => 'period_aggregates',
                 'requires_signoff' => true,
-                'notice' => 'Borrador derivado de los comprobantes importados. La liquidación 480–499 se estima sin diferimiento; el cierre, el arrastre de crédito y la presentación llegan en F5-02/F5-05 y requieren la firma del contador.',
+                'overrides_count' => $overrides->count(),
+                'notice' => 'Borrador derivado de los comprobantes importados. La liquidación 480–499 se estima sin diferimiento; el cierre, el arrastre de crédito y la presentación llegan en F5-02/F5-05 y requieren la firma del contador. Los casilleros se pueden confirmar manualmente mientras el período esté abierto; cada cambio exige motivo.',
             ],
             lines: array_values($lines),
             proportionality: $values['proportionality'],
@@ -160,6 +180,7 @@ final readonly class BuildForm104Draft
             ->map(static fn (PeriodAggregate $row): array => [
                 'direction' => (string) $row->direction,
                 'document_type' => (string) $row->document_type,
+                'payment_type' => (string) ($row->payment_type ?? 'unspecified'),
                 'tax_code' => (string) $row->tax_code,
                 'sri_percentage_code' => (string) $row->sri_percentage_code,
                 'rate' => (string) $row->rate,
@@ -222,6 +243,12 @@ final readonly class BuildForm104Draft
         $deferred = 0;
         $totalLiquidable = $carriedForward + $liquidable;
 
+        // 480/481: solo las ventas gravadas (tarifa distinta de 0, 6 y 7) se
+        // separan por forma de pago. Los comprobantes sin `<pagos>` no se
+        // asumen de contado: quedan como base no clasificada y el casillero se
+        // marca incompleto para revisión.
+        $paymentSplit = $this->salesPaymentSplit($aggregates);
+
         return [
             'sales' => $sales,
             'purchases' => $purchases,
@@ -242,6 +269,9 @@ final readonly class BuildForm104Draft
             'liquidable_484' => $liquidable,
             'deferred_485' => $deferred,
             'total_liquidable_499' => $totalLiquidable,
+            'cash_sales_base' => $paymentSplit['cash_base'],
+            'credit_sales_base' => $paymentSplit['credit_base'],
+            'unclassified_sales_base' => $paymentSplit['unclassified_base'],
             'zero_with_credit' => $zeroBase,
             'proportionality' => [
                 'sales_zero' => $zeroBase,
@@ -281,6 +311,9 @@ final readonly class BuildForm104Draft
             'requires_signoff' => false,
             'unavailable' => false,
             'manual' => $field['line_code'] === null,
+            'overridden' => false,
+            'override_reason' => null,
+            'override' => null,
             'note' => null,
         ];
 
@@ -319,7 +352,8 @@ final readonly class BuildForm104Draft
             '441' => $this->unavailable($base, 'El valor neto de transferencias no objeto o exentas requiere aplicar notas de crédito emitidas (F5-02/F5-09).'),
 
             // Liquidación del IVA en el mes.
-            '480', '481' => $this->unavailable($base, 'El comprobante no distingue ventas a contado y a crédito; el bloque <pagos> debe capturarse por comprobante (F5-09e).'),
+            '480' => $this->paymentLine($base, $values['cash_sales_base'], 'ventas', [...$periodFilter, 'payment_type' => 'cash'], 'Transferencias gravadas tarifa distinta de 0 % a contado, según el bloque <pagos>.', $values['unclassified_sales_base']),
+            '481' => $this->paymentLine($base, $values['credit_sales_base'], 'ventas', [...$periodFilter, 'payment_type' => 'credit'], 'Transferencias gravadas tarifa distinta de 0 % a crédito (plazo mayor a cero), según el bloque <pagos>. El neto exigido es 411 + 412 + 435.', $values['unclassified_sales_base']),
             '482' => $this->amount($base, $values['total_sales_tax'], 'ventas', $periodFilter, 'Trasládese el 429. Sujeto a conciliación y a la clasificación de activos fijos y notas de crédito.', requiresSignoff: true),
             '483' => $this->derived($base, $values['carried_forward_483'], 'Arrastre del 485 de la declaración anterior. Se asume 0 mientras no se registre el cierre previo (F5-05); confirmar si hubo diferimiento.'),
             '484' => $this->derived($base, $values['liquidable_484'], 'Estimación sin diferimiento: la porción exigible del mes equivale al total generado. Si aplica el Art. 67 LRTI, capturar 480/481 y el arrastre antes de declarar.'),
@@ -373,6 +407,41 @@ final readonly class BuildForm104Draft
 
             default => $this->unavailable($base, 'Casillero sin regla de cálculo en el borrador de F4-09.'),
         };
+    }
+
+    /**
+     * Aplica la cifra confirmada por el contador sobre el casillero calculado.
+     *
+     * El valor automático no desaparece: se reemplaza en la vista y el
+     * override viaja con su autor, motivo y fecha para que la declaración y la
+     * reconciliación puedan auditarlo. Un casillero confirmado deja de estar
+     * `unavailable` y deja de pedir firma: la firma ya está en el override.
+     *
+     * @param  array<string, mixed>  $line
+     * @return array<string, mixed>
+     */
+    private function applyOverride(array $line, Form104LineOverride $override): array
+    {
+        return [
+            ...$line,
+            'value_cents' => $override->value_cents,
+            'amount_cents' => $override->value_cents,
+            'applies_to' => 'manual',
+            'requires_signoff' => false,
+            'unavailable' => false,
+            'manual' => false,
+            'overridden' => true,
+            'override_reason' => $override->reason,
+            'override' => [
+                'id' => $override->id,
+                'reason' => $override->reason,
+                'value_cents' => $override->value_cents,
+                'created_by' => $override->created_by,
+                'updated_by' => $override->updated_by,
+                'updated_at' => $override->updated_at?->toIso8601String(),
+            ],
+            'note' => sprintf('Valor confirmado por el contador: %s', $override->reason),
+        ];
     }
 
     /**
@@ -454,6 +523,42 @@ final readonly class BuildForm104Draft
     }
 
     /**
+     * Casillero 480/481: base gravada de ventas por forma de pago.
+     *
+     * Si hay ventas gravadas sin dato de pago y la cifra clasificada es cero,
+     * el casillero no se muestra como cero: queda sin fuente. Si hay una
+     * cifra parcial, se muestra pero se advierte que el período tiene ventas
+     * sin clasificar.
+     *
+     * @param  array<string, mixed>  $base
+     * @param  array<string, string>  $filter
+     * @return array<string, mixed>
+     */
+    private function paymentLine(
+        array $base,
+        int $cents,
+        string $direction,
+        array $filter,
+        string $note,
+        int $unclassifiedBase,
+    ): array {
+        if ($cents === 0 && $unclassifiedBase > 0) {
+            return $this->unavailable(
+                $base,
+                $note.' No hay comprobantes con forma de pago identificada; el período tiene ventas gravadas sin dato de pago (F5-09e).',
+            );
+        }
+
+        $line = $this->amount($base, $cents, $direction, $filter, $note, requiresSignoff: true);
+
+        if ($unclassifiedBase > 0) {
+            $line['note'] = $note.' El período tiene ventas gravadas sin dato de pago; la cifra está incompleta.';
+        }
+
+        return $line;
+    }
+
+    /**
      * Casillero que no existe en el ruleset del período.
      *
      * No es un cero: el formulario de esa fecha agrupa la operación en otro
@@ -498,6 +603,48 @@ final readonly class BuildForm104Draft
             'unavailable' => true,
             'note' => $note,
         ];
+    }
+
+    /**
+     * Base gravada de ventas separada por forma de pago (480/481).
+     *
+     * Solo entran las tarifas distintas de 0 %, no objeto (6) y exento (7):
+     * el formulario pide transferencias **gravadas** a contado y a crédito. La
+     * base sin dato de pago no se reparte ni se asume contado; se devuelve
+     * aparte para que el casillero se marque incompleto.
+     *
+     * @param  list<array<string, mixed>>  $aggregates
+     * @return array{cash_base: int, credit_base: int, unclassified_base: int}
+     */
+    private function salesPaymentSplit(array $aggregates): array
+    {
+        $split = [
+            'cash_base' => 0,
+            'credit_base' => 0,
+            'unclassified_base' => 0,
+        ];
+
+        foreach ($aggregates as $row) {
+            if ($row['direction'] !== 'sales' || $row['tax_code'] !== self::IVA_TAX_CODE) {
+                continue;
+            }
+
+            if (in_array($row['sri_percentage_code'], [
+                ...self::ZERO_PERCENTAGE_CODES,
+                self::NOT_OBJECT_PERCENTAGE_CODE,
+                self::EXEMPT_PERCENTAGE_CODE,
+            ], true)) {
+                continue;
+            }
+
+            match ($row['payment_type']) {
+                'cash' => $split['cash_base'] += $row['base_cents'],
+                'credit' => $split['credit_base'] += $row['base_cents'],
+                default => $split['unclassified_base'] += $row['base_cents'],
+            };
+        }
+
+        return $split;
     }
 
     /**

@@ -7189,6 +7189,9 @@
                                                         "requires_signoff": {
                                                             "type": "boolean"
                                                         },
+                                                        "overrides_count": {
+                                                            "type": "integer"
+                                                        },
                                                         "notice": {
                                                             "type": "string"
                                                         }
@@ -7198,6 +7201,7 @@
                                                         "editable",
                                                         "source",
                                                         "requires_signoff",
+                                                        "overrides_count",
                                                         "notice"
                                                     ]
                                                 },
@@ -7490,6 +7494,9 @@
                                                         "requires_signoff": {
                                                             "type": "boolean"
                                                         },
+                                                        "overrides_count": {
+                                                            "type": "integer"
+                                                        },
                                                         "notice": {
                                                             "type": "string"
                                                         }
@@ -7499,6 +7506,7 @@
                                                         "editable",
                                                         "source",
                                                         "requires_signoff",
+                                                        "overrides_count",
                                                         "notice"
                                                     ]
                                                 },
@@ -7895,6 +7903,721 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/v1/companies/{company}/form-104/overrides/{lineCode}": {
+            "put": {
+                "operationId": "v1.companies.form-104.overrides.save",
+                "description": "Devuelve el borrador recalculado con el override aplicado, en la misma\nforma que el `GET`, para que la UI no tenga que volver a pedirlo.",
+                "summary": "Confirma el valor de un casillero del 104",
+                "tags": [
+                    "Form104"
+                ],
+                "parameters": [
+                    {
+                        "name": "company",
+                        "in": "path",
+                        "required": true,
+                        "description": "The company public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "lineCode",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveForm104LineOverrideRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "company": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "public_id": {
+                                                                    "type": "string"
+                                                                },
+                                                                "legal_name": {
+                                                                    "type": "string"
+                                                                },
+                                                                "ruc": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "public_id",
+                                                                "legal_name",
+                                                                "ruc"
+                                                            ]
+                                                        },
+                                                        "period": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "form_code": {
+                                                                    "type": "string"
+                                                                },
+                                                                "resolution": {
+                                                                    "type": "string"
+                                                                },
+                                                                "year": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "month": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "from": {
+                                                                    "type": "string"
+                                                                },
+                                                                "to": {
+                                                                    "type": "string"
+                                                                },
+                                                                "ruleset": {
+                                                                    "type": "string"
+                                                                },
+                                                                "ruleset_label": {
+                                                                    "type": "string"
+                                                                },
+                                                                "status": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "locked_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "computed_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "has_period": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "aggregation_status": {
+                                                                    "type": "string"
+                                                                },
+                                                                "aggregation_error": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "aggregated_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "form_code",
+                                                                "resolution",
+                                                                "year",
+                                                                "month",
+                                                                "from",
+                                                                "to",
+                                                                "ruleset",
+                                                                "ruleset_label",
+                                                                "status",
+                                                                "locked_at",
+                                                                "computed_at",
+                                                                "has_period",
+                                                                "aggregation_status",
+                                                                "aggregation_error",
+                                                                "aggregated_at"
+                                                            ]
+                                                        },
+                                                        "status": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "draft": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "editable": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "source": {
+                                                                    "type": "string"
+                                                                },
+                                                                "requires_signoff": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "overrides_count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "notice": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "draft",
+                                                                "editable",
+                                                                "source",
+                                                                "requires_signoff",
+                                                                "overrides_count",
+                                                                "notice"
+                                                            ]
+                                                        },
+                                                        "lines": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "additionalProperties": {}
+                                                            }
+                                                        },
+                                                        "proportionality": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "sales_zero": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "sales_general": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "proportionality_factor": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "proportionality_complement": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "purchases_common_tax_to_credit": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "sales_zero",
+                                                                "sales_general",
+                                                                "proportionality_factor",
+                                                                "proportionality_complement",
+                                                                "purchases_common_tax_to_credit"
+                                                            ]
+                                                        },
+                                                        "previous_periods": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "year": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "month": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "status": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "complete": {
+                                                                        "type": "boolean"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "year",
+                                                                    "month",
+                                                                    "status",
+                                                                    "complete"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "findings": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "code": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "label": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "severity": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "total": {
+                                                                        "type": "integer"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "code",
+                                                                    "label",
+                                                                    "severity",
+                                                                    "total"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "official_form": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "form_code": {
+                                                                    "type": "string"
+                                                                },
+                                                                "resolution": {
+                                                                    "type": "string"
+                                                                },
+                                                                "sections": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "key": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "title": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "key",
+                                                                            "title"
+                                                                        ]
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "form_code",
+                                                                "resolution",
+                                                                "sections"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "company",
+                                                        "period",
+                                                        "status",
+                                                        "lines",
+                                                        "proportionality",
+                                                        "previous_periods",
+                                                        "findings",
+                                                        "official_form"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        },
+                                        {
+                                            "type": "string"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "v1.companies.form-104.overrides.delete",
+                "summary": "Retira la confirmaci\u00f3n manual de un casillero y devuelve el borrador\nrecalculado",
+                "tags": [
+                    "Form104"
+                ],
+                "parameters": [
+                    {
+                        "name": "company",
+                        "in": "path",
+                        "required": true,
+                        "description": "The company public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "lineCode",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "year",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 2000,
+                            "maximum": 2100
+                        }
+                    },
+                    {
+                        "name": "month",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 12
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "company": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "public_id": {
+                                                                    "type": "string"
+                                                                },
+                                                                "legal_name": {
+                                                                    "type": "string"
+                                                                },
+                                                                "ruc": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "public_id",
+                                                                "legal_name",
+                                                                "ruc"
+                                                            ]
+                                                        },
+                                                        "period": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "form_code": {
+                                                                    "type": "string"
+                                                                },
+                                                                "resolution": {
+                                                                    "type": "string"
+                                                                },
+                                                                "year": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "month": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "from": {
+                                                                    "type": "string"
+                                                                },
+                                                                "to": {
+                                                                    "type": "string"
+                                                                },
+                                                                "ruleset": {
+                                                                    "type": "string"
+                                                                },
+                                                                "ruleset_label": {
+                                                                    "type": "string"
+                                                                },
+                                                                "status": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "locked_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "computed_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "has_period": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "aggregation_status": {
+                                                                    "type": "string"
+                                                                },
+                                                                "aggregation_error": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "aggregated_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "form_code",
+                                                                "resolution",
+                                                                "year",
+                                                                "month",
+                                                                "from",
+                                                                "to",
+                                                                "ruleset",
+                                                                "ruleset_label",
+                                                                "status",
+                                                                "locked_at",
+                                                                "computed_at",
+                                                                "has_period",
+                                                                "aggregation_status",
+                                                                "aggregation_error",
+                                                                "aggregated_at"
+                                                            ]
+                                                        },
+                                                        "status": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "draft": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "editable": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "source": {
+                                                                    "type": "string"
+                                                                },
+                                                                "requires_signoff": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "overrides_count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "notice": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "draft",
+                                                                "editable",
+                                                                "source",
+                                                                "requires_signoff",
+                                                                "overrides_count",
+                                                                "notice"
+                                                            ]
+                                                        },
+                                                        "lines": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "additionalProperties": {}
+                                                            }
+                                                        },
+                                                        "proportionality": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "sales_zero": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "sales_general": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "proportionality_factor": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "proportionality_complement": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "purchases_common_tax_to_credit": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "sales_zero",
+                                                                "sales_general",
+                                                                "proportionality_factor",
+                                                                "proportionality_complement",
+                                                                "purchases_common_tax_to_credit"
+                                                            ]
+                                                        },
+                                                        "previous_periods": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "year": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "month": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "status": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "complete": {
+                                                                        "type": "boolean"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "year",
+                                                                    "month",
+                                                                    "status",
+                                                                    "complete"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "findings": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "code": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "label": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "severity": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "total": {
+                                                                        "type": "integer"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "code",
+                                                                    "label",
+                                                                    "severity",
+                                                                    "total"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "official_form": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "form_code": {
+                                                                    "type": "string"
+                                                                },
+                                                                "resolution": {
+                                                                    "type": "string"
+                                                                },
+                                                                "sections": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "key": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "title": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "key",
+                                                                            "title"
+                                                                        ]
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "form_code",
+                                                                "resolution",
+                                                                "sections"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "company",
+                                                        "period",
+                                                        "status",
+                                                        "lines",
+                                                        "proportionality",
+                                                        "previous_periods",
+                                                        "findings",
+                                                        "official_form"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        },
+                                        {
+                                            "type": "string"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
             }
@@ -12992,6 +13715,9 @@
                             "null"
                         ],
                         "format": "date-time"
+                    },
+                    "payment_type": {
+                        "type": "string"
                     }
                 },
                 "required": [
@@ -13011,7 +13737,8 @@
                     "computed_at",
                     "version",
                     "created_at",
-                    "updated_at"
+                    "updated_at",
+                    "payment_type"
                 ],
                 "title": "PeriodAggregate"
             },
@@ -13596,6 +14323,36 @@
                     "revert"
                 ],
                 "title": "ReviewDecision"
+            },
+            "SaveForm104LineOverrideRequest": {
+                "type": "object",
+                "description": "Confirmaci\u00f3n manual de un casillero del 104.\n\nSolo `owner` y `accountant` pueden confirmar cifras fiscales; el asistente\nmantiene acceso de lectura. El motivo es obligatorio: sin \u00e9l, el override no\nse puede auditar ni explicar en la declaraci\u00f3n.",
+                "properties": {
+                    "year": {
+                        "type": "integer",
+                        "minimum": 2000,
+                        "maximum": 2100
+                    },
+                    "month": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12
+                    },
+                    "value_cents": {
+                        "type": "integer"
+                    },
+                    "reason": {
+                        "type": "string",
+                        "maxLength": 500
+                    }
+                },
+                "required": [
+                    "year",
+                    "month",
+                    "value_cents",
+                    "reason"
+                ],
+                "title": "SaveForm104LineOverrideRequest"
             },
             "SriCredentialResource": {
                 "type": "object",
