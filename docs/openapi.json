@@ -14848,17 +14848,16 @@
                         "maxLength": 64
                     },
                     "comments": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
+                        "type": "string",
+                        "description": "Toda decisi\u00f3n fiscal (aprobar o devolver) exige la evidencia\nrevisada: el acta no se sostiene con un clic sin observaciones.",
                         "maxLength": 5000
                     }
                 },
                 "required": [
                     "decision",
                     "stage_version",
-                    "stage_fingerprint"
+                    "stage_fingerprint",
+                    "comments"
                 ],
                 "title": "StoreFiscalSignoffReviewRequest"
             },
