@@ -82,6 +82,43 @@ it('persiste un comprobante y sus hijos', function (): void {
         ->and($result->fiscal_document->items->first()->classification_status)->toBe('pending');
 });
 
+it('persiste las formas de pago del comprobante', function (): void {
+    $key = AccessKeyFactory::make();
+    $xml = str_replace(
+        ['{{CLAVE}}', '</infoFactura>'],
+        [
+            $key,
+            <<<'XML'
+            <pagos>
+              <pago>
+                <formaPago>01</formaPago>
+                <total>60.00</total>
+              </pago>
+              <pago>
+                <formaPago>19</formaPago>
+                <total>43.50</total>
+                <plazo>30</plazo>
+                <unidadTiempo>dias</unidadTiempo>
+              </pago>
+            </pagos>
+            </infoFactura>
+            XML,
+        ],
+        (string) file_get_contents(__DIR__.'/../../Fixtures/xml/fiscal_document/factura.xml'),
+    );
+
+    $result = $this->persist->handle($this->company, $this->parser->parse($xml), $xml);
+
+    expect($result->fiscal_document->payments)->toHaveCount(2)
+        ->and($result->fiscal_document->payments->first()->payment_method)->toBe('01')
+        ->and($result->fiscal_document->payments->first()->total_cents)->toBe(6_000)
+        ->and($result->fiscal_document->payments->first()->term_days)->toBe(0)
+        ->and($result->fiscal_document->payments->last()->payment_method)->toBe('19')
+        ->and($result->fiscal_document->payments->last()->total_cents)->toBe(4_350)
+        ->and($result->fiscal_document->payments->last()->term_days)->toBe(30)
+        ->and($result->fiscal_document->payments->last()->due_date?->toDateString())->toBe('2026-10-15');
+});
+
 it('persiste las retenciones de un comprobante 07', function (): void {
     $key = AccessKeyFactory::make(type: '07');
     $xml = str_replace('{{CLAVE}}', $key, (string) file_get_contents(

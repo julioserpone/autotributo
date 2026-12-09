@@ -30,12 +30,20 @@ function line(overrides: Partial<Form104Line> = {}): Form104Line {
         requires_signoff: false,
         unavailable: false,
         manual: false,
+        overridden: false,
+        override_reason: null,
+        override: null,
         note: null,
         ...overrides,
     };
 }
 
 describe('form104LineState', () => {
+    it('prioriza la cifra confirmada por el contador', () => {
+        expect(form104LineState(line({ overridden: true, value_cents: 0 }))).toBe('overridden');
+        expect(form104LineState(line({ overridden: true, unavailable: true }))).toBe('overridden');
+    });
+
     it('prioriza manual y pendiente sobre cualquier cifra', () => {
         expect(form104LineState(line({ manual: true, value_cents: 5 }))).toBe('manual');
         expect(form104LineState(line({ unavailable: true, value_cents: 5 }))).toBe('unavailable');

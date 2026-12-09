@@ -16,7 +16,15 @@ final class FiscalCatalogData
 {
     public const IVA_CODE = 'IVA';
 
-    private const SOURCE_IVA = 'SRI - LRTI arts. 52-56, Ley Orgánica para enfrentar el conflicto armado interno (2024)';
+    private const SOURCE_IVA = 'SRI - LRTI arts. 52-56 y 65, Decreto Ejecutivo 198 (2024), Circular SRI NAC-DGECCGC25-00006 (2025)';
+
+    /**
+     * Nota de control de la fila del 13 % (código 10). La tarifa efectiva del
+     * período la decide el ruleset del 104 (15 % continuo desde 2024-04-01);
+     * esta fila solo documenta que el catálogo conoce el código 10 para que un
+     * comprobante que lo traiga se marque y no se pierda como tarifa sin fuente.
+     */
+    private const CONTROL_NOTE_13 = 'Código 10 (13 %): variante técnica de 2025; la tarifa efectiva del período es el 15 % continuo desde 2024-04-01. Un comprobante con código 10 se marca para revisión (decisión de firma v4 y Directiva del contador 2026-12-09).';
 
     private const SOURCE_FORM_104 = 'SRI - Guía para el llenado del Formulario 104 (IVA)';
 
@@ -32,7 +40,7 @@ final class FiscalCatalogData
                 'code' => self::IVA_CODE,
                 'sri_percentage_code' => '0',
                 'rate' => '0.000000',
-                'label' => 'Tarifa 0% de IVA (bienes y servicios exentos)',
+                'label' => 'Tarifa 0% de IVA (bienes y servicios gravados con tarifa cero; distinta de operaciones exentas o no objeto)',
                 'applies_to' => null,
                 'valid_from' => '2000-01-01',
                 'valid_to' => null,
@@ -76,11 +84,11 @@ final class FiscalCatalogData
                 'code' => self::IVA_CODE,
                 'sri_percentage_code' => '4',
                 'rate' => '15.000000',
-                'label' => 'Tarifa general de IVA (15%)',
+                'label' => 'Tarifa general de IVA al 15 % desde 2024-04-01, continua en 2026 por Circular NAC-DGECCGC25-00006',
                 'applies_to' => 'general',
                 'valid_from' => '2024-04-01',
                 'valid_to' => null,
-                'legal_basis' => 'LRTI art. 65 y Ley Orgánica para enfrentar el conflicto armado interno (2024)',
+                'legal_basis' => 'LRTI art. 65; Decreto Ejecutivo 198 (2024); Circular SRI NAC-DGECCGC25-00006 (2025-12-26)',
                 'published_at' => '2024-04-01',
             ],
             [
@@ -98,45 +106,45 @@ final class FiscalCatalogData
                 'code' => self::IVA_CODE,
                 'sri_percentage_code' => '6',
                 'rate' => '0.000000',
-                'label' => 'Tarifa 0% para servicios artísticos y culturales',
-                'applies_to' => 'cultural_services',
-                'valid_from' => '2024-04-01',
+                'label' => 'Operaciones No Objeto de IVA (tarifa 0 % contable; no configura hecho generador)',
+                'applies_to' => null,
+                'valid_from' => '2016-06-01',
                 'valid_to' => null,
-                'legal_basis' => 'LRTI art. 56 num. 19 (Ley Orgánica para enfrentar el conflicto armado interno, 2024)',
-                'published_at' => '2024-04-01',
+                'legal_basis' => 'LRTI (operaciones sin hecho generador de impuesto)',
+                'published_at' => '2016-06-01',
             ],
             [
                 'code' => self::IVA_CODE,
                 'sri_percentage_code' => '7',
                 'rate' => '0.000000',
-                'label' => 'Tarifa 0% para bienes y servicios sujetos a la exención del Acuerdo con los EE. UU. (SOFA)',
-                'applies_to' => 'sofa',
-                'valid_from' => '2024-04-01',
+                'label' => 'Operaciones Exentas de IVA (tarifa 0 % por exención legal)',
+                'applies_to' => null,
+                'valid_from' => '2016-06-01',
                 'valid_to' => null,
-                'legal_basis' => 'Circular NAC-DGECCGC24-00000008',
-                'published_at' => '2024-12-31',
+                'legal_basis' => 'LRTI (exenciones expresas del impuesto)',
+                'published_at' => '2016-06-01',
             ],
             [
                 'code' => self::IVA_CODE,
                 'sri_percentage_code' => '8',
                 'rate' => '8.000000',
-                'label' => 'Tarifa de IVA del 8% para actividades turísticas en feriados (Decreto Ejecutivo 644)',
+                'label' => 'Tarifa de IVA del 8 % para actividades turísticas solo en las ventanas decretadas (no es vigencia continua)',
                 'applies_to' => 'tourism',
-                'valid_from' => '2024-11-01',
-                'valid_to' => null,
-                'legal_basis' => 'Decreto Ejecutivo 644 y Resolución NAC-DGERCGC24-00000032',
-                'published_at' => '2024-11-01',
+                'valid_from' => '2023-02-18',
+                'valid_to' => '2024-03-31',
+                'legal_basis' => 'Decretos Ejecutivos 644 (ventanas de 2023) y 190 (29–31 de marzo de 2024); Resolución NAC-DGERCGC24-00000032. Otras ventanas requieren decreto propio.',
+                'published_at' => '2023-02-18',
             ],
             [
                 'code' => self::IVA_CODE,
                 'sri_percentage_code' => '10',
-                'rate' => '0.000000',
-                'label' => 'Tarifa 0% para servicios de transporte eléctrico y otros supuestos con tarifa 0% específica',
-                'applies_to' => 'zero_specific',
-                'valid_from' => '2024-04-01',
-                'valid_to' => null,
-                'legal_basis' => 'LRTI art. 56 (supuestos adicionales con tarifa 0%)',
-                'published_at' => '2024-04-01',
+                'rate' => '13.000000',
+                'label' => 'Código 10 (13 %) según el gestor de comprobantes 2025; vigencia técnica documentada como nota de control',
+                'applies_to' => 'general',
+                'valid_from' => '2025-04-01',
+                'valid_to' => '2025-12-31',
+                'legal_basis' => self::CONTROL_NOTE_13,
+                'published_at' => '2025-04-01',
             ],
         ];
 
@@ -203,8 +211,8 @@ final class FiscalCatalogData
             ['line_code' => '529', 'section' => 'compras', 'label' => 'Total IVA generado en adquisiciones y pagos', 'data_type' => 'amount', 'is_required' => false, 'display_order' => 540],
             ['line_code' => '531', 'section' => 'compras', 'label' => 'Adquisiciones no objeto de IVA', 'data_type' => 'amount', 'is_required' => false, 'display_order' => 550],
             ['line_code' => '532', 'section' => 'compras', 'label' => 'Adquisiciones exentas del pago de IVA', 'data_type' => 'amount', 'is_required' => false, 'display_order' => 560],
-            ['line_code' => '563', 'section' => 'compras', 'label' => 'Factor de proporcionalidad para crédito tributario ((411+412+415+416+417+418) / 419)', 'data_type' => 'rate', 'is_required' => false, 'display_order' => 570],
-            ['line_code' => '564', 'section' => 'compras', 'label' => 'Crédito tributario aplicable en este período (520+521+523+524+525+526) × 563', 'data_type' => 'amount', 'is_required' => true, 'display_order' => 580],
+            ['line_code' => '563', 'section' => 'compras', 'label' => 'Factor de proporcionalidad para crédito tributario ((411+412+415+416+417+418+420) / 419)', 'data_type' => 'rate', 'is_required' => false, 'display_order' => 570],
+            ['line_code' => '564', 'section' => 'compras', 'label' => 'Crédito tributario aplicable en este período ((520+521+523+524+525+526+560) × 563)', 'data_type' => 'amount', 'is_required' => true, 'display_order' => 580],
 
             // Resumen impositivo (agente de percepción del IVA).
             ['line_code' => '601', 'section' => 'resumen', 'label' => 'Impuesto causado (si 499 − 564 es mayor que cero)', 'data_type' => 'amount', 'is_required' => true, 'display_order' => 600],
@@ -258,7 +266,11 @@ final class FiscalCatalogData
                 $row + [
                     'form_code' => '104',
                     'valid_from' => '2016-01-01',
-                    'valid_to' => null,
+                    // Las filas que el ruleset V2024_04 reemplaza cierran el día
+                    // anterior a ese corte; el resto sigue abierta.
+                    'valid_to' => in_array($row['line_code'], ['401', '402', '411', '412', '421', '422', '431', '601', '602', '603', '605', '606', '609', '615', '617'], true)
+                        ? '2024-03-31'
+                        : null,
                 ],
                 self::SOURCE_FORM_104,
                 '2016-01-01',

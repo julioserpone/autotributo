@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Agregado materializado por período, empresa y dimensión (dirección,
- * tipo de documento, código de impuesto y porcentaje SRI).
+ * tipo de documento, tipo de pago, código de impuesto y porcentaje SRI).
  */
 final class PeriodAggregate extends Model
 {

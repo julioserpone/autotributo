@@ -13,7 +13,7 @@ namespace App\Domain\Fiscal\Data;
 final readonly class CatalogSyncResult
 {
     /**
-     * @param  array<string, array{created: int, updated: int, unchanged: int}>  $tables
+     * @param  array<string, array{created: int, updated: int, unchanged: int, removed?: int}>  $tables
      */
     public function __construct(public array $tables) {}
 
@@ -50,13 +50,27 @@ final readonly class CatalogSyncResult
         return $total;
     }
 
+    /**
+     * Filas retiradas porque ya no forman parte del catálogo base.
+     */
+    public function removed(): int
+    {
+        $total = 0;
+
+        foreach ($this->tables as $counts) {
+            $total += $counts['removed'] ?? 0;
+        }
+
+        return $total;
+    }
+
     public function total(): int
     {
-        return $this->created() + $this->updated() + $this->unchanged();
+        return $this->created() + $this->updated() + $this->unchanged() + $this->removed();
     }
 
     public function hasChanges(): bool
     {
-        return $this->created() > 0 || $this->updated() > 0;
+        return $this->created() > 0 || $this->updated() > 0 || $this->removed() > 0;
     }
 }

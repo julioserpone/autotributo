@@ -139,6 +139,7 @@ final readonly class PersistSriFiscalDocument
                 $fiscal_document->items()->delete();
                 $fiscal_document->taxes()->delete();
                 $fiscal_document->retentions()->delete();
+                $fiscal_document->payments()->delete();
             }
 
             $this->storeChildren($fiscal_document, $data);
@@ -214,6 +215,16 @@ final readonly class PersistSriFiscalDocument
 
         foreach ($data->retentions as $retention) {
             $fiscal_document->retentions()->create($this->retentionAttributes($fiscal_document, $retention));
+        }
+
+        foreach ($data->payments as $payment) {
+            $fiscal_document->payments()->create([
+                'tenant_id' => $fiscal_document->tenant_id,
+                'payment_method' => $payment->paymentMethod,
+                'total_cents' => $payment->totalCents,
+                'term_days' => $payment->termDays,
+                'due_date' => $payment->dueDate,
+            ]);
         }
     }
 

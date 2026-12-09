@@ -7,7 +7,7 @@ import CompanyRequiredEmptyState from '@/components/companies/CompanyRequiredEmp
 import DashboardPeriodPicker from '@/components/dashboard/DashboardPeriodPicker.vue';
 import Form104SectionTable from '@/components/form104/Form104SectionTable.vue';
 import { useCompanyStore } from '@/stores/company';
-import { useForm104Store, type DeclarationTransition } from '@/stores/form104';
+import { useForm104Store, type DeclarationTransition, type Form104Line } from '@/stores/form104';
 import { formatCents, periodLabel, periodStatusColor, periodStatusLabel } from '@/lib/dashboard';
 import { declarationStatusLabel, form104Kpis, groupForm104Lines } from '@/lib/form104';
 
@@ -141,6 +141,77 @@ async function recompute(): Promise<void> {
 
 function changePeriod(payload: { year: number; month: number }): void {
     store.setPeriod(payload.year, payload.month);
+}
+
+/**
+ * Overrides del contador: confirmar o retirar la cifra de un casillero.
+ *
+ * El valor se escribe en dólares y se envía en centavos. El motivo es
+ * obligatorio en el backend; aquí se valida antes para no viajar en vano.
+ */
+const overrideLine = ref<Form104Line | null>(null);
+const overrideValue = ref('');
+const overrideReason = ref('');
+const overrideError = ref('');
+
+const overrideValueCents = computed((): number | null => {
+    const normalized = overrideValue.value.trim().replace(',', '.');
+
+    if (normalized === '' || ! /^-?\d+(\.\d{1,2})?$/.test(normalized)) {
+        return null;
+    }
+
+    return Math.round(Number(normalized) * 100);
+});
+
+const canConfirmOverride = computed(
+    () => overrideValueCents.value !== null && overrideReason.value.trim() !== '',
+);
+
+function openOverride(line: Form104Line): void {
+    overrideLine.value = line;
+    overrideValue.value = line.value_cents === null ? '' : (line.value_cents / 100).toFixed(2);
+    overrideReason.value = line.override_reason ?? '';
+    overrideError.value = '';
+}
+
+function closeOverride(): void {
+    overrideLine.value = null;
+    overrideValue.value = '';
+    overrideReason.value = '';
+    overrideError.value = '';
+}
+
+async function confirmOverride(): Promise<void> {
+    const companyId = companyStore.activeCompany?.id;
+    const line = overrideLine.value;
+    const cents = overrideValueCents.value;
+
+    if (companyId === undefined || companyId === null || line === null || cents === null) {
+        return;
+    }
+
+    if (overrideReason.value.trim() === '') {
+        overrideError.value = 'Indica el motivo: una cifra fiscal confirmada debe poder auditarse.';
+
+        return;
+    }
+
+    const ok = await store.saveOverride(companyId, line.field, cents, overrideReason.value.trim());
+
+    if (ok) {
+        closeOverride();
+    }
+}
+
+async function clearOverride(line: Form104Line): Promise<void> {
+    const companyId = companyStore.activeCompany?.id;
+
+    if (companyId === undefined || companyId === null) {
+        return;
+    }
+
+    await store.deleteOverride(companyId, line.field);
 }
 
 /**
@@ -325,6 +396,12 @@ onMounted(async () => {
               </p>
               <p class="font-mono text-2xs text-muted">
                 RUC {{ draft.company.ruc }} · Formulario {{ draft.period.form_code }} ({{ draft.period.resolution }})
+              </p>
+              <p
+                class="font-mono text-2xs text-muted"
+                :title="draft.period.ruleset"
+              >
+                {{ draft.period.ruleset_label }}
               </p>
             </div>
           </div>
@@ -741,8 +818,80 @@ onMounted(async () => {
           :key="group.key"
           :section="group"
           :loading="store.loading"
+          :editable="draft?.status.editable === true"
+          @override="openOverride"
+          @clear-override="clearOverride"
         />
       </template>
     </AppPage>
+
+    <UModal
+      :open="overrideLine !== null"
+      :title="overrideLine === null ? 'Confirmar casillero' : `Confirmar el casillero ${overrideLine.field}`"
+      @update:open="(open: boolean) => { if (!open) closeOverride(); }"
+    >
+      <template #body>
+        <div
+          v-if="overrideLine"
+          class="space-y-4"
+        >
+          <p class="text-xs text-muted">
+            {{ overrideLine.label }}
+          </p>
+
+          <UFormField
+            label="Cifra a declarar (USD)"
+            help="Reemplaza el cálculo automático para este período."
+          >
+            <UInput
+              v-model="overrideValue"
+              class="w-full"
+              inputmode="decimal"
+              placeholder="0.00"
+            />
+          </UFormField>
+
+          <UFormField
+            label="Motivo (obligatorio)"
+            help="Queda en la declaración y en la traza de auditoría."
+          >
+            <UTextarea
+              v-model="overrideReason"
+              :rows="3"
+              class="w-full"
+              maxlength="500"
+              placeholder="Ej.: arrastre confirmado con la declaración del mes anterior"
+            />
+          </UFormField>
+
+          <p
+            v-if="overrideError || store.error"
+            class="text-xs text-error"
+          >
+            {{ overrideError || store.error }}
+          </p>
+        </div>
+      </template>
+      <template #footer>
+        <div class="flex w-full justify-end gap-2">
+          <UButton
+            color="neutral"
+            variant="outline"
+            size="sm"
+            label="Cancelar"
+            @click="closeOverride"
+          />
+          <UButton
+            color="primary"
+            variant="solid"
+            size="sm"
+            :loading="store.savingOverride !== null"
+            :disabled="!canConfirmOverride"
+            label="Confirmar cifra"
+            @click="confirmOverride"
+          />
+        </div>
+      </template>
+    </UModal>
   </AppShell>
 </template>

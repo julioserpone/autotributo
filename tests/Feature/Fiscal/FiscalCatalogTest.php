@@ -21,6 +21,7 @@ it('carga los catálogos fiscales de forma idempotente', function (): void {
 
     expect($first->created())->toBe(105)
         ->and($first->updated())->toBe(0)
+        // 10 filas de IVA: la fila 15 % de 2026 se consolida en la de 2024-04-01.
         ->and(TaxRate::query()->count())->toBe(10)
         ->and(FormLine::query()->count())->toBe(88)
         ->and(PersonalExpenseCap::query()->count())->toBe(7);
@@ -48,7 +49,14 @@ it('resuelve la tarifa de IVA según la fecha de emisión', function (): void {
         ->and($rate('2024-03-15', '2'))->toBe('12.000000')
         ->and($rate('2024-04-15', '4'))->toBe('15.000000')
         ->and($rate('2024-04-15', '5'))->toBe('5.000000')
-        ->and($rate('2026-06-01', '4'))->toBe('15.000000');
+        // El 15 % es continuo desde 2024-04-01: la Circular NAC-DGECCGC25-00006
+        // mantiene la tarifa general en 2026 sin abrir una nueva franja.
+        ->and($rate('2026-06-01', '4'))->toBe('15.000000')
+        ->and($rate('2025-06-01', '4'))->toBe('15.000000')
+        // El código 10 (13 %) solo consta como nota de control con su vigencia
+        // documentada: no existe fuente primaria de una tarifa efectiva 2025.
+        ->and($rate('2025-04-01', '10'))->toBe('13.000000')
+        ->and(TaxRate::query()->validOn('2026-06-01')->where('sri_percentage_code', '10')->exists())->toBeFalse();
 });
 
 it('calcula el tope de gastos personales por cargas', function (): void {

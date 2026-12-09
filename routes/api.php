@@ -151,12 +151,22 @@ Route::middleware(['web', 'tenant.context', 'tenant.active', 'auth', '2fa.setup'
             ->name('api.v1.companies.dashboard.show');
 
         // Borrador del Formulario 104 (F4-09): casilleros derivados de los
-        // agregados del período, con drill-down a la bandeja. Solo lectura:
-        // la declaración real y su ciclo de vida son de F5-02/F5-05.
+        // agregados del período, con drill-down a la bandeja. El contador puede
+        // confirmar un casillero mientras el período esté abierto; la
+        // declaración real y su ciclo de vida son de F5-02/F5-05.
         Route::get('form-104', [Form104Controller::class, 'index'])
             ->name('api.v1.form-104.index');
         Route::get('companies/{company}/form-104', [Form104Controller::class, 'show'])
             ->name('api.v1.companies.form-104.show');
+
+        // Overrides manuales del 104: cada casillero confirmado exige motivo y
+        // devuelve el borrador recalculado.
+        Route::put('companies/{company}/form-104/overrides/{lineCode}', [Form104Controller::class, 'saveOverride'])
+            ->where('lineCode', '[0-9]{3,4}')
+            ->name('api.v1.companies.form-104.overrides.save');
+        Route::delete('companies/{company}/form-104/overrides/{lineCode}', [Form104Controller::class, 'deleteOverride'])
+            ->where('lineCode', '[0-9]{3,4}')
+            ->name('api.v1.companies.form-104.overrides.delete');
 
         // Declaración persistida y versionada del 104 (F5-02). El POST genera o
         // regenera el borrador; el GET devuelve la última versión guardada.

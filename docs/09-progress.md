@@ -2,7 +2,7 @@
 
 > Tabla viva del proyecto. Se actualiza al cerrar cada tarea (una tarea = un commit/PR). La fuente de verdad del alcance sigue siendo `docs/02-implementation-plan.md`.
 
-**Última actualización:** 2026-12-03
+**Última actualización:** 2026-12-09
 
 ## Resumen por fase
 
@@ -181,7 +181,7 @@
 | F5-02a | Validación contable en la aplicación | Completado (flujo, guía y visor de código) | P1 | `/fiscal-signoffs`, catálogo de etapas/versiones con huella SHA-256, decisiones append-only, comentarios e historial; guía general y guía por etapa para la contadora; visor controlado de archivos fuente permitidos por etapa (`FiscalSignoffSourceCatalog`, `FiscalSignoffController::sourceFiles/sourceFile`) con allowlist, validación de ruta y límite de tamaño. Las guías identifican evidencia faltante. No es firma electrónica legal ni habilita cálculos sin validar |
 | F5-07 | Confiabilidad de los agregados (fase 0 del 104) | Completado | **P1.5** | Implementados estado/error/contador de intentos, alineación de índice y resolución por catálogo, reintento encolado ante fallos, endpoint y botón de recálculo, y código de salida no cero del comando. Validación integral cubierta por `PeriodAggregateIntegrationTest`: recálculo multi-mes con tarifas mixtas (12/15/0 %), ventas y compras, notas de crédito/débito, retenciones practicadas, idempotencia, código de porcentaje desconocido, comando para todos los meses y código de salida, y propagación de fallos del job para el reintento en cola. 10 tests nuevos |
 | F5-08 | Exportaciones y validación contable | Pendiente | P2 | PDF/Excel/CSV ATS + 12 escenarios dorados firmados |
-| F5-09 | Formulario 104 completo | En curso (entrega inicial) | P2 (cierre tras firma) | `docs/02` §7.2. Se preserva y expone el impuesto por línea de XML para revisión, y el borrador evita presentar como definitivos valores sin fuente. Pendiente naturaleza IVA, NC/ND relacionadas, arrastre, reconciliación de las 108 líneas del endpoint contra las 88 documentadas, perfil fiscal y cierre/pago |
+| F5-09 | Formulario 104 completo | En curso (entrega inicial) | P2 (cierre tras firma) | `docs/02` §7.2. Se preserva y expone el impuesto por línea de XML para revisión, y el borrador evita presentar como definitivos valores sin fuente. **2026-12-09:** `480/481` se calculan desde `<pagos>` (`fiscal_document_payments` + `payment_type` en los agregados) y los casilleros se pueden confirmar a mano con motivo (`form104_line_overrides`, `PUT/DELETE .../form-104/overrides/{lineCode}`). Pendiente naturaleza IVA, NC/ND relacionadas, arrastre, reconciliación de líneas contra las 88 documentadas, perfil fiscal y cierre/pago |
 | F5-02…F5-06 | 104, 103, 102/101, ciclo de vida y drill-down | Pendiente | P2 (tras firma) | Ver `docs/02` §7 |
 
 ## Pendientes transversales (2026-11-23)
@@ -433,3 +433,36 @@ receptor `1793212211001` (NEWHOMEDESIGN S.A.S.).
 **Progreso del plan:** F2-08 y F2-16 quedan con la reimportación completa;
 F4-05 queda cerrada con el sustento resuelto para retenciones emitidas. Suite
 completa en verde (777 tests), PHPStan y Pint limpios.
+
+## Revisión 2026-12-08 — documentación contable del Formulario 104
+
+- **Especificación v3:** `docs/fiscal/form-104/especificacion-tecnica-104-v3.md` es la referencia vigente para fórmulas y criterio contable. Cierra el 615 (`MAX(0, 602+605−608)`), el signo de 608/610-614 y la inclusión del 560 en el 564.
+- **Manual v2:** `manual-contable-104-referencia-v2.md` se conserva por el eje de versiones (`V2025_02`, `V2024_04`, `V2016`), el ruteo XML y los campos editables. La v1 queda como histórica.
+- **Errata:** `errata-contador-104.md` (+ PDF) marca 615 y signos como resueltos; dejan parciales el 499, la regla 560 (proporcional vs. derecho pleno) y las vigencias 14/13/8. Añade dos regresiones de la v3: ruteo del 0 % en 1.2 y omisión de 406/416.
+- **Matriz de reglas:** `matriz-reglas-104.md` incorpora las fórmulas v3 del 615, 620, 564, 902 y 999, corrige 607/608, añade la tabla de vigencias de tarifas y la nota de conflicto 406/416. Sigue pendiente el 499, el 617 y los totales 409/419/509/519/529.
+- **Estado:** la numeración y la liquidación 600 están casi cerradas; el motor aún no se implementa. F5-09 sigue pendiente de la firma contable y de los puntos marcados. Sin cambios de código ni de cifras fiscales.
+
+## Revisión 2026-12-08 — especificación v4 y reglas del motor
+
+- **Documentación consolidada:** `docs/fiscal/form-104/especificacion-tecnica-104-v4.md` reemplaza a la v3 como referencia vigente. Corrige el bloque 480–499 (483/485 estaban intercambiados), cierra el 13 % al 2024-03-31, modela el 8 % como ventana por decreto, restaura 406/416 y agrega el contrato JSON con los rulesets `FORM_104_*`.
+- **Errata y matriz:** los cinco puntos abiertos quedan resueltos o reducidos a firma (`full_credit_560`, diferimiento, total 409/419, calendario del 8 % y fórmula del 617). El PDF de la errata se regeneró.
+- **Código:** el borrador del 104 deja de agrupar el 5 % con la tarifa general y resuelve el ruleset por período; 425/435/445 y 540/550/560 se calculan con sus propias reglas y 429/409/419 se derivan de ellas. Las operaciones no objeto (6) y exentas (7) se separan de la base gravada hacia 431/531/541, y el 8 % tributa como tarifa diferente de cero. La liquidación 480–499 se estima sin diferimiento (`483 = 0`, `484 = 429`, `485 = 0`, `499 = 429`) y queda marcada para firma; los casilleros sin fuente siguen marcados, no en cero.
+- **Pendiente de firma:** `docs/fiscal-signoff.md` continúa sin firmas; el 560 se prorratea por defecto hasta que el contador confirme el derecho pleno.
+
+## Revisión 2026-12-09 — pagos del comprobante y confirmación manual del 104
+
+- **480/481 desde el XML:** el parser lee `<pagos>` (forma, total, plazo y unidad de tiempo) y lo persiste en `fiscal_document_payments`; los meses se convierten a 30 días. `period_aggregates.payment_type` (`cash`, `credit`, `mixed`, `unspecified`) separa la base gravada de ventas por forma de pago. Una factura sin `<pagos>` no se asume de contado y un pago mixto no se reparte: ambos quedan como dato por revisar.
+- **Casilleros confirmados:** `form104_line_overrides` guarda el valor confirmado por el contador con motivo obligatorio, autor y borrado lógico. `PUT`/`DELETE /v1/companies/{company}/form-104/overrides/{lineCode}` aplican o retiran el override sobre el borrador; solo con el período abierto y solo para `owner`/`accountant`. El valor confirmado deja de pedir firma y `PersistForm104Declaration` lo registra como `manual_override`, incluido el cero confirmado.
+- **UI:** botón de confirmación por casillero y diálogo de cifra + motivo; el estado «Confirmado» reemplaza al cálculo. El formulario no ofrece edición cuando el período está cerrado.
+- **OpenAPI y modelo de datos:** `docs/openapi.json` regenerado; `docs/03-data-model.md` documenta las dos tablas nuevas y la dimensión de pago.
+- **Validación:** `make check` verde (806 tests) y typecheck/ESLint/Vitest del 104 en verde. Persisten sin firma el diferimiento 480–499, el criterio de `full_credit_560`, el calendario del 8 %, la fórmula 409/419 y el 617.
+
+## Revisión 2026-12-09 — Directiva del contador y Validación contable
+
+- **Tarifa general de IVA:** el 15 % (código 4) queda en una sola franja abierta desde 2024-04-01, confirmada para 2026 por la Circular NAC-DGECCGC25-00006. El código 10 (13 %) cierra el 2024-03-31 y cualquier fila posterior se conserva como nota de control técnica que se marca para revisión. `ValidateFiscalCatalogs` ya no exige ventanas fijas 2025/2026.
+- **Retención de IVA:** la tabla `iva-2020-09` se reingresa por naturaleza del pago (10 %, 20 %, 30 %, 50 %, 70 % y 100 % → 721-731) con la Resolución NAC-DGERCGC20-00000061 como fuente; el validador agrupa las retenciones por tabla para no reportar solapamientos entre publicaciones.
+- **Agregados del 104:** la tarifa se resuelve con el catálogo vigente en la fecha de emisión de cada comprobante y el catálogo manda sobre la tarifa del XML; una tarifa discordante o un código fuera de ventana se marca como código desconocido.
+- **Borrador del 104:** el campo 420 se expone como dato manual (118 líneas con 117 casilleros del catálogo); el 563 deja de ser `unavailable` y se muestra pendiente con su fórmula, sin estimarse hasta clasificar la naturaleza IVA. La fórmula queda `(411 + 412 + 415 + 416 + 417 + 418 + 420) / 419`.
+- **Categorías:** los activos fijos dejan de marcarse como gasto deducible inmediato (propiedades, planta y equipo; deducción por depreciación).
+- **Validación contable:** toda decisión exige observaciones con fuente y conciliación (422 sin comentario); una etapa inexistente responde 404 antes de validar el cuerpo. Las nueve etapas suben de versión y la guía de la UI explica lo resuelto y lo que queda por declaración.
+- **Validación:** Pint, PHPStan, Pest, `npm run lint`, `npm run typecheck` y Vitest de la página de validación contable en verde.

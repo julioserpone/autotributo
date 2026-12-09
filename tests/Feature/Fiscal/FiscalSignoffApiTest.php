@@ -34,7 +34,7 @@ it('lists versioned stages and lets the viewer inspect pending approvals', funct
         ->assertOk()
         ->assertJsonCount(9, 'data')
         ->assertJsonPath('data.0.status', 'pending')
-        ->assertJsonPath('data.0.version', 2)
+        ->assertJsonPath('data.0.version', 4)
         ->assertJsonPath('data.0.latest_review', null);
 });
 
@@ -48,7 +48,7 @@ it('isolates approval history by tenant and records decisions in the active tena
             'tenant_id' => $otherTenant->id,
             'reviewer_id' => $otherReviewer->id,
             'stage_key' => 'ats-iva-nature-mapping',
-            'stage_version' => 1,
+            'stage_version' => 2,
             'stage_fingerprint' => (string) $stage['fingerprint'],
             'decision' => FiscalSignoffDecision::Approved,
             'comments' => 'Revisión de otro tenant.',
@@ -65,8 +65,9 @@ it('isolates approval history by tenant and records decisions in the active tena
     $this->actingAs($this->accountant)
         ->postJson('/api/v1/fiscal-signoffs/ats-iva-nature-mapping/reviews', [
             'decision' => 'approved',
-            'stage_version' => 1,
+            'stage_version' => 3,
             'stage_fingerprint' => $stage['fingerprint'],
+            'comments' => 'Revisé la tabla oficial vigente y concilié códigos por período.',
         ])
         ->assertCreated();
 
@@ -77,20 +78,29 @@ it('isolates approval history by tenant and records decisions in the active tena
     ]);
 });
 
-it('allows an accountant to approve a stage and records the authenticated reviewer', function (): void {
+it('requires an evidence comment before approving a fiscal stage and records the authenticated reviewer', function (): void {
     $this->actingAs($this->accountant)
         ->postJson('/api/v1/fiscal-signoffs/ats-iva-nature-mapping/reviews', [
             'decision' => 'approved',
-            'stage_version' => 1,
+            'stage_version' => 3,
             'stage_fingerprint' => FiscalSignoffStageCatalog::find('ats-iva-nature-mapping')['fingerprint'],
-            'comments' => 'Revisado contra la tabla ATS.',
+        ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('comments');
+
+    $this->actingAs($this->accountant)
+        ->postJson('/api/v1/fiscal-signoffs/ats-iva-nature-mapping/reviews', [
+            'decision' => 'approved',
+            'stage_version' => 3,
+            'stage_fingerprint' => FiscalSignoffStageCatalog::find('ats-iva-nature-mapping')['fingerprint'],
+            'comments' => 'Fuente oficial y conciliación revisadas para el período; conclusión documentada.',
         ])
         ->assertCreated()
         ->assertJsonPath('data.stage_key', 'ats-iva-nature-mapping')
-        ->assertJsonPath('data.stage_version', 1)
+        ->assertJsonPath('data.stage_version', 3)
         ->assertJsonPath('data.decision', 'approved')
         ->assertJsonPath('data.reviewed_by.name', $this->accountant->name)
-        ->assertJsonPath('data.comments', 'Revisado contra la tabla ATS.');
+        ->assertJsonPath('data.comments', 'Fuente oficial y conciliación revisadas para el período; conclusión documentada.');
 
     $this->actingAs($this->viewer)
         ->getJson('/api/v1/fiscal-signoffs')
@@ -103,7 +113,7 @@ it('requires observations when a stage is returned for changes', function (): vo
     $this->actingAs($this->accountant)
         ->postJson('/api/v1/fiscal-signoffs/form104-complete-scope/reviews', [
             'decision' => 'changes_requested',
-            'stage_version' => 3,
+            'stage_version' => 5,
             'stage_fingerprint' => FiscalSignoffStageCatalog::find('form104-complete-scope')['fingerprint'],
         ])
         ->assertUnprocessable()
@@ -112,7 +122,7 @@ it('requires observations when a stage is returned for changes', function (): vo
     $this->actingAs($this->accountant)
         ->postJson('/api/v1/fiscal-signoffs/form104-complete-scope/reviews', [
             'decision' => 'changes_requested',
-            'stage_version' => 3,
+            'stage_version' => 5,
             'stage_fingerprint' => FiscalSignoffStageCatalog::find('form104-complete-scope')['fingerprint'],
             'comments' => 'Separar la tarifa temporal por fecha de emisión.',
         ])
@@ -124,23 +134,33 @@ it('allows owners to review, denies assistants, and preserves each decision in h
     $this->actingAs($this->assistant)
         ->postJson('/api/v1/fiscal-signoffs/expense-categories/reviews', [
             'decision' => 'approved',
-            'stage_version' => 1,
+            'stage_version' => 3,
             'stage_fingerprint' => FiscalSignoffStageCatalog::find('expense-categories')['fingerprint'],
         ])
         ->assertForbidden();
 
+    $this->actingAs($this->accountant)
+        ->postJson('/api/v1/fiscal-signoffs/expense-categories/reviews', [
+            'decision' => 'approved',
+            'stage_version' => 3,
+            'stage_fingerprint' => FiscalSignoffStageCatalog::find('expense-categories')['fingerprint'],
+        ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('comments');
+
     $this->actingAs($this->owner)
         ->postJson('/api/v1/fiscal-signoffs/expense-categories/reviews', [
             'decision' => 'approved',
-            'stage_version' => 1,
+            'stage_version' => 3,
             'stage_fingerprint' => FiscalSignoffStageCatalog::find('expense-categories')['fingerprint'],
+            'comments' => 'Revisé categorías y criterios con las fuentes fiscales del ejercicio.',
         ])
         ->assertCreated();
 
     $this->actingAs($this->accountant)
         ->postJson('/api/v1/fiscal-signoffs/expense-categories/reviews', [
             'decision' => 'changes_requested',
-            'stage_version' => 1,
+            'stage_version' => 3,
             'stage_fingerprint' => FiscalSignoffStageCatalog::find('expense-categories')['fingerprint'],
             'comments' => 'Ajustar la categoría de servicios profesionales.',
         ])
@@ -169,6 +189,7 @@ it('rejects approval of a stage snapshot that is no longer current', function ()
             'decision' => 'approved',
             'stage_version' => 1,
             'stage_fingerprint' => str_repeat('a', 64),
+            'comments' => 'Intenté aprobar una versión anterior de la etapa.',
         ])
         ->assertConflict()
         ->assertJsonPath('type', 'https://autotributo.com/problems/fiscal-signoff-stage-changed')

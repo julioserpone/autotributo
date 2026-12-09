@@ -49,7 +49,7 @@
     "effective_from": "2020-09-29",
     "name": "Retenciones IVA — Resolución NAC-DGERCGC20-00000061",
     "published_at": "2020-09-29",
-    "notes": "Guía Formulario IVA del SRI, artículos 63 y 69 LRTI.",
+    "notes": "Resolución NAC-DGERCGC20-00000061: retención de IVA por naturaleza del pago (bienes, servicios, personas naturales, mano de obra, honorarios y liquidaciones de compra). El código del comprobante de retención (721-731) y el casillero del formulario 103 coinciden.",
     "file": "iva-2020-09.csv",
     "row_count": 6
   }

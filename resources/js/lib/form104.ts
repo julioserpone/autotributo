@@ -8,15 +8,18 @@ import type { Form104Draft, Form104Line, Form104OfficialSection } from '@/stores
  * que se presentará al SRI.
  */
 
-export type Form104LineState = 'value' | 'zero' | 'signoff' | 'manual' | 'unavailable';
+export type Form104LineState = 'value' | 'zero' | 'signoff' | 'manual' | 'unavailable' | 'overridden';
 
 /**
  * Estado visual de un casillero.
  *
- * `manual` y `unavailable` ganan sobre el resto: si no hay cifra derivada de
- * los comprobantes, la vista no debe mostrar un cero como si fuera un cálculo.
+ * `overridden` gana sobre el cálculo: la cifra que se muestra es la que
+ * confirmó el contador. `manual` y `unavailable` ganan sobre el resto: si no
+ * hay cifra derivada de los comprobantes, la vista no debe mostrar un cero
+ * como si fuera un cálculo.
  */
 export function form104LineState(line: Form104Line): Form104LineState {
+    if (line.overridden) return 'overridden';
     if (line.manual) return 'manual';
     if (line.unavailable) return 'unavailable';
     if (line.data_type === 'rate') return 'value';
@@ -32,6 +35,7 @@ export const form104StateLabels: Record<Form104LineState, string> = {
     signoff: 'Requiere firma',
     manual: 'Entrada manual',
     unavailable: 'Pendiente',
+    overridden: 'Confirmado',
 };
 
 /**
@@ -62,6 +66,7 @@ const form104StateColors: Record<Form104LineState, 'success' | 'neutral' | 'warn
     signoff: 'warning',
     manual: 'neutral',
     unavailable: 'warning',
+    overridden: 'success',
 };
 
 export function form104StateLabel(line: Form104Line): string {

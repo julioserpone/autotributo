@@ -151,8 +151,16 @@ final readonly class PersistForm104Declaration
             }
 
             $value = $line['value_cents'] ?? null;
+            $overridden = ($line['overridden'] ?? false) === true;
+            $override = is_array($line['override'] ?? null) ? $line['override'] : null;
 
-            if (! is_int($value) || $value === 0) {
+            if (! is_int($value)) {
+                continue;
+            }
+
+            // Un cero calculado no aporta trazabilidad; un cero confirmado por
+            // el contador sí es una decisión y debe quedar registrado.
+            if ($value === 0 && ! $overridden) {
                 continue;
             }
 
@@ -160,8 +168,10 @@ final readonly class PersistForm104Declaration
                 'tenant_id' => $declaration->tenant_id,
                 'tax_declaration_id' => $declaration->id,
                 'line_code' => (string) ($line['field'] ?? $line['line_code'] ?? ''),
-                'source_type' => 'period_aggregates',
-                'source_id' => $period?->id,
+                'source_type' => $overridden ? 'manual_override' : 'period_aggregates',
+                'source_id' => $overridden
+                    ? (is_int($override['id'] ?? null) ? $override['id'] : null)
+                    : $period?->id,
                 'amount_cents' => $value,
             ]);
         }
