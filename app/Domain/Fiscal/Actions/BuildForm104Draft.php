@@ -52,6 +52,14 @@ final readonly class BuildForm104Draft
 
     private const PERCENTAGE_FIVE = '5';
 
+    /**
+     * Explicación permanente del casillero 563. El factor no se estima en el
+     * borrador: sin la clasificación de naturaleza IVA de las ventas (403-406,
+     * exportaciones y tarifa variable 420) cualquier cifra podría ser 1,000000
+     * por omisión y sobreestimar el crédito del 564.
+     */
+    private const NOTE_563 = 'Factor 563 = (411 + 412 + 415 + 416 + 417 + 418 + 420) / 419, redondeado a 6 decimales HALF_UP. No se estima en el borrador: requiere clasificar toda la venta (0 % con y sin derecho, exportaciones, tarifa 5 % y campo 420) y conciliar con la base del 419.';
+
     public function handle(Company $company, int $year, int $month): Form104Draft
     {
         $start = Carbon::createFromDate($year, $month, 1)->startOfMonth();
@@ -276,6 +284,7 @@ final readonly class BuildForm104Draft
             'proportionality' => [
                 'sales_zero' => $zeroBase,
                 'sales_general' => $gravadasBase + $fiveBase,
+                'sales_variable' => null,
                 'proportionality_factor' => null,
                 'proportionality_complement' => null,
                 'purchases_common_tax_to_credit' => null,
@@ -384,7 +393,7 @@ final readonly class BuildForm104Draft
             '560' => $ruleset->hasFivePercentPurchases()
                 ? $this->amount($base, $values['compras_five_iva'], 'compras', $periodFilter, 'IVA de compras al 5 %; se prorratea por 563 en el 564 salvo derecho pleno firmado.', requiresSignoff: true)
                 : $this->notApplicable($base, 'El ruleset del período no tiene casillero propio para compras al 5 %; ese IVA se agrupa en 520.'),
-            '563' => $this->unavailable($base, 'El factor requiere distinguir ventas 0 % con/sin derecho a crédito (403/404) y exportaciones (407/408): clasificación de naturaleza IVA (F5-09).'),
+            '563' => $this->amount($base, null, 'ventas', $periodFilter, self::NOTE_563, requiresSignoff: true),
             '564' => $this->unavailable($base, 'El crédito requiere la naturaleza IVA de las compras (520-526) y el factor 563: clasificación de naturaleza IVA (F5-09).'),
 
             // Resumen impositivo.
@@ -451,7 +460,7 @@ final readonly class BuildForm104Draft
      */
     private function amount(
         array $base,
-        int $cents,
+        ?int $cents,
         string $direction,
         array $periodFilter,
         ?string $note,

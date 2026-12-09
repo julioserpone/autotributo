@@ -56,6 +56,10 @@ final class Form104OfficialForm
                     ['field' => '417', 'line_code' => '417', 'label' => 'Exportaciones de bienes (valor neto)', 'data_type' => 'amount'],
                     ['field' => '418', 'line_code' => '418', 'label' => 'Exportaciones de servicios (valor neto)', 'data_type' => 'amount'],
                     ['field' => '419', 'line_code' => '419', 'label' => 'Total ventas y otras operaciones (valor neto: 411+412+413+414+415+416+417+418+435)', 'data_type' => 'amount'],
+                    // Campo 420 del formulario vigente: base neta con derecho a
+                    // crédito que integra el numerador del factor 563. No entra en
+                    // 419 ni en 409 (no es una operación de venta adicional).
+                    ['field' => '420', 'line_code' => null, 'label' => 'Ventas netas con tarifa variable (temporal o reducida por decreto) que dan derecho a crédito, incluida en el numerador del factor 563', 'data_type' => 'amount'],
                     ['field' => '421', 'line_code' => '421', 'label' => 'IVA generado en ventas locales gravadas tarifa diferente de cero', 'data_type' => 'amount'],
                     ['field' => '422', 'line_code' => '422', 'label' => 'IVA generado en ventas de activos fijos gravadas tarifa diferente de cero', 'data_type' => 'amount'],
                     ['field' => '423', 'line_code' => '423', 'label' => 'IVA generado en la diferencia entre ventas y notas de crédito con distinta tarifa', 'data_type' => 'amount'],
@@ -125,7 +129,7 @@ final class Form104OfficialForm
                     ['field' => '554', 'line_code' => '554', 'label' => 'Notas de crédito tarifa diferente de cero por compensar próximo mes (neto)', 'data_type' => 'amount'],
                     ['field' => '555', 'line_code' => '555', 'label' => 'Pagos netos por reembolso como intermediario (neto)', 'data_type' => 'amount'],
                     ['field' => '560', 'line_code' => '560', 'label' => 'IVA generado en adquisiciones locales gravadas tarifa 5% de materiales de construcción', 'data_type' => 'amount'],
-                    ['field' => '563', 'line_code' => '563', 'label' => 'Factor de proporcionalidad para crédito tributario ((411+412+415+416+417+418) / 419)', 'data_type' => 'rate'],
+                    ['field' => '563', 'line_code' => '563', 'label' => 'Factor de proporcionalidad del crédito tributario conforme al formulario vigente del período', 'data_type' => 'rate'],
                     ['field' => '564', 'line_code' => '564', 'label' => 'Crédito tributario aplicable en este período ((520+521+523+524+525+526+560) × 563; el 560 es a derecho pleno solo si 563 = 1 o full_credit_560)', 'data_type' => 'amount'],
                 ],
             ],
