@@ -409,6 +409,81 @@ it('agrupa el 5 % en la tarifa general cuando el ruleset no lo separa', function
         ->and(form104Line($lines, '540')['applies_to'])->toBe('not_applicable');
 });
 
+it('separa no objeto y exento de la base gravada y rutea el 8 % como gravado', function (): void {
+    // Venta gravada al 15 %, no objeto (6), exenta (7) y turística al 8 %.
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'sri_percentage_code' => '6',
+        'rate' => 0,
+        'base_cents' => 20_000,
+        'tax_cents' => 0,
+    ]);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'sri_percentage_code' => '7',
+        'rate' => 0,
+        'base_cents' => 10_000,
+        'tax_cents' => 0,
+    ]);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'sri_percentage_code' => '8',
+        'rate' => 8,
+        'base_cents' => 5_000,
+        'tax_cents' => 400,
+    ]);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'direction' => 'purchases',
+        'base_cents' => 40_000,
+        'tax_cents' => 6_000,
+    ]);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'direction' => 'purchases',
+        'sri_percentage_code' => '6',
+        'rate' => 0,
+        'base_cents' => 5_000,
+        'tax_cents' => 0,
+    ]);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'direction' => 'purchases',
+        'sri_percentage_code' => '7',
+        'rate' => 0,
+        'base_cents' => 7_000,
+        'tax_cents' => 0,
+    ]);
+
+    $response = $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104?year=2026&month=9');
+
+    $response->assertOk();
+
+    $lines = $response->json('data.lines');
+
+    // El 8 % tributa como tarifa diferente de cero; 6 y 7 quedan fuera de 401/409.
+    expect(form104Line($lines, '401')['value_cents'])->toBe(105_000)
+        ->and(form104Line($lines, '421')['value_cents'])->toBe(15_400)
+        ->and(form104Line($lines, '409')['value_cents'])->toBe(105_000)
+        ->and(form104Line($lines, '429')['value_cents'])->toBe(15_400);
+
+    // No objeto y exento van al bloque informativo, en bruto.
+    expect(form104Line($lines, '431')['value_cents'])->toBe(30_000)
+        ->and(form104Line($lines, '431')['unavailable'])->toBeFalse()
+        ->and(form104Line($lines, '441')['unavailable'])->toBeTrue();
+
+    // En compras, 6 va a 531 y 7 a 541; los netos siguen pendientes.
+    expect(form104Line($lines, '531')['value_cents'])->toBe(5_000)
+        ->and(form104Line($lines, '541')['value_cents'])->toBe(7_000)
+        ->and(form104Line($lines, '532')['unavailable'])->toBeTrue()
+        ->and(form104Line($lines, '542')['unavailable'])->toBeTrue();
+
+    // El IVA de compras solo suma las tarifas gravadas.
+    expect(form104Line($lines, '529')['value_cents'])->toBe(6_000);
+});
+
 it('cuenta los hallazgos abiertos del período como bloqueantes del cierre', function (): void {
     FiscalFinding::factory()->create([
         'tenant_id' => $this->tenant->id,

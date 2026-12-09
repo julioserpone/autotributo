@@ -43,6 +43,12 @@ final readonly class BuildForm104Draft
     /** Códigos de porcentaje del SRI que corresponden a tarifa 0 %. */
     private const ZERO_PERCENTAGE_CODES = ['0'];
 
+    /** Código de porcentaje del SRI para operaciones no objeto de IVA. */
+    private const NOT_OBJECT_PERCENTAGE_CODE = '6';
+
+    /** Código de porcentaje del SRI para operaciones exentas de IVA. */
+    private const EXEMPT_PERCENTAGE_CODE = '7';
+
     private const PERCENTAGE_FIVE = '5';
 
     public function handle(Company $company, int $year, int $month): Form104Draft
@@ -197,6 +203,12 @@ final readonly class BuildForm104Draft
         // derecho a crédito.
         $zeroBase = $sales['zero']['base_cents'];
 
+        // No objeto (6) y exento (7) no forman parte de la base gravada: el
+        // formulario los reporta en 431/441 (ventas) y 531/541 (compras).
+        $salesNotObjectBase = $sales['no_object']['base_cents'] + $sales['exempt']['base_cents'];
+        $purchasesNoObjectBase = $purchases['no_object']['base_cents'];
+        $purchasesExemptBase = $purchases['exempt']['base_cents'];
+
         $comprasIva = $purchases['general']['tax_cents'] + $purchases['five']['tax_cents'];
 
         // Regla general del IVA devengado: si no se difiere el impuesto de las
@@ -223,6 +235,9 @@ final readonly class BuildForm104Draft
             'compras_five_iva' => $purchases['five']['tax_cents'],
             'total_sales_base' => $gravadasBase + $fiveBase + $zeroBase,
             'total_sales_tax' => $totalSalesTax,
+            'sales_not_object_base' => $salesNotObjectBase,
+            'purchases_no_object_base' => $purchasesNoObjectBase,
+            'purchases_exempt_base' => $purchasesExemptBase,
             'carried_forward_483' => $carriedForward,
             'liquidable_484' => $liquidable,
             'deferred_485' => $deferred,
@@ -300,7 +315,8 @@ final readonly class BuildForm104Draft
             '407', '417', '408', '418' => $this->unavailable($base, 'El comprobante no identifica exportaciones de bienes o servicios; requiere perfil/dato de la operación.'),
             '409' => $this->amount($base, $values['total_sales_base'], 'ventas', $periodFilter, 'Total bruto de ventas: general + 5 % + 0 %. No incluye 431/441 (no objeto o exentas). Verificar exportaciones antes de declarar.', requiresSignoff: true),
             '419' => $this->unavailable($base, 'El valor neto requiere clasificar todas las operaciones y aplicar notas de crédito/débito.'),
-            '431', '441' => $this->unavailable($base, 'El comprobante no distingue transferencias no objeto o exentas; requiere clasificación de la operación.'),
+            '431' => $this->amount($base, $values['sales_not_object_base'], 'ventas', $periodFilter, 'Transferencias no objeto (6) o exentas (7), valor bruto. El neto (441) requiere aplicar notas de crédito.'),
+            '441' => $this->unavailable($base, 'El valor neto de transferencias no objeto o exentas requiere aplicar notas de crédito emitidas (F5-02/F5-09).'),
 
             // Liquidación del IVA en el mes.
             '480', '481' => $this->unavailable($base, 'El comprobante no distingue ventas a contado y a crédito; el bloque <pagos> debe capturarse por comprobante (F5-09e).'),
@@ -312,7 +328,9 @@ final readonly class BuildForm104Draft
 
             // Adquisiciones.
             '500', '501', '502' => $this->unavailable($base, 'Los agregados no distinguen activos fijos ni el derecho a crédito de cada adquisición; requiere clasificar la naturaleza IVA del ítem (F5-09).'),
-            '506', '507', '531', '532', '541', '542' => $this->unavailable($base, 'El comprobante no distingue importaciones, adquisiciones no objeto ni exentas; se ajusta en F5-02.'),
+            '506', '507', '532', '542' => $this->unavailable($base, 'El comprobante no distingue importaciones ni el valor neto; se ajusta en F5-02.'),
+            '531' => $this->amount($base, $values['purchases_no_object_base'], 'compras', $periodFilter, 'Adquisiciones no objeto de IVA (código 6), valor bruto; el neto (532) requiere notas de crédito.'),
+            '541' => $this->amount($base, $values['purchases_exempt_base'], 'compras', $periodFilter, 'Adquisiciones exentas de IVA (código 7), valor bruto; el neto (542) requiere notas de crédito.'),
             '508' => $this->unavailable($base, 'Adquisiciones a RIMPE Negocio Popular: requiere identificar el comprobante (nota de venta, codDoc 02) del proveedor (F5-09c).'),
             '509' => $this->unavailable($base, 'El total depende de adquisiciones que aún no se pueden clasificar por naturaleza IVA ni separar entre locales e importadas.'),
             '510', '511' => $this->unavailable($base, 'El valor neto requiere clasificar el derecho a crédito y los activos fijos, y ajustar notas de crédito (F5-02/F5-09).'),
@@ -491,6 +509,8 @@ final readonly class BuildForm104Draft
      *     zero: array{base_cents: int, tax_cents: int},
      *     five: array{base_cents: int, tax_cents: int},
      *     general: array{base_cents: int, tax_cents: int},
+     *     no_object: array{base_cents: int, tax_cents: int},
+     *     exempt: array{base_cents: int, tax_cents: int},
      *     total_tax_cents: int,
      * }
      */
@@ -500,6 +520,8 @@ final readonly class BuildForm104Draft
             'zero' => ['base_cents' => 0, 'tax_cents' => 0],
             'five' => ['base_cents' => 0, 'tax_cents' => 0],
             'general' => ['base_cents' => 0, 'tax_cents' => 0],
+            'no_object' => ['base_cents' => 0, 'tax_cents' => 0],
+            'exempt' => ['base_cents' => 0, 'tax_cents' => 0],
             'total_tax_cents' => 0,
         ];
 
@@ -511,6 +533,8 @@ final readonly class BuildForm104Draft
             $bucket = match (true) {
                 in_array($row['sri_percentage_code'], self::ZERO_PERCENTAGE_CODES, true) => 'zero',
                 $row['sri_percentage_code'] === self::PERCENTAGE_FIVE && $separateFive => 'five',
+                $row['sri_percentage_code'] === self::NOT_OBJECT_PERCENTAGE_CODE => 'no_object',
+                $row['sri_percentage_code'] === self::EXEMPT_PERCENTAGE_CODE => 'exempt',
                 default => 'general',
             };
 

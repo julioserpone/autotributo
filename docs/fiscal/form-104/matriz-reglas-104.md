@@ -124,12 +124,12 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 | 525 | F | IVA de importación de activo fijo | — | no |
 | 526 | F | Ajuste por NC con distinta tarifa | — | no |
 | 529 | F ? | 520+521+522+523+524+525+526+560 (fórmula v2; confirmar contra XLS) | — | no |
-| 531 | C/E | Adquisiciones no objeto de IVA (bruto) | 0 | sí |
+| 531 | X | Adquisiciones no objeto de IVA (código 6), bruto | — | no |
 | 532 | F | 531 − NC (04) no objeto (neto) | — | no |
 | 534 | E ? | Adquisiciones tarifa variable | 0 | sí |
 | 535 | E | Reembolsos como intermediario (bruto) | 0 | sí |
 | 540 | X | Base 5 % de compras locales | 0 (no 5 %) | sí |
-| 541 | C/E | Adquisiciones exentas de IVA (bruto) | 0 | sí |
+| 541 | X | Adquisiciones exentas de IVA (código 7), bruto | — | no |
 | 542 | F | 541 − NC (04) exentas (neto) | — | no |
 | 543 | E | NC 0 % por compensar próximo mes | 0 | sí |
 | 544 | E | NC tarifa ≠ 0 por compensar próximo mes | 0 | sí |
@@ -229,4 +229,5 @@ Queda abierto:
 - 486/487, 527, 622-625, 700-702, 802.
 - Calendario de decretos del 8 % turismo por período declarado.
 - Mapa de casilleros de `LEGACY_PRE_2016` (607/619) si se soportan declaraciones anteriores a 2016.
+- Corregir en `tax_rates` las etiquetas de los códigos 6 (no objeto), 7 (exento) y 10 (13 % base legal) contra la ficha técnica del SRI; hoy el catálogo las rotula como 0 % especiales.
 - Periodicidad semestral y habilitación de bloques por perfil (RIMPE Emprendedor / Negocio Popular).
