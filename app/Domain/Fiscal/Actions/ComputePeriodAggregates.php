@@ -35,6 +35,11 @@ final readonly class ComputePeriodAggregates
      * Códigos de porcentaje del IVA que el catálogo debe conocer. Si un
      * comprobante trae otro, se conserva su tarifa pero queda un aviso: una
      * tarifa desconocida es una cifra fiscal sin respaldo normativo.
+     *
+     * F5-07 (Directiva del contador 2026-12-09): la tarifa de cada línea se
+     * resuelve con el catálogo vigente en la **fecha de emisión** del
+     * comprobante; un cambio de tarifa intra-período no mueve la base de un
+     * documento y la tarifa impresa en el XML no manda sobre el catálogo.
      */
     public function handle(Company $company, int $year, int $month): FiscalPeriod
     {
@@ -118,23 +123,31 @@ final readonly class ComputePeriodAggregates
             ->get();
 
         /**
-         * Tarifa por código de porcentaje del SRI vigente a fin del período.
-         *
-         * La factura no publica `<tarifa>` en `totalImpuesto` (solo en el
-         * detalle), así que el impuesto de cabecera llega con tarifa 0. El
-         * catálogo versionado sí la tiene: se usa como fuente.
+         * Tarifa por código de porcentaje del SRI, vigente en la **fecha de
+         * emisión** de cada comprobante (ADR-0005 regla 5). La factura no
+         * publica `<tarifa>` en `totalImpuesto` (solo en el detalle), así que
+         * el impuesto de cabecera llega con tarifa 0 y se resuelve contra el
+         * catálogo histórico por comprobante, no contra el fin del período:
+         * un cambio intra-período no puede mover la base de un documento.
          */
-        $rates = TaxRate::query()
-            ->where('code', 'IVA')
-            ->where('valid_from', '<=', $end->toDateString())
-            ->where(function ($query) use ($end): void {
-                $query->whereNull('valid_to')
-                    ->orWhere('valid_to', '>=', $end->toDateString());
-            })
-            ->orderByDesc('valid_from')
-            ->get();
+        $ratesByDate = [];
+        $ratesForDate = function (string $issueDate) use (&$ratesByDate): array {
+            if (isset($ratesByDate[$issueDate])) {
+                return $ratesByDate[$issueDate];
+            }
 
-        $ratesByPercentageCode = $this->ratesByPercentageCode($rates);
+            $rates = TaxRate::query()
+                ->where('code', 'IVA')
+                ->where('valid_from', '<=', $issueDate)
+                ->where(function ($query) use ($issueDate): void {
+                    $query->whereNull('valid_to')
+                        ->orWhere('valid_to', '>=', $issueDate);
+                })
+                ->orderByDesc('valid_from')
+                ->get();
+
+            return $ratesByDate[$issueDate] = $this->ratesByPercentageCode($rates);
+        };
 
         /** @var array<string, array<string, mixed>> $buckets */
         $buckets = [];
@@ -144,6 +157,7 @@ final readonly class ComputePeriodAggregates
         foreach ($documents as $document) {
             $direction = $document->document_type->tradeDirection($document->direction);
             $paymentType = $this->paymentType($document, $direction);
+            $ratesByPercentageCode = $ratesForDate($document->issue_date->toDateString());
 
             foreach ($document->taxes as $tax) {
                 [$rate, $known] = $this->effectiveRate(
@@ -316,8 +330,11 @@ final readonly class ComputePeriodAggregates
     }
 
     /**
-     * Tarifa efectiva del impuesto: la del comprobante si la publica; si no, la
-     * del catálogo para ese `codigoPorcentaje`.
+     * Tarifa efectiva del impuesto: la que resuelve el catálogo para el
+     * `codigoPorcentaje` en la fecha de emisión. El catálogo es la fuente:
+     * una tarifa impresa en el XML que lo contradiga (p. ej. 12 % con código
+     * 4 en 2026) queda marcada como código desconocido para revisión, en lugar
+     * de entrar al agregado sin respaldo normativo.
      *
      * Devuelve también si el código se resolvió con el catálogo. La tarifa se
      * conserva como cadena decimal: nunca se convierte a `float` en la ruta de
@@ -328,14 +345,14 @@ final readonly class ComputePeriodAggregates
      */
     private function effectiveRate(string $documentRate, string $percentageCode, array $ratesByPercentageCode): array
     {
-        if ((float) $documentRate > 0.0) {
-            return [$documentRate, true];
-        }
-
         $catalogRate = $ratesByPercentageCode[$percentageCode] ?? null;
 
         if ($catalogRate !== null) {
             return [$catalogRate, true];
+        }
+
+        if ((float) $documentRate > 0.0) {
+            return [$documentRate, false];
         }
 
         // Tarifa 0 declarada por el comprobante: es un valor legítimo, no un
