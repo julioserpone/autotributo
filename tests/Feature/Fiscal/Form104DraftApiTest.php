@@ -181,6 +181,15 @@ it('calcula ventas, IVA de compras, retenciones y crédito con fuente para drill
         ->and(form104Line($lines, '609')['value_cents'])->toBe(0)
         ->and(form104Line($lines, '799')['value_cents'])->toBe(1_000);
 
+    // Liquidación sin diferimiento: 483 = 0, 484 = 429, 485 = 0, 499 = 429.
+    expect(form104Line($lines, '482')['value_cents'])->toBe(15_000)
+        ->and(form104Line($lines, '483')['value_cents'])->toBe(0)
+        ->and(form104Line($lines, '483')['unavailable'])->toBeFalse()
+        ->and(form104Line($lines, '484')['value_cents'])->toBe(15_000)
+        ->and(form104Line($lines, '485')['value_cents'])->toBe(0)
+        ->and(form104Line($lines, '499')['value_cents'])->toBe(15_000)
+        ->and(form104Line($lines, '499')['requires_signoff'])->toBeTrue();
+
     // 563 y 564 quedan unavailable hasta la clasificación de naturaleza IVA (F5-09).
     expect(form104Line($lines, '563')['unavailable'])->toBeTrue()
         ->and(form104Line($lines, '563')['value_cents'])->toBeNull()
@@ -353,7 +362,9 @@ it('separa el 5 % en 425/445 y 540/560 según el ruleset del período', function
         ->and(form104Line($lines, '435')['unavailable'])->toBeTrue()
         ->and(form104Line($lines, '409')['value_cents'])->toBe(130_000)
         ->and(form104Line($lines, '429')['value_cents'])->toBe(16_500)
-        ->and(form104Line($lines, '482')['value_cents'])->toBe(16_500);
+        ->and(form104Line($lines, '482')['value_cents'])->toBe(16_500)
+        ->and(form104Line($lines, '484')['value_cents'])->toBe(16_500)
+        ->and(form104Line($lines, '499')['value_cents'])->toBe(16_500);
 
     // Compras: bloque propio del 5 % y total de IVA de adquisiciones.
     expect(form104Line($lines, '540')['value_cents'])->toBe(10_000)

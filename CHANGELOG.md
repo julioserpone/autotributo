@@ -10,7 +10,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 - **Especificación v4:** `docs/fiscal/form-104/especificacion-tecnica-104-v4.md` reemplaza a la v3. Corrige el bloque 480–499 con las etiquetas del XLS (`482 = 429`, `483` arrastre previo, `484` porción de contado, `485 = 482 − 484`, `499 = 483 + 484`), cierra el 13 % el 2024-03-31 (base legal no efectiva desde el Decreto 198), modela el 8 % como ventana por decreto de feriado, restaura 406/416 y agrega el contrato JSON (`engine_version 4.1.0`) con los rulesets `FORM_104_*`.
 - **README, matriz y errata:** la v4 pasa a ser la referencia; la v3 queda histórica. La matriz actualiza vigencias, 409/419/429, 483–485/499, 563/564 y la lista de pendientes. La errata marca cuatro de los cinco puntos como resueltos y deja el quinto como decisión de firma; el PDF se regeneró.
-- **Reglas del motor:** nuevo resolvedor de ruleset por período de declaración y ruteo explícito del 5 % en ventas y compras; el borrador deja de mezclar el 5 % con la tarifa general.
+- **Reglas del motor:** nuevo resolvedor de ruleset por período de declaración y ruteo explícito del 5 % en ventas y compras; el borrador deja de mezclar el 5 % con la tarifa general. La liquidación 480–499 toma la regla de devengo sin diferimiento y se marca como estimación hasta el cierre.
 - Sin cambio de cifras fiscales firmadas: los casilleros sin fuente siguen sin mostrarse como cero.
 
 ### Docs — Formulario 104: especificación v3, versiones y matriz de reglas (2026-12-08)

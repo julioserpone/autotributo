@@ -118,7 +118,7 @@ final readonly class BuildForm104Draft
                 'editable' => false,
                 'source' => 'period_aggregates',
                 'requires_signoff' => true,
-                'notice' => 'Borrador derivado de los comprobantes importados. No es una declaración: el cierre, el arrastre de crédito y la presentación llegan en F5-02/F5-05 y requieren la firma del contador.',
+                'notice' => 'Borrador derivado de los comprobantes importados. La liquidación 480–499 se estima sin diferimiento; el cierre, el arrastre de crédito y la presentación llegan en F5-02/F5-05 y requieren la firma del contador.',
             ],
             lines: array_values($lines),
             proportionality: $values['proportionality'],
@@ -199,6 +199,17 @@ final readonly class BuildForm104Draft
 
         $comprasIva = $purchases['general']['tax_cents'] + $purchases['five']['tax_cents'];
 
+        // Regla general del IVA devengado: si no se difiere el impuesto de las
+        // ventas a crédito (Art. 67 LRTI), la porción exigible del mes es el
+        // total generado y no hay arrastre. El arrastre real solo se conoce al
+        // cerrar la declaración anterior (F5-05); hasta entonces se asume 0 y
+        // se marca como estimación para firma.
+        $totalSalesTax = $gravadasIva + $fiveIva;
+        $carriedForward = 0;
+        $liquidable = $totalSalesTax;
+        $deferred = 0;
+        $totalLiquidable = $carriedForward + $liquidable;
+
         return [
             'sales' => $sales,
             'purchases' => $purchases,
@@ -211,7 +222,11 @@ final readonly class BuildForm104Draft
             'compras_five_base' => $purchases['five']['base_cents'],
             'compras_five_iva' => $purchases['five']['tax_cents'],
             'total_sales_base' => $gravadasBase + $fiveBase + $zeroBase,
-            'total_sales_tax' => $gravadasIva + $fiveIva,
+            'total_sales_tax' => $totalSalesTax,
+            'carried_forward_483' => $carriedForward,
+            'liquidable_484' => $liquidable,
+            'deferred_485' => $deferred,
+            'total_liquidable_499' => $totalLiquidable,
             'zero_with_credit' => $zeroBase,
             'proportionality' => [
                 'sales_zero' => $zeroBase,
@@ -290,10 +305,10 @@ final readonly class BuildForm104Draft
             // Liquidación del IVA en el mes.
             '480', '481' => $this->unavailable($base, 'El comprobante no distingue ventas a contado y a crédito; el bloque <pagos> debe capturarse por comprobante (F5-09e).'),
             '482' => $this->amount($base, $values['total_sales_tax'], 'ventas', $periodFilter, 'Trasládese el 429. Sujeto a conciliación y a la clasificación de activos fijos y notas de crédito.', requiresSignoff: true),
-            '483' => $this->unavailable($base, 'Arrastre del 485 de la declaración del período anterior; llega con el ciclo de vida de la declaración (F5-02/F5-05).'),
-            '484' => $this->unavailable($base, 'Porción exigible del mes: IVA de la base de contado por tarifa. Requiere 480 desglosado (F5-09e).'),
-            '485' => $this->unavailable($base, 'Diferido al próximo mes: 482 − 484. Depende de la base de contado (F5-09e).'),
-            '499' => $this->unavailable($base, 'Total a liquidar: 483 + 484. Sin diferimiento sería 429; requiere el arrastre y la forma de pago (F5-02/F5-09e).'),
+            '483' => $this->derived($base, $values['carried_forward_483'], 'Arrastre del 485 de la declaración anterior. Se asume 0 mientras no se registre el cierre previo (F5-05); confirmar si hubo diferimiento.'),
+            '484' => $this->derived($base, $values['liquidable_484'], 'Estimación sin diferimiento: la porción exigible del mes equivale al total generado. Si aplica el Art. 67 LRTI, capturar 480/481 y el arrastre antes de declarar.'),
+            '485' => $this->derived($base, $values['deferred_485'], 'Impuesto diferido al próximo mes. Es 0 cuando no aplica diferimiento; se recalcula al cerrar la declaración (F5-05).'),
+            '499' => $this->derived($base, $values['total_liquidable_499'], 'Estimación sin diferimiento: 483 + 484. Requiere conciliación y firma antes de presentar.'),
 
             // Adquisiciones.
             '500', '501', '502' => $this->unavailable($base, 'Los agregados no distinguen activos fijos ni el derecho a crédito de cada adquisición; requiere clasificar la naturaleza IVA del ítem (F5-09).'),
@@ -396,6 +411,27 @@ final readonly class BuildForm104Draft
                 'Retenciones de IVA practicadas con esta tarifa; revisar comprobantes antes de declarar.',
                 requiresSignoff: true,
             ),
+        ];
+    }
+
+    /**
+     * Casillero derivado de una fórmula, sin documento fuente directo.
+     *
+     * La liquidación del mes se estima con la regla de devengo mientras no se
+     * registre el diferimiento ni el arrastre de la declaración anterior.
+     *
+     * @param  array<string, mixed>  $base
+     * @return array<string, mixed>
+     */
+    private function derived(array $base, int $cents, string $note): array
+    {
+        return [
+            ...$base,
+            'value_cents' => $cents,
+            'amount_cents' => $cents,
+            'applies_to' => 'calculado',
+            'requires_signoff' => true,
+            'note' => $note,
         ];
     }
 

@@ -84,7 +84,7 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 | 481 | X/E | Base gravada a crédito (plazo > 0) | sin dato → E | sí |
 | 482 | F | Trasládese 429 | — | no |
 | 483 | E/F | 485 de la declaración anterior (arrastre del mes previo) | 0 confirmado | sí |
-| 484 | F | IVA de la base de contado, por tarifa: Σ(tarifa × base contado). Fallback: 429 × 480/(480+481), marcado como estimación | — | no |
+| 484 | F | Sin diferimiento: 429. Con diferimiento: IVA de la base de contado por tarifa (Σ tarifa × base contado). Fallback: 429 × 480/(480+481), marcado como estimación | — | no |
 | 485 | F | 482 − 484 (diferido al mes siguiente) | — | no |
 | 486 | E ? | Diferimiento / ajuste de ventas a crédito | 0 | sí |
 | 487 | E ? | Diferimiento / ajuste de ventas a crédito | 0 | sí |

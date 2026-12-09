@@ -431,7 +431,7 @@ Este bloque es la referencia normativa del cálculo; el código debe implementar
 }
 ```
 
-**Reglas del contrato.** (a) El ruleset se resuelve por la fecha del período fiscal, no por la fecha de presentación. (b) Un `codigoPorcentaje` fuera de su ventana es un hallazgo, no una tarifa válida. (c) El 8 % exige ventana de decreto; un `valid_from` fijo es un error. (d) Ningún casillero sin fuente se devuelve como cero: se marca externo o editable. (e) `full_credit_560` y `difiere_credito` se confirman por declaración.
+**Reglas del contrato.** (a) El ruleset se resuelve por la fecha del período fiscal, no por la fecha de presentación. (b) Un `codigoPorcentaje` fuera de su ventana es un hallazgo, no una tarifa válida. (c) El 8 % exige ventana de decreto; un `valid_from` fijo es un error. (d) Ningún casillero sin fuente se devuelve como cero: se marca externo o editable. (e) `full_credit_560` y `difiere_credito` se confirman por declaración. (f) Sin diferimiento, `483 = 485 = 0`, `484 = 429` y `499 = 429`; con diferimiento se usa la base de contado por tarifa y el arrastre del `485` anterior.
 
 # **6\. Consolidación v4: cambios y puntos de firma**
 
