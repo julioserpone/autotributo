@@ -6,6 +6,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Docs — Cierre del fiscal sign-off y rectificación de catálogos (2026-12-09)
+
+- `docs/fiscal-signoff.md`: todas las premisas pendientes del registro resueltas en acta de revisión fiscal (Formulario 102/103/104, catálogos, tarifas IVA, topes de gastos personales, proporcionalidad, riesgos, casilleros oficiales F4-09, agregados F5-07, alcance F5-09, borrador 104, manual contable y especificaciones técnicas v2-v4); cada ítem con diferencia 0,00 o criterio documentado, y las 5 decisiones de firma de la especificación técnica v4 registradas como abiertas por contribuyente y período.
+- Rectificación de `tax_rates`: códigos 6 (no objeto), 7 (exento) y 10 (13 % base legal no efectiva con cierre 2024-03-31); 8 % como ventana por decreto de feriado turístico. Sin cambio de tarifas vigentes ni de conteo de filas (10 tax_rates, 88 form_lines, 117 campos del endpoint).
+- Etiquetas de casilleros oficiales del Formulario 104 (484, 564, 902) alineadas con las fórmulas de la especificación técnica v4.
+
 ### Added — Formulario 104: captura de 480/481 y confirmación manual de casilleros (2026-12-09)
 
 - **Formas de pago del XML:** `PackageSriFiscalDocumentParser` lee el bloque `<pagos>` de cada factura (forma, total, plazo, unidad de tiempo), lo expone como `SriFiscalDocumentPaymentData` y `PersistSriFiscalDocument` lo guarda en la nueva tabla `fiscal_document_payments`. Los meses se convierten a 30 días y el vencimiento es informativo.
