@@ -5,6 +5,11 @@ Todos los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
+### Added — F5-09d: ajustes por notas de crédito y débito en el Formulario 104 (2026-12-10)
+- **Relación NC/ND → documento modificado:** nueva tabla `fiscal_document_relations` (`source_fiscal_document_id`, `related_access_key`, `relation_type`, `reason`). El lector del paquete ya entregaba `clavesRelacionadas` (`numDocModificado`) y `PersistSriFiscalDocument` lo descartaba; ahora lo guarda y lo reescribe al reimportar un XML distinto. Una nota sin `numDocModificado` no deja fila. `FiscalDocument::relatedDocuments()` expone la relación con aislamiento por `tenant_id`.
+- **Borrador del 104:** `BuildForm104Draft` consulta las NC/ND del período y separa sus impuestos de IVA entre notas **con** relación (ajustan el casillero neto del documento modificado) y **sin** relación (no se imputan, quedan para 543/544). Los casilleros 411, 412, 423, 435, 441, 526, 532, 542 y 550 dejan de ser `unavailable` cuando hay notas relacionadas: muestran `bruto − notas relacionadas` como cifra provisional sujeta a firma, con el desglose por código de porcentaje en la nota. Sin notas relacionadas siguen marcados sin fuente, nunca en cero. `PersistSriFiscalDocument` y el borrador se mantienen dentro de la empresa y del tenant.
+- **Reimportación:** las notas importadas antes de este cambio necesitan `sri:retry-issued-import --refresh` (o `sri:import-manual`) para poblar la relación.
+- Tests: `FiscalDocumentRelationTest` (6) y `Form104AdjustmentsTest` (4).
 
 ### Fixed — CI: falsos positivos de `composer audit` en avisos multi-rama de Laravel (2026-12-10)
 - **Causa:** Packagist publica los avisos de GitHub con varios rangos como una sola cadena unida por `|` y pierde los límites superiores (`>=12.45.0|<13.27.0`, `<11.44.1|>=12|<12.1.1`). Composer interpreta ese `|` como unión y marca cualquier `laravel/framework` en 13.x, aunque 13.46.0 ya incluye ambos parches. El job «Backend (Pint, PHPStan, Pest)» fallaba en el paso «Dependency audit» y bloqueaba todos los PR.

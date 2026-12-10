@@ -7,11 +7,13 @@ namespace App\Domain\Sri\Actions;
 use App\Domain\Classification\Actions\ClassifyFiscalDocumentItems;
 use App\Domain\Companies\Models\Company;
 use App\Domain\FiscalDocuments\Models\FiscalDocument;
+use App\Domain\FiscalDocuments\Models\FiscalDocumentRelation;
 use App\Domain\Sri\Data\SriFiscalDocumentData;
 use App\Domain\Sri\Data\SriFiscalDocumentItemData;
 use App\Domain\Sri\Data\SriFiscalDocumentTaxData;
 use App\Domain\Sri\Data\SriImportResult;
 use App\Domain\Sri\Data\SriRetentionData;
+use App\Domain\Sri\Enums\SriDocumentType;
 use App\Domain\Sri\Enums\SriImportOutcome;
 use App\Domain\Sri\Models\SriSyncRun;
 use Illuminate\Support\Facades\DB;
@@ -140,6 +142,7 @@ final readonly class PersistSriFiscalDocument
                 $fiscal_document->taxes()->delete();
                 $fiscal_document->retentions()->delete();
                 $fiscal_document->payments()->delete();
+                $fiscal_document->relatedDocuments()->delete();
             }
 
             $this->storeChildren($fiscal_document, $data);
@@ -224,6 +227,34 @@ final readonly class PersistSriFiscalDocument
                 'total_cents' => $payment->totalCents,
                 'term_days' => $payment->termDays,
                 'due_date' => $payment->dueDate,
+            ]);
+        }
+
+        $this->storeRelatedDocuments($fiscal_document, $data);
+    }
+
+    /**
+     * F5-09d: guarda la relación de una nota de crédito/débito con el documento
+     * que modifica. Una nota sin `numDocModificado` no deja fila: la falta de
+     * relación es un dato, no un error; el 104 la tratará como ajuste sin
+     * tarjeta.
+     */
+    private function storeRelatedDocuments(FiscalDocument $fiscal_document, SriFiscalDocumentData $data): void
+    {
+        if (! $data->isAdjustment() || $data->relatedAccessKeys === []) {
+            return;
+        }
+
+        $relationType = $data->documentType === SriDocumentType::CreditNote
+            ? FiscalDocumentRelation::TYPE_CREDIT_NOTE
+            : FiscalDocumentRelation::TYPE_DEBIT_NOTE;
+
+        foreach (array_unique($data->relatedAccessKeys) as $relatedAccessKey) {
+            $fiscal_document->relatedDocuments()->create([
+                'tenant_id' => $fiscal_document->tenant_id,
+                'related_access_key' => $relatedAccessKey,
+                'relation_type' => $relationType,
+                'reason' => $data->reason,
             ]);
         }
     }

@@ -235,7 +235,14 @@ Se llena desde el bloque `<pagos>` del XML. `term_days` es el plazo convertido a
 Para documentos tipo `07`: `id`, `tenant_id`, `fiscal_document_id`, `tax_type` (`IR`,`IVA`), `retention_code` nullable, `base_cents`, `rate`, `amount_cents`, `retention_rate_id`, `document_number`, `support_document_type`, `support_document_date`. Cuando solo existe el RIDE, sus líneas permanecen sin código hasta clasificación manual; no entran en agregados ni en el borrador del Formulario 103 mientras estén pendientes.
 
 ### `fiscal_document_relations`
-`id`, `tenant_id`, `source_fiscal_document_id` (NC/ND), `target_fiscal_document_id` (factura), `relation_type` (`credit_note`, `debit_note`), `amount_cents`, `reason`.
+Relación de una nota de crédito o débito con el documento que modifica (F5-09d).
+`id`, `tenant_id`, `source_fiscal_document_id` (NC/ND), `related_access_key` (clave
+de acceso del documento modificado tal como viene en `numDocModificado`),
+`relation_type` (`credit_note`, `debit_note`), `reason` (motivo del XML),
+timestamps. Unique `(source_fiscal_document_id, related_access_key)` e índice
+`(tenant_id, related_access_key)`. La relación se guarda por clave de acceso —no
+por número y fecha— porque es el identificador estable del SRI; una nota sin
+relación queda sin fila y el 104 la trata como ajuste sin tarjeta (543/544).
 
 ### `sri_sync_runs`
 | Columna | Tipo | Notas |
