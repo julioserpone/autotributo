@@ -47,6 +47,11 @@
 ## UI / i18n
 - User-facing text in Spanish; identifiers and file names in English.
 
+## GitHub Skill para asistentes de IA
+- El proyecto incluye un skill de GitHub en `.github/skills/laravel-best-practices/` (adaptado a nuestro stack: Laravel 13, PHP 8.5, tenencia single-DB con `TenantContext`, dinero en centavos, SRI, Pest/Pint/PHPStan 8, Vue 3 + TS).
+- Está compuesto por `SKILL.md` (definición, triggers y referencia rápida) y `rules/*.md` (arquitectura, tenancy, dinero, fiscal/SRI, estilo, base de datos, Eloquent, validación, testing, colas, rutas, HTTP, eventos, scheduling, migraciones, collections, Blade, frontend, seguridad, consultas avanzadas).
+- Al escribir, revisar o refactorizar código PHP/Laravel, aplica este skill: identifica el tipo de archivo, selecciona las secciones relevantes, verifica patrones en archivos hermanos ("consistencia primero") y confirma la sintaxis contra `docs/01-architecture.md` y `docs/07-governance-and-best-practices.md`. Si la tarea toca tenancy, dinero, colas, esquema o contrato de API, valida que no se necesite un ADR nuevo.
+
 ## Sources of truth
 - ADRs (`docs/adr/`) and `docs/01`-`docs/12` prevail over this file and `docs/ai/*`.
 - If conflict, follow ADR + `docs/01` and open a docs PR to fix the drift.
