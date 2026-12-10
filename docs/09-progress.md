@@ -468,7 +468,7 @@ completa en verde (777 tests), PHPStan y Pint limpios.
   contador. `415/418` dependen de la naturaleza de la venta 0 %.
 - **Reimportación:** las notas ya importadas necesitan
   `sri:retry-issued-import --refresh` para tener relación.
-- **Validación:** `make check` verde (816 tests / 3067 assertions, Pint y PHPStan 8 limpios), `npm run lint` y `npm run typecheck` en verde. Tests nuevos: `FiscalDocumentRelationTest` (6) y `Form104AdjustmentsTest` (4).
+- **Validación:** `make check` verde sobre `main` actualizado (816 tests / 3067 assertions, Pint y PHPStan 8 limpios), `npm run lint` y `npm run typecheck` en verde. Tests nuevos: `FiscalDocumentRelationTest` (6) y `Form104AdjustmentsTest` (4).
 
 ## Revisión 2026-12-09 — pagos del comprobante y confirmación manual del 104
 
