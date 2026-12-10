@@ -167,6 +167,7 @@ Plantilla:
 - Renovate/Dependabot semanal, agrupado por tipo; los parches de seguridad se aplican en < 72 h.
 - Antes de agregar un paquete: mantenimiento activo, licencia compatible, tamaño, alternativa nativa, superficie de seguridad.
 - `composer audit` y `npm audit` bloquean el merge con vulnerabilidades high/critical.
+- Los avisos que Packagist publica con rangos multi-rama mal formados (p. ej. `>=12.45.0|<13.27.0`, que Composer interpreta como unión y marca versiones ya parcheadas) se documentan como falso positivo en `config.audit.ignore` de `composer.json`, con motivo y versión corregida. Nunca se silencia un aviso que aplique a la versión instalada.
 - Actualizaciones mayores de Laravel: rama dedicada, suite completa, despliegue a staging y una semana de observación.
 
 ## 7. Seguridad operativa
