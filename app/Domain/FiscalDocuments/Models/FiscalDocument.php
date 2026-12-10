@@ -129,6 +129,16 @@ final class FiscalDocument extends Model
     }
 
     /**
+     * Documentos modificados por esta nota de crédito o débito (F5-09d).
+     *
+     * @return HasMany<FiscalDocumentRelation, $this>
+     */
+    public function relatedDocuments(): HasMany
+    {
+        return $this->hasMany(FiscalDocumentRelation::class, 'source_fiscal_document_id');
+    }
+
+    /**
      * @return BelongsTo<SriSyncRun, $this>
      */
     public function syncRun(): BelongsTo
