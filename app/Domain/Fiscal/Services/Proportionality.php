@@ -15,12 +15,20 @@ use InvalidArgumentException;
  * Mide la proporción de ventas **con derecho a crédito tributario** sobre el
  * total de ventas del período:
  *
- *     563 = (411 + 412 + 415 + 416 + 417 + 418) / 419
+ *     563 = (411 + 412 + 415 + 416 + 417 + 418 + 420) / 419
+ *
+ * El campo 420 (ventas netas con tarifa variable o reducida por decreto que
+ * dan derecho a crédito) integra el numerador pero no el 419, que es el total
+ * neto de operaciones. Cuando no hay ventas con tarifa variable el 420 es 0
+ * y la fórmula equivale a la del formulario previo.
  *
  * Confirmado contra el formulario oficial (fila 49) y por la contadora el
  * 2026-11-28. El casillero 564 aplica este factor al IVA de compras comunes:
  *
- *     564 = (520 + 521 + 523 + 524 + 525 + 526) × 563
+ *     564 = (520 + 521 + 523 + 524 + 525 + 526 + 560) × 563
+ *
+ * con derecho pleno del 560 cuando `563 = 1` o el contador firma
+ * `full_credit_560` (contabilidad separada por centro de costo).
  *
  * El factor se expresa con **6 decimales** y se redondea **HALF_UP**
  * (ADR-0002). Los importes son centavos enteros: no hay `float` en ningún

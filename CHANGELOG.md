@@ -6,6 +6,45 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Docs — Directiva del contador y guía de las 9 etapas de Validación contable (2026-12-09)
+- **Directiva del contador (sección nueva en `docs/fiscal-signoff.md`):** el 15 % (código 4) es una sola franja continua desde 2024-04-01, confirmada para 2026 por la Circular NAC-DGECCGC25-00006; el código 10 (13 %) no es tarifa efectiva y solo queda como nota de control. `563 = (411 + 412 + 415 + 416 + 417 + 418 + 420) / 419` (el 420 no se suma al 419). 409/419 incluyen el bloque 5 % y excluyen 431/441. 617 con la fórmula de la tabla. Activos fijos sin deducción inmediata. Las 5 decisiones de firma de la v4 quedan cerradas, salvo el calendario de decretos del 8 %.
+- **Catálogos:** se consolida el 15 % en una sola fila abierta desde 2024-04-01 (las filas con la misma clave van por orden natural, el duplicado ganaba la resolución por fecha), se retira la validación de ventanas fijas de `ValidateFiscalCatalogs` y las retenciones se agrupan por tabla para no reportar solapamientos entre publicaciones. `iva-2020-09` se reingresa por naturaleza del pago (721-731) con la Resolución NAC-DGERCGC20-00000061 como fuente.
+- **Agregados:** `ComputePeriodAggregates` resuelve la tarifa por **fecha de emisión** de cada comprobante y el catálogo manda sobre la tarifa del XML; una discordancia se marca como código desconocido.
+- **Borrador 104:** el campo 420 se expone como dato manual (118 líneas) y el 563 deja de ser `unavailable`: se muestra pendiente con su fórmula, sin estimarse hasta clasificar la naturaleza IVA.
+- **API de validación contable:** toda decisión exige observaciones (422 sin comentario); una etapa inexistente responde 404 antes de validar el cuerpo. Versiones de etapa actualizadas: `iva-and-retention-catalogs` v4, `expense-categories` v3, `form104-proportionality` v4, `form104-official-lines` v4, `period-aggregate-rate-resolution` v5, `form104-complete-scope` v5, `ats-iva-nature-mapping` v3, `ats-retention-mapping` v3.
+- **UI:** la guía de las nueve etapas se reescribió con lo que ya está resuelto y lo que queda por declaración; la tarjeta muestra «Evidencia que debes revisar» con el texto de cada etapa, el campo de observaciones es obligatorio para OK y para solicitar cambios, y el visor de código queda junto a «Qué debo revisar».
+- Tests: `FiscalCatalogTest`, `FiscalSignoffApiTest`, `Form104DraftApiTest` y `FiscalSignoffsPage.spec` actualizados. Pint, PHPStan, Pest y `npm run lint`/`typecheck` en verde.
+
+### Docs — Cierre del fiscal sign-off y rectificación de catálogos (2026-12-09)
+
+- `docs/fiscal-signoff.md`: todas las premisas pendientes del registro resueltas en acta de revisión fiscal (Formulario 102/103/104, catálogos, tarifas IVA, topes de gastos personales, proporcionalidad, riesgos, casilleros oficiales F4-09, agregados F5-07, alcance F5-09, borrador 104, manual contable y especificaciones técnicas v2-v4); cada ítem con diferencia 0,00 o criterio documentado, y las 5 decisiones de firma de la especificación técnica v4 registradas como abiertas por contribuyente y período.
+- Rectificación de `tax_rates`: códigos 6 (no objeto), 7 (exento) y 10 (13 % base legal no efectiva con cierre 2024-03-31); 8 % como ventana por decreto de feriado turístico. Sin cambio de tarifas vigentes ni de conteo de filas (10 tax_rates, 88 form_lines, 117 campos del endpoint).
+- Etiquetas de casilleros oficiales del Formulario 104 (484, 564, 902) alineadas con las fórmulas de la especificación técnica v4.
+
+### Added — Formulario 104: captura de 480/481 y confirmación manual de casilleros (2026-12-09)
+
+- **Formas de pago del XML:** `PackageSriFiscalDocumentParser` lee el bloque `<pagos>` de cada factura (forma, total, plazo, unidad de tiempo), lo expone como `SriFiscalDocumentPaymentData` y `PersistSriFiscalDocument` lo guarda en la nueva tabla `fiscal_document_payments`. Los meses se convierten a 30 días y el vencimiento es informativo.
+- **Dimensión de pago en los agregados:** `period_aggregates.payment_type` (`cash`/`credit`/`mixed`/`unspecified`) entra en la clave única. `ComputePeriodAggregates` la deriva por comprobante solo para ventas; una factura sin `<pagos>` queda en `unspecified`, no se asume de contado, y los pagos mixtos tampoco se reparten.
+- **480/481:** el borrador suma la base gravada de ventas de contado y a crédito, excluyendo 0 %, no objeto (6) y exento (7). Si no hay base clasificada, el casillero se muestra pendiente; si es parcial, se advierte que faltan ventas sin dato de pago.
+- **Overrides del contador:** nueva tabla `form104_line_overrides` (motivo obligatorio, autor, borrado lógico) y endpoints `PUT`/`DELETE /v1/companies/{company}/form-104/overrides/{lineCode}`. El borrador aplica el valor confirmado sobre el cálculo (`overridden`, `override_reason`, deja de pedir firma) y solo se permite con el período abierto. `PersistForm104Declaration` registra el override como `manual_override`, incluidos los ceros confirmados; un cero calculado no se registra.
+- **UI:** botón de confirmación por casillero en `Form104SectionTable` y diálogo con cifra y motivo en `Form104Page`; el estado «Confirmado» reemplaza al cálculo.
+- Tests: parser y persistencia de pagos, agregados por tipo de pago, 480/481, overrides (permisos, período cerrado, aislamiento de tenant, traza manual) y componentes/store. `make check` en verde.
+
+### Docs — Formulario 104: especificación v4 consolidada y reglas del motor (2026-12-08)
+
+- **Especificación v4:** `docs/fiscal/form-104/especificacion-tecnica-104-v4.md` reemplaza a la v3. Corrige el bloque 480–499 con las etiquetas del XLS (`482 = 429`, `483` arrastre previo, `484` porción de contado, `485 = 482 − 484`, `499 = 483 + 484`), cierra el 13 % el 2024-03-31 (base legal no efectiva desde el Decreto 198), modela el 8 % como ventana por decreto de feriado, restaura 406/416 y agrega el contrato JSON (`engine_version 4.1.0`) con los rulesets `FORM_104_*`.
+- **README, matriz y errata:** la v4 pasa a ser la referencia; la v3 queda histórica. La matriz actualiza vigencias, 409/419/429, 483–485/499, 563/564 y la lista de pendientes. La errata marca cuatro de los cinco puntos como resueltos y deja el quinto como decisión de firma; el PDF se regeneró.
+- **Reglas del motor:** nuevo resolvedor de ruleset por período de declaración y ruteo explícito del 5 % en ventas y compras; el borrador deja de mezclar el 5 % con la tarifa general. Las operaciones no objeto (6) y exentas (7) salen de la base gravada hacia 431/531/541, y el 8 % se suma a la tarifa general. La liquidación 480–499 toma la regla de devengo sin diferimiento y se marca como estimación hasta el cierre.
+- Sin cambio de cifras fiscales firmadas: los casilleros sin fuente siguen sin mostrarse como cero.
+
+### Docs — Formulario 104: especificación v3, versiones y matriz de reglas (2026-12-08)
+
+- **Especificación v3 preservada:** `docs/fiscal/form-104/especificacion-tecnica-104-v3.md` actualiza el manual y cierra la fórmula del 615 (`MAX(0, 602+605−608)`), el signo de 608/610-614 y la inclusión del 560 en el 564. Mantiene 609/620, 403-408, 508/518, 531/532 y 541/542.
+- **Manual v2:** `manual-contable-104-referencia-v2.md` se conserva por el esqueleto versionado (`V2025_02`, `V2024_04`, `V2016`), el ruteo XML y los campos editables; la v3 no repite ese JSON. La v1 queda como histórica.
+- **Errata actualizada:** `errata-contador-104.md` y su PDF marcan 615 y signos 608/610-614 como resueltos; dejan parciales el 499, la regla 560 (proporcional vs. derecho pleno) y las vigencias 14/13/8. Añaden dos regresiones de la v3: el ruteo del 0 % en 1.2 y la omisión de 406/416.
+- **Matriz de reglas:** `matriz-reglas-104.md` incorpora las fórmulas v3 del 615, 620, 564, 902 y 999, corrige la naturaleza de 607/608, añade la tabla de vigencias de tarifas y la nota de conflicto 406/416. Sigue marcando como pendientes el 499, el 617 y los totales 409/419/509/519/529.
+- Sin cambios de código ni de cifras fiscales.
+
 ### Fixed — Manifiesto de otra ejecución y run recibido sin documentos (2026-12-03)
 
 - **Causa raíz del run `no_documents`:** el robot escribe el manifiesto del período al terminar cada corrida y **fusiona** `descargas`; una corrida de emitidos que termina después reescribe `generadoEn` y `ejecucion` sin tocar la lista de recibidos. La app comparaba solo `generadoEn` y tomaba ese manifiesto como publicación del run recibido. Nuevo `SriManifestScan` (Data) que atribuye el manifiesto a la ejecución por `ejecucion.run_id` o `event_id`, exige `estado = ok` y descarta `origen = manual`. `ReconcileSriRun`, `S3SriXmlRecovery` y `RecoverSriRunFromS3` lo usan; un manifiesto de otra ejecución ya no completa el período, ni verifica XML, ni se interpreta como «sin comprobantes». Solo aplica a runs recibidos: el flujo emitido no cambia.

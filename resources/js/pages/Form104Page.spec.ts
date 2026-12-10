@@ -85,6 +85,8 @@ function draft(overrides: Record<string, unknown> = {}) {
       month: 9,
       from: "2026-09-01",
       to: "2026-09-30",
+      ruleset: "FORM_104_V2025_02_CURRENT",
+      ruleset_label: "Vigente desde 2025-02 (5 % en ventas y compras)",
       status: "open" as string | null,
       locked_at: null,
       computed_at: null as string | null,
@@ -526,6 +528,50 @@ describe("Form104Page", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(wrapper.text()).toContain("Período sin comprobantes procesados");
+  });
+
+  it("ofrece confirmar casilleros cuando el período está abierto", async () => {
+    flags.hasCompany = true;
+    flags.activeCompany = { id: "company-1", legal_name: "ACME C.A." };
+
+    const store = useForm104Store();
+    store.setPeriod(2026, 9);
+    store.draft = draft({
+      status: { ...draft().status, editable: true, overrides_count: 0 },
+    }) as never;
+    vi.spyOn(store, "fetchDraft").mockResolvedValue(undefined);
+    vi.spyOn(store, "fetchDeclaration").mockResolvedValue(undefined);
+
+    const router = buildRouter();
+    await router.push("/declarations/104");
+    await router.isReady();
+
+    const wrapper = mountPage(router, pinia);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(wrapper.find('button[aria-label*="Confirmar el casillero 401"]').exists()).toBe(true);
+  });
+
+  it("no ofrece confirmar casilleros cuando el período está cerrado", async () => {
+    flags.hasCompany = true;
+    flags.activeCompany = { id: "company-1", legal_name: "ACME C.A." };
+
+    const store = useForm104Store();
+    store.setPeriod(2026, 9);
+    store.draft = draft({
+      status: { ...draft().status, editable: false },
+    }) as never;
+    vi.spyOn(store, "fetchDraft").mockResolvedValue(undefined);
+    vi.spyOn(store, "fetchDeclaration").mockResolvedValue(undefined);
+
+    const router = buildRouter();
+    await router.push("/declarations/104");
+    await router.isReady();
+
+    const wrapper = mountPage(router, pinia);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(wrapper.find('button[aria-label*="Confirmar el casillero 401"]').exists()).toBe(false);
   });
 
   it("muestra el error de carga con opción de reintentar", async () => {

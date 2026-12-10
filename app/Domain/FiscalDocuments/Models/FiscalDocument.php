@@ -121,6 +121,14 @@ final class FiscalDocument extends Model
     }
 
     /**
+     * @return HasMany<FiscalDocumentPayment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(FiscalDocumentPayment::class);
+    }
+
+    /**
      * @return BelongsTo<SriSyncRun, $this>
      */
     public function syncRun(): BelongsTo

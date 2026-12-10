@@ -9,6 +9,7 @@ use App\Domain\Fiscal\Models\FiscalPeriod;
 use App\Domain\Fiscal\Models\PeriodAggregate;
 use App\Domain\Fiscal\Models\TaxRate;
 use App\Domain\FiscalDocuments\Models\FiscalDocument;
+use App\Domain\FiscalDocuments\Models\FiscalDocumentPayment;
 use App\Domain\FiscalDocuments\Models\FiscalDocumentTax;
 use App\Domain\FiscalDocuments\Models\RetentionLine;
 use App\Domain\Tenancy\Models\Tenant;
@@ -91,8 +92,7 @@ function aggDoc(
     return $doc;
 }
 
-it('agrega dos meses con tarifas mixtas, ventas y compras sin perder filas', function (): void {
-    // Octubre: compra 12% y 15%, venta 15%.
+it('agrega dos meses con tarifas mixtas, ventas y compras sin perder filas', function (): void {    // Octubre: compra 12% y 15%, venta 15%.
     aggDoc('2026-10-03', '2', '0', 10_000, 1_200, str_repeat('1', 49));
     aggDoc('2026-10-07', '4', '0', 20_000, 3_000, str_repeat('2', 49));
     aggDoc('2026-10-10', '4', '0', 5_000, 750, str_repeat('3', 49), '01', 'issued');
@@ -298,4 +298,66 @@ it('ComputePeriodAggregates lanza ante un tenant inexistente (el job puede reint
 
     expect(fn () => app(ComputePeriodAggregates::class)->handle($company, 2026, 10))
         ->toThrow(ModelNotFoundException::class);
+});
+
+it('separa las ventas gravadas por forma de pago en los agregados', function (): void {
+    $cash = aggDoc('2026-10-10', '4', '15', 10_000, 1_500, str_repeat('5', 49), '01', 'issued');
+    FiscalDocumentPayment::create([
+        'tenant_id' => $this->tenant->id,
+        'fiscal_document_id' => $cash->id,
+        'payment_method' => '01',
+        'total_cents' => 11_500,
+        'term_days' => 0,
+    ]);
+
+    $credit = aggDoc('2026-10-11', '4', '15', 5_000, 750, str_repeat('6', 49), '01', 'issued');
+    FiscalDocumentPayment::create([
+        'tenant_id' => $this->tenant->id,
+        'fiscal_document_id' => $credit->id,
+        'payment_method' => '19',
+        'total_cents' => 5_750,
+        'term_days' => 30,
+    ]);
+
+    // Sin bloque <pagos>: no se asume contado.
+    aggDoc('2026-10-12', '4', '15', 2_000, 300, str_repeat('7', 49), '01', 'issued');
+
+    $period = app(ComputePeriodAggregates::class)->handle($this->company, 2026, 10);
+
+    $rows = PeriodAggregate::query()
+        ->where('fiscal_period_id', $period->id)
+        ->where('direction', 'sales')
+        ->get()
+        ->keyBy('payment_type');
+
+    expect($rows)->toHaveCount(3)
+        ->and($rows['cash']->base_cents)->toBe(10_000)
+        ->and($rows['cash']->tax_cents)->toBe(1_500)
+        ->and($rows['credit']->base_cents)->toBe(5_000)
+        ->and($rows['credit']->tax_cents)->toBe(750)
+        ->and($rows['unspecified']->base_cents)->toBe(2_000);
+});
+
+it('marca como mixed una factura pagada en parte al contado y en parte a crédito', function (): void {
+    $document = aggDoc('2026-10-10', '4', '15', 10_000, 1_500, str_repeat('8', 49), '01', 'issued');
+
+    foreach ([['01', 0], ['19', 30]] as [$method, $term]) {
+        FiscalDocumentPayment::create([
+            'tenant_id' => $this->tenant->id,
+            'fiscal_document_id' => $document->id,
+            'payment_method' => $method,
+            'total_cents' => 5_750,
+            'term_days' => $term,
+        ]);
+    }
+
+    $period = app(ComputePeriodAggregates::class)->handle($this->company, 2026, 10);
+
+    $row = PeriodAggregate::query()
+        ->where('fiscal_period_id', $period->id)
+        ->where('direction', 'sales')
+        ->firstOrFail();
+
+    expect($row->payment_type)->toBe('mixed')
+        ->and($row->base_cents)->toBe(10_000);
 });

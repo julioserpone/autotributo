@@ -104,7 +104,7 @@ it('devuelve los campos del formulario oficial del 104 en su orden', function ()
         ->assertJsonPath('data.period.form_code', '104')
         ->assertJsonPath('data.period.resolution', 'NAC-DGERCGC16-00000210')
         ->assertJsonPath('data.status.draft', true)
-        ->assertJsonPath('data.status.editable', false);
+        ->assertJsonPath('data.status.editable', true);
 
     $fields = array_column($response->json('data.lines'), 'field');
 
@@ -181,9 +181,19 @@ it('calcula ventas, IVA de compras, retenciones y crédito con fuente para drill
         ->and(form104Line($lines, '609')['value_cents'])->toBe(0)
         ->and(form104Line($lines, '799')['value_cents'])->toBe(1_000);
 
-    // 563 y 564 quedan unavailable hasta la clasificación de naturaleza IVA (F5-09).
-    expect(form104Line($lines, '563')['unavailable'])->toBeTrue()
-        ->and(form104Line($lines, '563')['value_cents'])->toBeNull()
+    // Liquidación sin diferimiento: 483 = 0, 484 = 429, 485 = 0, 499 = 429.
+    expect(form104Line($lines, '482')['value_cents'])->toBe(15_000)
+        ->and(form104Line($lines, '483')['value_cents'])->toBe(0)
+        ->and(form104Line($lines, '483')['unavailable'])->toBeFalse()
+        ->and(form104Line($lines, '484')['value_cents'])->toBe(15_000)
+        ->and(form104Line($lines, '485')['value_cents'])->toBe(0)
+        ->and(form104Line($lines, '499')['value_cents'])->toBe(15_000)
+        ->and(form104Line($lines, '499')['requires_signoff'])->toBeTrue();
+
+    // 563: la fórmula ya está alineada con la guía (incluye 420), pero el
+    // factor no se estima mientras no exista clasificación de naturaleza IVA.
+    expect(form104Line($lines, '563')['value_cents'])->toBeNull()
+        ->and(form104Line($lines, '563')['requires_signoff'])->toBeTrue()
         ->and(form104Line($lines, '564')['unavailable'])->toBeTrue()
         ->and(form104Line($lines, '564')['value_cents'])->toBeNull();
 
@@ -306,7 +316,219 @@ it('usa los casilleros del catálogo vigentes en el último día del período', 
         ->count();
 
     expect($expected)->toBeGreaterThan(70);
-    expect($response->json('data.lines'))->toHaveCount(108);
+    // 117 casilleros del catálogo versionado + el campo 420 (manual, sin fila
+    // en form_lines) que el formulario vigente incluye en el factor 563.
+    expect($response->json('data.lines'))->toHaveCount(118);
+});
+
+it('separa el 5 % en 425/445 y 540/560 según el ruleset del período', function (): void {
+    // Ventas al 15 % y al 5 %; compras al 15 % y al 5 %.
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'sri_percentage_code' => '5',
+        'rate' => 5,
+        'base_cents' => 30_000,
+        'tax_cents' => 1_500,
+        'documents_count' => 1,
+    ]);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'direction' => 'purchases',
+        'sri_percentage_code' => '5',
+        'rate' => 5,
+        'base_cents' => 10_000,
+        'tax_cents' => 500,
+        'documents_count' => 1,
+    ]);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'direction' => 'purchases',
+        'base_cents' => 40_000,
+        'tax_cents' => 6_000,
+        'documents_count' => 2,
+    ]);
+
+    $response = $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104?year=2026&month=9');
+
+    $response->assertOk()
+        ->assertJsonPath('data.period.ruleset', 'FORM_104_V2025_02_CURRENT');
+
+    $lines = $response->json('data.lines');
+
+    // Ventas: la tarifa general y el 5 % no se mezclan.
+    expect(form104Line($lines, '401')['value_cents'])->toBe(100_000)
+        ->and(form104Line($lines, '421')['value_cents'])->toBe(15_000)
+        ->and(form104Line($lines, '425')['value_cents'])->toBe(30_000)
+        ->and(form104Line($lines, '445')['value_cents'])->toBe(1_500)
+        ->and(form104Line($lines, '435')['unavailable'])->toBeTrue()
+        ->and(form104Line($lines, '409')['value_cents'])->toBe(130_000)
+        ->and(form104Line($lines, '429')['value_cents'])->toBe(16_500)
+        ->and(form104Line($lines, '482')['value_cents'])->toBe(16_500)
+        ->and(form104Line($lines, '484')['value_cents'])->toBe(16_500)
+        ->and(form104Line($lines, '499')['value_cents'])->toBe(16_500);
+
+    // Compras: bloque propio del 5 % y total de IVA de adquisiciones.
+    expect(form104Line($lines, '540')['value_cents'])->toBe(10_000)
+        ->and(form104Line($lines, '560')['value_cents'])->toBe(500)
+        ->and(form104Line($lines, '550')['unavailable'])->toBeTrue()
+        ->and(form104Line($lines, '529')['value_cents'])->toBe(6_500);
+});
+
+it('agrupa el 5 % en la tarifa general cuando el ruleset no lo separa', function (): void {
+    $period = FiscalPeriod::query()->create([
+        'tenant_id' => $this->tenant->id,
+        'company_id' => $this->company->id,
+        'year' => 2023,
+        'month' => 6,
+        'status' => 'open',
+        'opened_at' => now(),
+    ]);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $period->id);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $period->id, [
+        'sri_percentage_code' => '5',
+        'rate' => 5,
+        'base_cents' => 30_000,
+        'tax_cents' => 1_500,
+    ]);
+
+    $response = $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104?year=2023&month=6');
+
+    $response->assertOk()
+        ->assertJsonPath('data.period.ruleset', 'FORM_104_V2016_NAC_0210_PRE_5PCT');
+
+    $lines = $response->json('data.lines');
+
+    expect(form104Line($lines, '401')['value_cents'])->toBe(130_000)
+        ->and(form104Line($lines, '429')['value_cents'])->toBe(16_500)
+        ->and(form104Line($lines, '409')['value_cents'])->toBe(130_000)
+        ->and(form104Line($lines, '425')['unavailable'])->toBeTrue()
+        ->and(form104Line($lines, '425')['applies_to'])->toBe('not_applicable')
+        ->and(form104Line($lines, '445')['applies_to'])->toBe('not_applicable')
+        ->and(form104Line($lines, '540')['applies_to'])->toBe('not_applicable');
+});
+
+it('separa no objeto y exento de la base gravada y rutea el 8 % como gravado', function (): void {
+    // Venta gravada al 15 %, no objeto (6), exenta (7) y turística al 8 %.
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'sri_percentage_code' => '6',
+        'rate' => 0,
+        'base_cents' => 20_000,
+        'tax_cents' => 0,
+    ]);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'sri_percentage_code' => '7',
+        'rate' => 0,
+        'base_cents' => 10_000,
+        'tax_cents' => 0,
+    ]);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'sri_percentage_code' => '8',
+        'rate' => 8,
+        'base_cents' => 5_000,
+        'tax_cents' => 400,
+    ]);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'direction' => 'purchases',
+        'base_cents' => 40_000,
+        'tax_cents' => 6_000,
+    ]);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'direction' => 'purchases',
+        'sri_percentage_code' => '6',
+        'rate' => 0,
+        'base_cents' => 5_000,
+        'tax_cents' => 0,
+    ]);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'direction' => 'purchases',
+        'sri_percentage_code' => '7',
+        'rate' => 0,
+        'base_cents' => 7_000,
+        'tax_cents' => 0,
+    ]);
+
+    $response = $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104?year=2026&month=9');
+
+    $response->assertOk();
+
+    $lines = $response->json('data.lines');
+
+    // El 8 % tributa como tarifa diferente de cero; 6 y 7 quedan fuera de 401/409.
+    expect(form104Line($lines, '401')['value_cents'])->toBe(105_000)
+        ->and(form104Line($lines, '421')['value_cents'])->toBe(15_400)
+        ->and(form104Line($lines, '409')['value_cents'])->toBe(105_000)
+        ->and(form104Line($lines, '429')['value_cents'])->toBe(15_400);
+
+    // No objeto y exento van al bloque informativo, en bruto.
+    expect(form104Line($lines, '431')['value_cents'])->toBe(30_000)
+        ->and(form104Line($lines, '431')['unavailable'])->toBeFalse()
+        ->and(form104Line($lines, '441')['unavailable'])->toBeTrue();
+
+    // En compras, 6 va a 531 y 7 a 541; los netos siguen pendientes.
+    expect(form104Line($lines, '531')['value_cents'])->toBe(5_000)
+        ->and(form104Line($lines, '541')['value_cents'])->toBe(7_000)
+        ->and(form104Line($lines, '532')['unavailable'])->toBeTrue()
+        ->and(form104Line($lines, '542')['unavailable'])->toBeTrue();
+
+    // El IVA de compras solo suma las tarifas gravadas.
+    expect(form104Line($lines, '529')['value_cents'])->toBe(6_000);
+});
+
+it('separa las ventas gravadas de contado y a crédito según el bloque de pagos', function (): void {
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'payment_type' => 'cash',
+        'base_cents' => 60_000,
+        'tax_cents' => 9_000,
+    ]);
+
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'payment_type' => 'credit',
+        'base_cents' => 40_000,
+        'tax_cents' => 6_000,
+    ]);
+
+    $response = $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104?year=2026&month=9');
+
+    $response->assertOk();
+
+    $lines = $response->json('data.lines');
+
+    expect(form104Line($lines, '480')['value_cents'])->toBe(60_000)
+        ->and(form104Line($lines, '480')['requires_signoff'])->toBeTrue()
+        ->and(form104Line($lines, '480')['sources'][0]['filter']['payment_type'])->toBe('cash')
+        ->and(form104Line($lines, '481')['value_cents'])->toBe(40_000)
+        ->and(form104Line($lines, '481')['requires_signoff'])->toBeTrue()
+        ->and(form104Line($lines, '481')['sources'][0]['filter']['payment_type'])->toBe('credit');
+});
+
+it('deja 480 y 481 sin fuente cuando las ventas no tienen dato de pago', function (): void {
+    form104Aggregate($this->tenant->id, $this->company->id, $this->period->id);
+
+    $response = $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104?year=2026&month=9');
+
+    $response->assertOk();
+
+    $lines = $response->json('data.lines');
+
+    expect(form104Line($lines, '480')['unavailable'])->toBeTrue()
+        ->and(form104Line($lines, '480')['value_cents'])->toBeNull()
+        ->and(form104Line($lines, '481')['unavailable'])->toBeTrue()
+        ->and(form104Line($lines, '481')['value_cents'])->toBeNull();
 });
 
 it('cuenta los hallazgos abiertos del período como bloqueantes del cierre', function (): void {

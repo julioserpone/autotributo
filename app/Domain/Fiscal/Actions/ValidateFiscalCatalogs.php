@@ -27,7 +27,7 @@ final readonly class ValidateFiscalCatalogs
     {
         return [
             ...$this->validatePeriods(TaxRate::class, 'tax_rates', ['code', 'sri_percentage_code'], checkGaps: false),
-            ...$this->validatePeriods(RetentionRate::class, 'retention_rates', ['tax_type', 'code']),
+            ...$this->validatePeriods(RetentionRate::class, 'retention_rates', ['tax_type', 'code'], overlapKey: 'retention_rate_table_id'),
             ...$this->validatePeriods(FormLine::class, 'form_lines', ['form_code', 'line_code']),
             ...$this->validatePeriods(PersonalExpenseCap::class, 'personal_expense_caps', ['fiscal_year', 'category_code', 'dependents']),
             ...$this->validateCaps(),
@@ -39,6 +39,9 @@ final readonly class ValidateFiscalCatalogs
      *
      * @param  class-string<TModel>  $modelClass
      * @param  list<string>  $groupBy
+     * @param  string|null  $overlapKey  Column added to the group key so rows of
+     *                                   distinct publications (tablas de retención)
+     *                                   no se reportan como solapadas entre sí.
      * @return list<string>
      */
     private function validatePeriods(
@@ -46,6 +49,7 @@ final readonly class ValidateFiscalCatalogs
         string $table,
         array $groupBy,
         bool $checkGaps = true,
+        ?string $overlapKey = null,
     ): array {
         $issues = [];
 
@@ -58,6 +62,10 @@ final readonly class ValidateFiscalCatalogs
             foreach ($groupBy as $column) {
                 $value = $row->getAttribute($column);
                 $parts[] = $value instanceof BackedEnum ? (string) $value->value : (string) $value;
+            }
+
+            if ($overlapKey !== null) {
+                $parts[] = (string) $row->getAttribute($overlapKey);
             }
 
             $groups[implode('|', $parts)][] = $row;

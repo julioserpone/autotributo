@@ -7,13 +7,13 @@ namespace App\Domain\Classification\Catalogs;
 /**
  * Catálogo inicial de categorías de gasto.
  *
- * El árbol cubre las deducciones personales y los gastos del negocio. Las
- * banderas de deducibilidad son criterio fiscal y quedan pendientes de firma
- * del contador en `docs/fiscal-signoff.md`.
+ * El árbol separa los rubros personales y de negocio como candidatos de
+ * clasificación. La marca heredada de una subcategoría no determina por sí
+ * sola la deducibilidad legal de un comprobante o contribuyente.
  */
 final class ExpenseCategoryData
 {
-    public const SOURCE = 'Autotributo - catálogo inicial de categorías de gasto (pendiente de firma del contador)';
+    public const SOURCE = 'Autotributo - categorías de gasto candidatas; sujeto a revisión por contribuyente y comprobante';
 
     /**
      * @return list<array<string, mixed>>
@@ -86,10 +86,13 @@ final class ExpenseCategoryData
             ],
             [
                 'code' => 'activo_fijo',
-                'name' => 'Activos fijos',
+                'name' => 'Activos fijos (propiedades, planta y equipo)',
                 'parent_code' => null,
                 'is_personal_deductible' => false,
-                'is_business_deductible' => true,
+                // Un activo fijo es gasto invertido y se deprecia; no es gasto
+                // deducible inmediato ni consumo personal. Si se usa en la
+                // actividad, la deducción llega por depreciación deducible.
+                'is_business_deductible' => false,
                 'icon' => 'building',
                 'display_order' => 80,
             ],
@@ -127,18 +130,31 @@ final class ExpenseCategoryData
     }
 
     /**
-     * Fila de subcategoría con herencia de deducibilidad del padre.
+     * Fila de subcategoría. Las marcas son deliberadamente conservadoras: la
+     * deducibilidad específica requiere revisión de la factura y del uso.
      *
      * @return array<string, mixed>
      */
     private function child(string $code, string $name, string $parentCode, int $displayOrder): array
     {
+        $deductibility = [
+            'alimentacion' => [true, false],
+            'vivienda' => [true, false],
+            'salud' => [true, false],
+            'educacion' => [true, false],
+            'vestimenta' => [true, false],
+            'turismo' => [true, false],
+            'operativo' => [false, true],
+            'activo_fijo' => [false, false],
+        ];
+        [$personalDeductible, $businessDeductible] = $deductibility[$parentCode] ?? [false, false];
+
         return [
             'code' => $code,
             'name' => $name,
             'parent_code' => $parentCode,
-            'is_personal_deductible' => false,
-            'is_business_deductible' => false,
+            'is_personal_deductible' => $personalDeductible,
+            'is_business_deductible' => $businessDeductible,
             'icon' => null,
             'display_order' => $displayOrder,
         ];

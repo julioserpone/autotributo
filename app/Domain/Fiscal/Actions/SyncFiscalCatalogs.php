@@ -41,7 +41,7 @@ final readonly class SyncFiscalCatalogs
      *
      * @param  list<array<string, mixed>>  $rows
      * @param  bool  $dryRun  Escribe dentro de una transacción que siempre se revierte
-     * @return array{created: int, updated: int, unchanged: int}
+     * @return array{created: int, updated: int, unchanged: int, removed: int}
      */
     public function import(string $catalog, array $rows, bool $dryRun = false): array
     {
@@ -76,6 +76,8 @@ final readonly class SyncFiscalCatalogs
                 'tax_rates',
             ),
             // retention_rates se gestionan por tablas (ADR-0010): ver RetentionTableSeeder.
+            // form_lines: las filas del catálogo base que el ruleset reemplaza
+            // cierran el día previo al corte; las que ya no existen se retiran.
             'form_lines' => $this->sync(
                 FormLine::class,
                 $this->data->formLines(),
@@ -97,11 +99,16 @@ final readonly class SyncFiscalCatalogs
      * @param  class-string<TModel>  $modelClass
      * @param  list<array<string, mixed>>  $rows
      * @param  list<string>  $keys
-     * @return array{created: int, updated: int, unchanged: int}
+     * @return array{created: int, updated: int, unchanged: int, removed: int}
      */
     private function sync(string $modelClass, array $rows, array $keys, ?string $catalog = null): array
     {
-        $counts = ['created' => 0, 'updated' => 0, 'unchanged' => 0];
+        $counts = ['created' => 0, 'updated' => 0, 'unchanged' => 0, 'removed' => 0];
+
+        // Primero se retiran las filas que ya no forman parte del catálogo base:
+        // si todavía existieran abiertas, el upsert crearía un solapamiento con
+        // la nueva versión en lugar de reemplazarla.
+        $this->pruneSupersededRows($modelClass, $rows, $keys, $counts);
 
         foreach ($rows as $index => $row) {
             if ($catalog !== null) {
@@ -133,6 +140,46 @@ final readonly class SyncFiscalCatalogs
         }
 
         return $counts;
+    }
+
+    /**
+     * Elimina las filas de la clave natural que ya no están en el catálogo base,
+     * porque una versión posterior del mismo código las reemplaza.
+     *
+     * @template TModel of Model
+     *
+     * @param  class-string<TModel>  $modelClass
+     * @param  list<array<string, mixed>>  $rows
+     * @param  list<string>  $keys
+     * @param  array{created: int, updated: int, unchanged: int, removed: int}  $counts
+     */
+    private function pruneSupersededRows(string $modelClass, array $rows, array $keys, array &$counts): void
+    {
+        $expected = [];
+
+        foreach ($rows as $row) {
+            $expected[implode('|', array_map(fn (string $key): string => self::dateKey((string) ($row[$key] ?? '')), $keys))] = true;
+        }
+
+        foreach ($modelClass::query()->get() as $model) {
+            $parts = [];
+
+            foreach ($keys as $key) {
+                $parts[] = self::dateKey((string) $model->getAttribute($key));
+            }
+
+            if (! isset($expected[implode('|', $parts)])) {
+                $model->delete();
+                // Se cuenta como retiro para que la captura explique qué cambió
+                // sin confundirlo con una actualización de contenido.
+                $counts['removed']++;
+            }
+        }
+    }
+
+    private static function dateKey(string $value): string
+    {
+        return $value === '' || mb_strlen($value) === 10 ? $value : substr($value, 0, 10);
     }
 
     /**

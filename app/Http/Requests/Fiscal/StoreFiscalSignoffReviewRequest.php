@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Fiscal;
 
+use App\Domain\Fiscal\Catalogs\FiscalSignoffStageCatalog;
 use App\Domain\Fiscal\Models\FiscalSignoffReview;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 final class StoreFiscalSignoffReviewRequest extends FormRequest
 {
@@ -16,6 +19,9 @@ final class StoreFiscalSignoffReviewRequest extends FormRequest
     }
 
     /**
+     * Una etapa inexistente responde 404 antes de validar el cuerpo: el cliente
+     * pide una etapa que no existe, no un formulario con errores de campos.
+     *
      * @return array<string, list<mixed>>
      */
     public function rules(): array
@@ -24,12 +30,23 @@ final class StoreFiscalSignoffReviewRequest extends FormRequest
             'decision' => ['required', 'string', Rule::in(['approved', 'changes_requested'])],
             'stage_version' => ['required', 'integer', 'min:1'],
             'stage_fingerprint' => ['required', 'string', 'size:64', 'regex:/\A[a-f0-9]{64}\z/'],
-            'comments' => [
-                Rule::requiredIf($this->input('decision') === 'changes_requested'),
-                'nullable',
-                'string',
-                'max:5000',
-            ],
+            // Toda decisión fiscal (aprobar o devolver) exige la evidencia
+            // revisada: el acta no se sostiene con un clic sin observaciones.
+            'comments' => ['required', 'string', 'max:5000'],
         ];
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    protected function failedValidation(Validator $validator): void
+    {
+        $stage = $this->route('stage');
+
+        if (is_string($stage) && FiscalSignoffStageCatalog::find($stage) === null) {
+            abort(404);
+        }
+
+        parent::failedValidation($validator);
     }
 }

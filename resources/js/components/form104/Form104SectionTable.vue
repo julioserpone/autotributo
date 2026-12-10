@@ -15,11 +15,19 @@ import {
  *
  * Cada fila muestra el campo oficial, su descripción, el valor y el estado.
  * Los casilleros con fuente de comprobantes ofrecen drill-down a la bandeja;
- * los pendientes o manuales explican por qué no hay cifra.
+ * los pendientes o manuales explican por qué no hay cifra. Cuando el período
+ * está abierto, cada casillero se puede confirmar a mano: el formulario avisa
+ * al contenedor con `override` y el contenedor abre el diálogo con el motivo.
  */
 defineProps<{
   section: Form104SectionGroup;
   loading?: boolean;
+  editable?: boolean;
+}>();
+
+const emit = defineEmits<{
+  (event: 'override', line: Form104Line): void;
+  (event: 'clear-override', line: Form104Line): void;
 }>();
 
 const hasValue = (line: Form104Line): boolean =>
@@ -114,12 +122,24 @@ const showValue = (line: Form104Line): string =>
           </div>
         </div>
 
-        <span
-          class="shrink-0 font-mono text-sm tabular-nums"
-          :class="line.unavailable || line.manual ? 'text-dimmed' : 'text-highlighted'"
-        >
-          {{ showValue(line) }}
-        </span>
+        <div class="flex shrink-0 items-center gap-1">
+          <span
+            class="font-mono text-sm tabular-nums"
+            :class="line.unavailable || line.manual ? 'text-dimmed' : 'text-highlighted'"
+          >
+            {{ showValue(line) }}
+          </span>
+          <UButton
+            v-if="editable"
+            :icon="line.overridden ? 'i-lucide-undo-2' : 'i-lucide-pencil-line'"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            :aria-label="line.overridden ? `Retirar la confirmación del casillero ${line.field}` : `Confirmar el casillero ${line.field}`"
+            :title="line.overridden ? 'Retirar la confirmación' : 'Confirmar cifra'"
+            @click="line.overridden ? emit('clear-override', line) : emit('override', line)"
+          />
+        </div>
       </li>
     </ul>
   </section>

@@ -46,20 +46,29 @@ final class Form104OfficialForm
                     ['field' => '406', 'line_code' => '406', 'label' => 'Ventas de activos fijos gravadas tarifa 0% que dan derecho a crédito tributario', 'data_type' => 'amount'],
                     ['field' => '407', 'line_code' => '407', 'label' => 'Exportaciones de bienes', 'data_type' => 'amount'],
                     ['field' => '408', 'line_code' => '408', 'label' => 'Exportaciones de servicios', 'data_type' => 'amount'],
-                    ['field' => '409', 'line_code' => '409', 'label' => 'Total ventas y otras operaciones (401+402+403+404+405+406+407+408)', 'data_type' => 'amount'],
+                    ['field' => '409', 'line_code' => '409', 'label' => 'Total ventas y otras operaciones (401+402+403+404+405+406+407+408+425)', 'data_type' => 'amount'],
                     ['field' => '411', 'line_code' => '411', 'label' => 'Ventas locales netas gravadas tarifa diferente de cero', 'data_type' => 'amount'],
                     ['field' => '412', 'line_code' => '412', 'label' => 'Ventas netas de activos fijos gravadas tarifa diferente de cero', 'data_type' => 'amount'],
+                    ['field' => '413', 'line_code' => '413', 'label' => 'Ventas locales netas gravadas tarifa 0% que no dan derecho a crédito tributario', 'data_type' => 'amount'],
+                    ['field' => '414', 'line_code' => '414', 'label' => 'Ventas netas de activos fijos gravadas tarifa 0% que no dan derecho a crédito tributario', 'data_type' => 'amount'],
                     ['field' => '415', 'line_code' => '415', 'label' => 'Ventas locales netas gravadas tarifa 0% que dan derecho a crédito tributario', 'data_type' => 'amount'],
                     ['field' => '416', 'line_code' => '416', 'label' => 'Ventas netas de activos fijos gravadas tarifa 0% que dan derecho a crédito tributario', 'data_type' => 'amount'],
                     ['field' => '417', 'line_code' => '417', 'label' => 'Exportaciones de bienes (valor neto)', 'data_type' => 'amount'],
                     ['field' => '418', 'line_code' => '418', 'label' => 'Exportaciones de servicios (valor neto)', 'data_type' => 'amount'],
-                    ['field' => '419', 'line_code' => '419', 'label' => 'Total ventas y otras operaciones (valor neto)', 'data_type' => 'amount'],
+                    ['field' => '419', 'line_code' => '419', 'label' => 'Total ventas y otras operaciones (valor neto: 411+412+413+414+415+416+417+418+435)', 'data_type' => 'amount'],
+                    // Campo 420 del formulario vigente: base neta con derecho a
+                    // crédito que integra el numerador del factor 563. No entra en
+                    // 419 ni en 409 (no es una operación de venta adicional).
+                    ['field' => '420', 'line_code' => null, 'label' => 'Ventas netas con tarifa variable (temporal o reducida por decreto) que dan derecho a crédito, incluida en el numerador del factor 563', 'data_type' => 'amount'],
                     ['field' => '421', 'line_code' => '421', 'label' => 'IVA generado en ventas locales gravadas tarifa diferente de cero', 'data_type' => 'amount'],
                     ['field' => '422', 'line_code' => '422', 'label' => 'IVA generado en ventas de activos fijos gravadas tarifa diferente de cero', 'data_type' => 'amount'],
                     ['field' => '423', 'line_code' => '423', 'label' => 'IVA generado en la diferencia entre ventas y notas de crédito con distinta tarifa', 'data_type' => 'amount'],
-                    ['field' => '429', 'line_code' => '429', 'label' => 'Total impuesto generado (421+422+423)', 'data_type' => 'amount'],
+                    ['field' => '425', 'line_code' => '425', 'label' => 'Ventas locales gravadas tarifa 5% de materiales de construcción', 'data_type' => 'amount'],
+                    ['field' => '429', 'line_code' => '429', 'label' => 'Total impuesto generado (421+422+445)', 'data_type' => 'amount'],
                     ['field' => '431', 'line_code' => '431', 'label' => 'Transferencias no objeto o exentas de IVA', 'data_type' => 'amount'],
+                    ['field' => '435', 'line_code' => '435', 'label' => 'Ventas locales netas gravadas tarifa 5% de materiales de construcción', 'data_type' => 'amount'],
                     ['field' => '441', 'line_code' => '441', 'label' => 'Transferencias no objeto o exentas de IVA (valor neto)', 'data_type' => 'amount'],
+                    ['field' => '445', 'line_code' => '445', 'label' => 'IVA generado en ventas locales gravadas tarifa 5% de materiales de construcción', 'data_type' => 'amount'],
                 ],
             ],
             [
@@ -70,7 +79,7 @@ final class Form104OfficialForm
                     ['field' => '481', 'line_code' => '481', 'label' => 'Transferencias gravadas tarifa diferente de cero a crédito este mes', 'data_type' => 'amount'],
                     ['field' => '482', 'line_code' => '482', 'label' => 'Total impuesto generado (trasládese el campo 429)', 'data_type' => 'amount'],
                     ['field' => '483', 'line_code' => '483', 'label' => 'Impuesto a liquidar del mes anterior (campo 485 del período anterior)', 'data_type' => 'amount'],
-                    ['field' => '484', 'line_code' => '484', 'label' => 'Impuesto a liquidar en este mes (mínimo campo 480 × tarifa IVA)', 'data_type' => 'amount'],
+                    ['field' => '484', 'line_code' => '484', 'label' => 'Impuesto a liquidar en este mes (porción exigible del mes: IVA sobre la base gravada de contado por tarifa; sin diferimiento es igual a 429)', 'data_type' => 'amount'],
                     ['field' => '485', 'line_code' => '485', 'label' => 'Impuesto a liquidar en el próximo mes (482 − 484)', 'data_type' => 'amount'],
                     ['field' => '499', 'line_code' => '499', 'label' => 'Total impuesto a liquidar en este mes (483 + 484)', 'data_type' => 'amount'],
                 ],
@@ -87,7 +96,8 @@ final class Form104OfficialForm
                     ['field' => '505', 'line_code' => '505', 'label' => 'Importaciones de activos fijos gravados tarifa diferente de cero', 'data_type' => 'amount'],
                     ['field' => '506', 'line_code' => '506', 'label' => 'Importaciones de bienes (incluye activos fijos) gravados tarifa 0%', 'data_type' => 'amount'],
                     ['field' => '507', 'line_code' => '507', 'label' => 'Adquisiciones y pagos (incluye activos fijos) gravados tarifa 0%', 'data_type' => 'amount'],
-                    ['field' => '509', 'line_code' => '509', 'label' => 'Total adquisiciones y pagos (500+501+502+506+507)', 'data_type' => 'amount'],
+                    ['field' => '508', 'line_code' => '508', 'label' => 'Adquisiciones realizadas a contribuyentes RIMPE Negocio Popular (nota de venta)', 'data_type' => 'amount'],
+                    ['field' => '509', 'line_code' => '509', 'label' => 'Total adquisiciones y pagos (500+501+502+503+504+505+506+507+508)', 'data_type' => 'amount'],
                     ['field' => '510', 'line_code' => '510', 'label' => 'Adquisiciones y pagos netos gravados tarifa diferente de cero con derecho a crédito', 'data_type' => 'amount'],
                     ['field' => '511', 'line_code' => '511', 'label' => 'Adquisiciones netas de activos fijos gravadas tarifa diferente de cero con derecho a crédito', 'data_type' => 'amount'],
                     ['field' => '512', 'line_code' => '512', 'label' => 'Otras adquisiciones y pagos netos gravados tarifa diferente de cero sin derecho a crédito', 'data_type' => 'amount'],
@@ -107,17 +117,20 @@ final class Form104OfficialForm
                     ['field' => '526', 'line_code' => '526', 'label' => 'IVA generado en la diferencia entre adquisiciones y notas de crédito con distinta tarifa', 'data_type' => 'amount'],
                     ['field' => '529', 'line_code' => '529', 'label' => 'Total IVA generado en adquisiciones y pagos', 'data_type' => 'amount'],
                     ['field' => '531', 'line_code' => '531', 'label' => 'Adquisiciones no objeto de IVA', 'data_type' => 'amount'],
-                    ['field' => '532', 'line_code' => '532', 'label' => 'Adquisiciones exentas del pago de IVA', 'data_type' => 'amount'],
-                    ['field' => '535', 'line_code' => '535', 'label' => 'Pagos netos por reembolso como intermediario', 'data_type' => 'amount'],
-                    ['field' => '541', 'line_code' => '541', 'label' => 'Adquisiciones no objeto de IVA (neto)', 'data_type' => 'amount'],
-                    ['field' => '542', 'line_code' => '542', 'label' => 'Adquisiciones exentas del pago de IVA (neto)', 'data_type' => 'amount'],
+                    ['field' => '532', 'line_code' => '532', 'label' => 'Adquisiciones no objeto de IVA (valor neto)', 'data_type' => 'amount'],
+                    ['field' => '535', 'line_code' => '535', 'label' => 'Pagos por reembolso como intermediario', 'data_type' => 'amount'],
+                    ['field' => '540', 'line_code' => '540', 'label' => 'Adquisiciones locales gravadas tarifa 5% de materiales de construcción', 'data_type' => 'amount'],
+                    ['field' => '541', 'line_code' => '541', 'label' => 'Adquisiciones exentas del pago de IVA', 'data_type' => 'amount'],
+                    ['field' => '542', 'line_code' => '542', 'label' => 'Adquisiciones exentas del pago de IVA (valor neto)', 'data_type' => 'amount'],
                     ['field' => '543', 'line_code' => '543', 'label' => 'Notas de crédito tarifa 0 % por compensar próximo mes', 'data_type' => 'amount'],
                     ['field' => '544', 'line_code' => '544', 'label' => 'Notas de crédito tarifa diferente de cero por compensar próximo mes', 'data_type' => 'amount'],
                     ['field' => '545', 'line_code' => '545', 'label' => 'Pagos netos por reembolso como intermediario (neto)', 'data_type' => 'amount'],
+                    ['field' => '550', 'line_code' => '550', 'label' => 'Adquisiciones locales netas gravadas tarifa 5% de materiales de construcción', 'data_type' => 'amount'],
                     ['field' => '554', 'line_code' => '554', 'label' => 'Notas de crédito tarifa diferente de cero por compensar próximo mes (neto)', 'data_type' => 'amount'],
                     ['field' => '555', 'line_code' => '555', 'label' => 'Pagos netos por reembolso como intermediario (neto)', 'data_type' => 'amount'],
-                    ['field' => '563', 'line_code' => '563', 'label' => 'Factor de proporcionalidad para crédito tributario ((411+412+415+416+417+418) / 419)', 'data_type' => 'rate'],
-                    ['field' => '564', 'line_code' => '564', 'label' => 'Crédito tributario aplicable en este período (520+521+523+524+525+526) × 563', 'data_type' => 'amount'],
+                    ['field' => '560', 'line_code' => '560', 'label' => 'IVA generado en adquisiciones locales gravadas tarifa 5% de materiales de construcción', 'data_type' => 'amount'],
+                    ['field' => '563', 'line_code' => '563', 'label' => 'Factor de proporcionalidad del crédito tributario conforme al formulario vigente del período', 'data_type' => 'rate'],
+                    ['field' => '564', 'line_code' => '564', 'label' => 'Crédito tributario aplicable en este período ((520+521+523+524+525+526+560) × 563; el 560 es a derecho pleno solo si 563 = 1 o full_credit_560)', 'data_type' => 'amount'],
                 ],
             ],
             [
@@ -171,7 +184,7 @@ final class Form104OfficialForm
                     ['field' => '897', 'line_code' => null, 'label' => 'Interés (imputación al pago en declaraciones sustitutivas)', 'data_type' => 'amount'],
                     ['field' => '898', 'line_code' => null, 'label' => 'Impuesto (imputación al pago en declaraciones sustitutivas)', 'data_type' => 'amount'],
                     ['field' => '899', 'line_code' => null, 'label' => 'Multa (imputación al pago en declaraciones sustitutivas)', 'data_type' => 'amount'],
-                    ['field' => '902', 'line_code' => '902', 'label' => 'Total impuesto a pagar (859 − 898)', 'data_type' => 'amount'],
+                    ['field' => '902', 'line_code' => '902', 'label' => 'Total impuesto a pagar (859 − 890)', 'data_type' => 'amount'],
                     ['field' => '903', 'line_code' => null, 'label' => 'Interés por mora', 'data_type' => 'amount'],
                     ['field' => '904', 'line_code' => null, 'label' => 'Multa', 'data_type' => 'amount'],
                     ['field' => '907', 'line_code' => null, 'label' => 'Total pagado mediante notas de crédito', 'data_type' => 'amount'],
@@ -179,5 +192,28 @@ final class Form104OfficialForm
                 ],
             ],
         ];
+    }
+
+    /**
+     * Códigos de todos los casilleros del formulario, en orden oficial.
+     *
+     * @return list<string>
+     */
+    public static function fieldCodes(): array
+    {
+        $codes = [];
+
+        foreach (self::sections() as $section) {
+            foreach ($section['fields'] as $field) {
+                $codes[] = $field['field'];
+            }
+        }
+
+        return $codes;
+    }
+
+    public static function hasField(string $field): bool
+    {
+        return in_array($field, self::fieldCodes(), true);
     }
 }
