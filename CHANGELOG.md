@@ -5,6 +5,11 @@ Todos los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
+### Added — F5-09d: ajustes por notas de crédito y débito en el Formulario 104 (2026-12-10)
+- **Relación NC/ND → documento modificado:** nueva tabla `fiscal_document_relations` (`source_fiscal_document_id`, `related_access_key`, `relation_type`, `reason`). El lector del paquete ya entregaba `clavesRelacionadas` (`numDocModificado`) y `PersistSriFiscalDocument` lo descartaba; ahora lo guarda y lo reescribe al reimportar un XML distinto. Una nota sin `numDocModificado` no deja fila. `FiscalDocument::relatedDocuments()` expone la relación con aislamiento por `tenant_id`.
+- **Borrador del 104:** `BuildForm104Draft` consulta las NC/ND del período y separa sus impuestos de IVA entre notas **con** relación (ajustan el casillero neto del documento modificado) y **sin** relación (no se imputan, quedan para 543/544). Los casilleros 411, 412, 423, 435, 441, 526, 532, 542 y 550 dejan de ser `unavailable` cuando hay notas relacionadas: muestran `bruto − notas relacionadas` como cifra provisional sujeta a firma, con el desglose por código de porcentaje en la nota. Sin notas relacionadas siguen marcados sin fuente, nunca en cero. `PersistSriFiscalDocument` y el borrador se mantienen dentro de la empresa y del tenant.
+- **Reimportación:** las notas importadas antes de este cambio necesitan `sri:retry-issued-import --refresh` (o `sri:import-manual`) para poblar la relación.
+- Tests: `FiscalDocumentRelationTest` (6) y `Form104AdjustmentsTest` (4).
 
 ### Docs — Directiva del contador y guía de las 9 etapas de Validación contable (2026-12-09)
 - **Directiva del contador (sección nueva en `docs/fiscal-signoff.md`):** el 15 % (código 4) es una sola franja continua desde 2024-04-01, confirmada para 2026 por la Circular NAC-DGECCGC25-00006; el código 10 (13 %) no es tarifa efectiva y solo queda como nota de control. `563 = (411 + 412 + 415 + 416 + 417 + 418 + 420) / 419` (el 420 no se suma al 419). 409/419 incluyen el bloque 5 % y excluyen 431/441. 617 con la fórmula de la tabla. Activos fijos sin deducción inmediata. Las 5 decisiones de firma de la v4 quedan cerradas, salvo el calendario de decretos del 8 %.
