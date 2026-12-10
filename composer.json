@@ -115,6 +115,12 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "audit": {
+            "ignore": {
+                "PKSA-4hy6-m98j-dz9f": "Falso positivo de Packagist: el aviso multi-rama se publica como '>=12.45.0|<13.27.0' y marca todo Laravel >= 12.45. CVE-2026-114508 solo afecta >=12.45.0,<12.68.0 y >=13.0.0,<13.27.0; estamos en 13.46.0 (parcheado en 13.27.0).",
+                "PKSA-8qx3-n5y5-vvnd": "Falso positivo de Packagist: el aviso multi-rama se publica como '<11.44.1|>=12|<12.1.1' y marca todo Laravel >= 12. CVE-2025-27515 solo afecta 10.x (<10.48.29), 11.x (<11.44.1) y 12.x (<12.1.1); estamos en 13.46.0."
+            }
         }
     },
     "minimum-stability": "stable",
