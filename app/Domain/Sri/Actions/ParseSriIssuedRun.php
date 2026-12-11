@@ -87,6 +87,8 @@ final readonly class ParseSriIssuedRun
                     : throw new SriRobotObjectNotFound($keysPath);
                 $index = json_decode($keysContents, true, flags: JSON_THROW_ON_ERROR);
             } catch (SriRobotObjectNotFound) {
+                // Los archivos se reconcilian por separado: que falte el índice
+                // de un tipo no descarta los demás TXT válidos del período.
                 $this->mark($file, SriSyncRunFileStatus::Missing, 'Falta el TXT o el JSON de claves emitidas.', 'missing_issued_file');
                 $found++;
                 $inconsistent = true;

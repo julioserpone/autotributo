@@ -124,8 +124,30 @@ final readonly class SriManifestScan
      */
     public function descargas(): array
     {
-        $entries = $this->data['descargas'] ?? null;
+        return $this->entries($this->data['descargas'] ?? null);
+    }
 
+    /**
+     * Entradas de emitidos publicadas por el robot (`emitidas.descargas`).
+     *
+     * El manifiesto mezcla los dos flujos: `descargas` corresponde a recibidos
+     * y `emitidas.descargas` a emitidos. Un run de emitidos solo puede
+     * reconciliar el segundo bloque.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function emitidas(): array
+    {
+        $issued = $this->data['emitidas'] ?? null;
+
+        return $this->entries(is_array($issued) ? ($issued['descargas'] ?? null) : null);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function entries(mixed $entries): array
+    {
         return is_array($entries)
             ? array_values(array_filter($entries, 'is_array'))
             : [];

@@ -629,3 +629,107 @@ function issuedReportRow(
         $total,
     ])."\n";
 }
+
+it('importa las claves emitidas aunque el manifiesto también traiga recibidos', function (): void {
+    // Regresión del run 01M9GS3N415CE32YK4ZRAJ2X5M: el manifiesto mezclaba
+    // `descargas` de recibidos con `emitidas.descargas`, la reconciliación
+    // registraba los XML de recibidos en el run emitido y el resultado era
+    // `completed` con 0/226.
+    config(['sri.authorization.issued_window_days' => -1]);
+
+    $type = SriDocumentType::FiscalDocument;
+    $status = SriIssuedStatus::Authorized;
+    $key = AccessKeyFactory::make(date: '15092026', sequential: '000000140');
+    $receivedKey = str_repeat('9', 49);
+    $path = new SriRobotObjectPath('dev', $this->company->ruc, '2026-09');
+    $reportPath = $path->textReport($type, SriSyncFlow::Issued, $status);
+    $report = issuedReportRow($key);
+
+    Storage::disk('sri')->put($reportPath, $report);
+    Storage::disk('sri')->put($path->accessKeys($type, SriSyncFlow::Issued, $status), json_encode([
+        'flujo' => 'emitidos',
+        'ambiente' => 'dev',
+        'ruc' => $this->company->ruc,
+        'periodo' => '2026-09',
+        'tipo' => $type->value,
+        'estado' => $status->value,
+        'archivo' => basename($reportPath),
+        'total' => 1,
+        'clavesAcceso' => [$key],
+    ], JSON_THROW_ON_ERROR));
+
+    Storage::disk('sri')->put($path->manifest(), json_encode([
+        'ambiente' => 'dev',
+        'ruc' => $this->company->ruc,
+        'periodo' => '2026-09',
+        'generadoEn' => now()->toIso8601String(),
+        'ejecucion' => [
+            'origen' => 'autotributo',
+            'run_id' => null,
+            'event_id' => null,
+            'estado' => 'ok',
+            'generadoEn' => now()->toIso8601String(),
+        ],
+        'descargas' => [[
+            'tipo' => $type->value,
+            'claveTxt' => $path->textReport($type),
+            'bytes' => 10,
+            'totalClaves' => 1,
+        ]],
+        'emitidas' => ['descargas' => [[
+            'tipo' => $type->value,
+            'estado' => $status->value,
+            'claveTxt' => $reportPath,
+            'bytes' => strlen($report),
+            'totalClaves' => 1,
+            'totalRides' => 0,
+            'rutasRide' => [],
+        ]]],
+    ], JSON_THROW_ON_ERROR));
+
+    $run = SriSyncRun::create([
+        'company_id' => $this->company->id,
+        'status' => SriSyncRunStatus::Invoking,
+        'flow' => SriSyncFlow::Issued,
+        'periods' => ['2026-09'],
+        'document_types' => [$type->value],
+        'issued_states' => [$status->value],
+        'date_from' => '2026-09-01',
+        'date_to' => '2026-09-30',
+        'started_at' => now(),
+        'idempotency_key' => (string) Str::uuid(),
+    ]);
+
+    // El manifiesto se atribuye al run por `run_id`.
+    $manifest = json_decode(Storage::disk('sri')->get($path->manifest()), true);
+    $manifest['ejecucion']['run_id'] = $run->public_id;
+    $manifest['ejecucion']['event_id'] = null;
+    Storage::disk('sri')->put($path->manifest(), json_encode($manifest, JSON_THROW_ON_ERROR));
+
+    // Reproduce el estado del run real: la recuperación de XML había dejado
+    // XML de recibidos registrados dentro del run emitido.
+    foreach ([$receivedKey, str_repeat('8', 49)] as $receivedXmlKey) {
+        $run->files()->create([
+            'tenant_id' => $this->tenant->id,
+            'file_name' => $receivedXmlKey.'.xml',
+            's3_key' => $path->xml($type, $receivedXmlKey),
+            'document_type' => $type->value,
+            'status' => 'available',
+        ]);
+    }
+
+    $run = app(ReconcileSriRun::class)->handle($run);
+
+    expect($run->status)->toBe(SriSyncRunStatus::Parsing)
+        ->and($run->files()->where('s3_key', $path->accessKeys($type, SriSyncFlow::Issued, $status))->exists())->toBeTrue()
+        ->and($run->files()->where('s3_key', 'like', '%-emitidas-%-xml/%')->exists())->toBeFalse()
+        ->and($run->files()->where('s3_key', $reportPath)->where('status', 'available')->exists())->toBeTrue();
+
+    $result = app(ImportSriRun::class)->handle($run);
+
+    expect($result['run']->status)->toBe(SriSyncRunStatus::Completed)
+        ->and($result['run']->totals['found'])->toBe(1)
+        ->and($result['run']->totals['imported'])->toBe(1)
+        ->and(FiscalDocument::query()->where('access_key', $key)->exists())->toBeTrue()
+        ->and(FiscalDocument::query()->where('access_key', $receivedKey)->exists())->toBeFalse();
+});

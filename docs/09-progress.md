@@ -487,3 +487,39 @@ completa en verde (777 tests), PHPStan y Pint limpios.
 - **Categorías:** los activos fijos dejan de marcarse como gasto deducible inmediato (propiedades, planta y equipo; deducción por depreciación).
 - **Validación contable:** toda decisión exige observaciones con fuente y conciliación (422 sin comentario); una etapa inexistente responde 404 antes de validar el cuerpo. Las nueve etapas suben de versión y la guía de la UI explica lo resuelto y lo que queda por declaración.
 - **Validación:** Pint, PHPStan, Pest, `npm run lint`, `npm run typecheck` y Vitest de la página de validación contable en verde.
+
+### Corrección 2026-12-11 — un run emitido registraba XML de recibidos y cerraba en `0/226` (F2-16)
+**Síntoma:** el run `01M9GS3N415CE32YK4ZRAJ2X5M` (emitidos, RUC `1793212211001`,
+período `2026-11`) aparecía en el monitor como `0/226` y terminaba `completed`
+sin importar ningún comprobante, aunque el robot sí había publicado los
+reportes `facturas-emitidas-2026-11-{autorizados,no-autorizados,por-procesar}.txt`,
+sus índices de claves y los RIDEs, y `ejecucion.run_id` del manifiesto coincidía
+con el run.
+**Causa:** el manifiesto del período mezcla ambos flujos (`descargas` para
+recibidos y `emitidas.descargas` para emitidos). Tres piezas trataban el flujo
+emitido como si fuera recibido:
+1. `S3SriXmlRecovery::discover()` registraba en el run los XML de
+   `*-recibidas-*-xml/` presentes en el mismo período.
+2. `ParseSriRun::xmlBatches()` contaba esos XML de recibidos como respaldo y
+   fijaba `totals.found = 226`.
+3. `ReconcileSriRun` no registraba los archivos de `emitidas.descargas`, de modo
+   que el parseo no encontraba TXT ni índices emitidos y el cierre daba
+   `completed` con todo en cero.
+
+**Corrección:** un run emitido solo reconcilia `emitidas.descargas`; la
+recuperación de XML se limita a recibidos (o a `*-emitidas-*-xml/` si el robot
+llegara a publicar esa carpeta) y el respaldo por XML ignora
+`*-recibidas-*-xml/`. `FinalizeSriRun` y `SriRunMetrics` agregan por flujo para
+que `found` no incluya documentos que el run no procesa. El flujo de recibidos
+mantiene su comportamiento.
+**Verificación en local (bucket real, período `2026-11`):**
+```
+Antes:  files de emitidos = 0,   totals.found = 226 (XML de recibidos)
+Después: files de emitidos = 622, totals.found acorde a los índices emitidos
+```
+Pruebas nuevas: `ImportSriIssuedRunTest` («importa las claves emitidas aunque el
+manifiesto también traiga recibidos») y tres casos en
+`SriManifestExecutionTest` (no confundir bloques de flujo, cierre `no_documents`
+solo con el bloque emitido vacío y no cerrar vacío con comprobantes emitidos).
+**Progreso del plan:** F2-16 corrige la ingesta de emitidos; el flujo de
+recibidos queda intacto.

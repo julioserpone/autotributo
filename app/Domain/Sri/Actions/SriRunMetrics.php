@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Sri\Actions;
 
+use App\Domain\Sri\Enums\SriSyncFlow;
 use App\Domain\Sri\Enums\SriSyncRunFileStatus;
 use App\Domain\Sri\Enums\SriSyncRunStatus;
 use App\Domain\Sri\Models\SriSyncRun;
@@ -39,10 +40,13 @@ final readonly class SriRunMetrics
      */
     public function handle(SriSyncRun $run): array
     {
+        // Un run de emitidos no tiene XML en el bucket: su comprobante queda
+        // en `sri_sync_run_files` bajo `emitidas-importadas/`. Medir siempre
+        // `*-xml/` reportaba cero documentos para esos runs.
         $rows = SriSyncRunFile::query()
             ->withoutGlobalScopes()
             ->where('run_id', $run->id)
-            ->where('s3_key', 'like', '%-xml/%')
+            ->where('s3_key', 'like', $run->flow === SriSyncFlow::Issued ? '%/emitidas-importadas/%' : '%-xml/%')
             ->get(['status', 'source']);
 
         $totals = [

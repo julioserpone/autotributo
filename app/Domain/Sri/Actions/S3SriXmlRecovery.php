@@ -55,6 +55,16 @@ final readonly class S3SriXmlRecovery implements SriXmlRecovery
     {
         $ruc = $this->ruc($run);
         $periods = $this->periods($run);
+
+        // El robot solo publica XML de los recibidos. En un run de emitidos el
+        // paquete son el TXT/JSON de claves y los RIDE, que registra
+        // `ReconcileSriRun`; buscar `*-xml/` aquí metía los comprobantes
+        // recibidos del período dentro de un run emitido y el cierre los
+        // contaba como documentos del run.
+        if ($run->flow === SriSyncFlow::Issued) {
+            return $this->discoverIssued($ruc, $periods);
+        }
+
         $verified = false;
 
         foreach ($periods as $period) {
@@ -86,6 +96,45 @@ final readonly class S3SriXmlRecovery implements SriXmlRecovery
                 ->where('s3_key', 'like', '%-xml/%')
                 ->count(), ...($run->totals ?? [])];
             $run->save();
+        }
+
+        return $verified;
+    }
+
+    /**
+     * Verificación del período para un run de emitidos.
+     *
+     * No hay XML que recuperar: solo se comprueba que el manifiesto publicado
+     * sea legible y del ambiente/RUC/período del run, para que la recuperación
+     * no dependa de un túnel de callback. La lista de archivos la registra la
+     * reconciliación con el bloque `emitidas.descargas`.
+     *
+     * @param  list<string>  $periods
+     */
+    private function discoverIssued(string $ruc, array $periods): bool
+    {
+        $verified = false;
+
+        foreach ($periods as $period) {
+            $path = $this->path($ruc, $period);
+
+            try {
+                if (! $this->store->exists($path->manifest())) {
+                    continue;
+                }
+
+                $data = json_decode($this->store->read($path->manifest()), true, flags: JSON_THROW_ON_ERROR);
+            } catch (JsonException|SriRobotObjectNotFound) {
+                continue;
+            } catch (Throwable $exception) {
+                report($exception);
+
+                continue;
+            }
+
+            if (is_array($data) && $this->matchesRun($data, $path)) {
+                $verified = true;
+            }
         }
 
         return $verified;

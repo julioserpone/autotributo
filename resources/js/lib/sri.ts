@@ -114,6 +114,11 @@ export const fileErrorLabels: Record<string, string> = {
     sri_unavailable: 'El SRI no devolvió el comprobante',
     invalid_xml: 'XML inválido',
     invalid_issued_report_row: 'Fila emitida inválida',
+    issued_import_failed: 'No se pudo guardar el comprobante emitido',
+    issued_retention_data_unavailable: 'Retenciones no disponibles (XML ni RIDE)',
+    missing_issued_file: 'Falta el TXT o el índice de claves',
+    invalid_access_keys: 'Índice de claves inválido',
+    invalid_report: 'Reporte inválido',
     unexpected_error: 'Error inesperado',
 };
 

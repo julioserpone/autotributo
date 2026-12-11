@@ -129,6 +129,11 @@ final readonly class RecoverSriRunFromS3
 
     private function hasXmlFiles(SriSyncRun $run): bool
     {
+        // Solo los runs recibidos tienen XML en el bucket del robot.
+        if ($run->flow === SriSyncFlow::Issued) {
+            return false;
+        }
+
         return $run->files()
             ->whereIn('status', [SriSyncRunFileStatus::Available, SriSyncRunFileStatus::Processed])
             ->where('s3_key', 'like', '%-xml/%')
@@ -246,10 +251,6 @@ final readonly class RecoverSriRunFromS3
                 return false;
             }
 
-            $entries = $run->flow === SriSyncFlow::Issued
-                ? (is_array($data['emitidas'] ?? null) ? ($data['emitidas']['descargas'] ?? null) : null)
-                : ($data['descargas'] ?? null);
-
             // Un `descargas: []` de otro run o de una corrida que cerró con
             // fallos no significa que el robot no encontró comprobantes: puede
             // ser un manifiesto reescrito por otra ejecución del período. Solo
@@ -260,12 +261,29 @@ final readonly class RecoverSriRunFromS3
             if (! $this->manifestBelongsTo($scan, $run)) {
                 return false;
             }
+
+            // El manifiesto mezcla flujos y su raíz se reescribe en cada
+            // corrida. Si el bloque del flujo del run no viene en el objeto
+            // (`descargas` para recibidos, `emitidas.descargas` para emitidos),
+            // el robot no publicó nada de este flujo: no se puede afirmar que
+            // terminó sin comprobantes. Leer el bloque del otro flujo hacía que
+            // un run de emitidos se cerrara como `no_documents` por los
+            // recibidos (o al revés).
+            $block = $run->flow === SriSyncFlow::Issued ? $data['emitidas'] : $data['descargas'];
+
+            if ($run->flow === SriSyncFlow::Issued
+                ? ! is_array($block) || ! is_array($block['descargas'] ?? null)
+                : ! is_array($block)) {
+                return false;
+            }
+
+            $entries = $run->flow === SriSyncFlow::Issued ? $scan->emitidas() : $scan->descargas();
         } catch (Throwable $exception) {
             report($exception);
 
             return false;
         }
 
-        return is_array($entries) && $entries === [];
+        return $entries === [];
     }
 }
