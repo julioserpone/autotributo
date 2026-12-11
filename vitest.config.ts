@@ -21,5 +21,16 @@ export default defineConfig({
         // el valor por defecto (5 s) provoca fallos intermitentes en CI lento.
         testTimeout: 20000,
         hookTimeout: 20000,
+        // Nuxt UI entrega sus componentes como `.vue` que Vite transforma al
+        // primer render. En un runner lento esa transformación terminaba después
+        // del teardown de jsdom (`EnvironmentTeardownError`) y tumbaba el job.
+        // Pre-transformar los componentes en el arranque elimina la carrera.
+        deps: {
+            optimizer: {
+                web: {
+                    include: ['@nuxt/ui'],
+                },
+            },
+        },
     },
 });

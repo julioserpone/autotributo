@@ -19,6 +19,7 @@ x-app: &app
       UID: ${UID:-1000}
       GID: ${GID:-1000}
       INSTALL_XDEBUG: ${INSTALL_XDEBUG:-false}
+      INSTALL_PCOV: ${INSTALL_PCOV:-true}
   image: autotributo/php:dev
   working_dir: /var/www/html
   user: "${UID:-1000}:${GID:-1000}"
