@@ -51,7 +51,7 @@ final class SriIssuedReportParser
 
         $header = array_map(
             static fn (?string $column): string => strtoupper(trim($column ?? '')),
-            str_getcsv(ltrim($headerLine, "\xEF\xBB\xBF"), "\t"),
+            str_getcsv(ltrim($headerLine, "\xEF\xBB\xBF"), "\t", '"', '\\'),
         );
         $columnIndexes = [];
         $optionalColumns = match ($type) {
@@ -88,7 +88,7 @@ final class SriIssuedReportParser
                 continue;
             }
 
-            $fields = str_getcsv($line, "\t");
+            $fields = str_getcsv($line, "\t", '"', '\\');
 
             $missingRequiredField = count($fields) > count($header);
 
