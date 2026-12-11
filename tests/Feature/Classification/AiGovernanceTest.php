@@ -23,6 +23,7 @@ use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\TenantContext;
 use App\Integrations\Ai\FakeClassifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 
 uses(RefreshDatabase::class);
 
@@ -287,4 +288,43 @@ it('mantiene la caché y el presupuesto separados entre tenants', function (): v
         ->toBe((int) ExpenseCategory::query()
             ->where('code', 'alimentacion')
             ->value('id'));
+});
+
+it('avisa una sola vez al alcanzar el umbral del presupuesto', function (): void {
+    Log::spy();
+
+    config([
+        'ai.budget.monthly_usd' => 1.0,
+        'ai.budget.warn_ratio' => 0.8,
+    ]);
+    app()->forgetInstance(Classifier::class);
+    app()->forgetInstance(ClassifyFiscalDocumentItems::class);
+    $classify = app(ClassifyFiscalDocumentItems::class);
+
+    app(LlmCallRecorder::class)->record(new LlmCallRecord(
+        tenantId: (int) $this->tenant->id,
+        purpose: LlmCallRecorder::PURPOSE_CLASSIFY_ITEM,
+        inputHash: str_repeat('c', 64),
+        provider: 'fake',
+        model: 'gpt-4.1-mini',
+        promptVersion: 'v1',
+        status: LlmCallStatus::Success,
+        costMicros: 900_000,
+    ));
+
+    $first = governanceFiscalDocument($this->tenant->id, $this->company->id);
+    governanceItem($first, 1, 'SERVICIOS DE CONSULTORIA CONTABLE');
+    $second = governanceFiscalDocument($this->tenant->id, $this->company->id);
+    governanceItem($second, 1, 'ALMUERZO DE TRABAJO');
+
+    $this->fake->pushSuggestion('operativo', 0.95)
+        ->pushSuggestion('alimentacion', 0.90);
+
+    expect($classify->handle($first))->toBe(1)
+        ->and($classify->handle($second))->toBe(1)
+        ->and($this->fake->requests)->toHaveCount(2);
+
+    Log::shouldHaveReceived('warning')
+        ->withArgs(fn (string $message): bool => $message === 'classification.ai_budget_warning')
+        ->once();
 });

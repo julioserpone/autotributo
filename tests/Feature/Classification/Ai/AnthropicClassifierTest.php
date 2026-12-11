@@ -99,3 +99,37 @@ it('falla antes de la red cuando no hay clave de Anthropic', function (): void {
 
     Http::assertNothingSent();
 });
+
+it('traduce un fallo de conexión de Anthropic a proveedor no disponible', function (): void {
+    Http::fake(fn () => throw new Illuminate\Http\Client\ConnectionException('sin red'));
+
+    expect(fn () => anthropicClassifier()->classify(anthropicRequest()))
+        ->toThrow(ClassifierUnavailable::class);
+});
+
+it('traduce un error HTTP de Anthropic distinto de 429', function (): void {
+    Http::fake([
+        'api.anthropic.com/*' => Http::response(['type' => 'error'], 500),
+    ]);
+
+    expect(fn () => anthropicClassifier()->classify(anthropicRequest()))
+        ->toThrow(ClassifierUnavailable::class);
+});
+
+it('rechaza un cuerpo de Anthropic que no es JSON', function (): void {
+    Http::fake([
+        'api.anthropic.com/*' => Http::response('texto plano', 200),
+    ]);
+
+    expect(fn () => anthropicClassifier()->classify(anthropicRequest()))
+        ->toThrow(InvalidClassifierOutput::class);
+});
+
+it('rechaza un cuerpo de Anthropic sin bloque de contenido', function (): void {
+    Http::fake([
+        'api.anthropic.com/*' => Http::response(['content' => []], 200),
+    ]);
+
+    expect(fn () => anthropicClassifier()->classify(anthropicRequest()))
+        ->toThrow(InvalidClassifierOutput::class);
+});
