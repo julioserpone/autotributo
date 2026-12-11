@@ -72,7 +72,12 @@ final readonly class DiffRetentionTables
             }
         }
 
-        $removed = array_values(array_diff(array_keys($baselineByCode), $candidateCodes));
+        // `array_keys()` sobre un array indexado por código numérico devuelve ints;
+        // el contrato expone códigos como texto («305»), no como números.
+        $removed = array_map(
+            static fn (int|string $code): string => (string) $code,
+            array_values(array_diff(array_keys($baselineByCode), $candidateCodes)),
+        );
 
         return [
             'added' => $added,
@@ -84,12 +89,32 @@ final readonly class DiffRetentionTables
 
     private function rowDiffers(RetentionTableRow $row, RetentionRate $previous): bool
     {
-        $previousRate = $previous->rate === null ? null : (string) $previous->rate;
+        $previousRate = self::normalizeRate($previous->rate);
 
-        return $row->rate !== $previousRate
+        return self::normalizeRate($row->rate) !== $previousRate
             || $row->kind->value !== $previous->rate_kind->value
             || $row->rateExpression !== $previous->rate_expression
             || $row->label !== $previous->label
             || $row->form103Field !== $previous->form_103_field;
+    }
+
+    /**
+     * La base guarda la tarifa como `decimal:6` («10.000000») y la publicación
+     * la trae normalizada («10»); comparar en texto marcaría como cambiada una
+     * tarifa idéntica. Se compara el valor numérico cuando ambos lo son.
+     */
+    private static function normalizeRate(mixed $rate): ?string
+    {
+        if ($rate === null || $rate === '') {
+            return null;
+        }
+
+        $text = (string) $rate;
+
+        if (! is_numeric($text)) {
+            return $text;
+        }
+
+        return rtrim(rtrim(number_format((float) $text, 6, '.', ''), '0'), '.');
     }
 }

@@ -63,3 +63,5 @@ tests/Fixtures/response.xml
 
 # Respaldos locales de limpieza (no versionar)
 /storage/backups/
+.phpunit.cache
+.phpunit.result.cache

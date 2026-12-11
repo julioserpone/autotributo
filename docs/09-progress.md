@@ -523,3 +523,14 @@ manifiesto también traiga recibidos») y tres casos en
 solo con el bloque emitido vacío y no cerrar vacío con comprobantes emitidos).
 **Progreso del plan:** F2-16 corrige la ingesta de emitidos; el flujo de
 recibidos queda intacto.
+
+---
+
+## Revisión 2026-12-10 — salud de la suite de pruebas y CI de Dependabot
+
+- **Errores reales corregidos:** `DiffRetentionTables` comparaba `rate` como cadena contra el cast `decimal:6` (`'10'` vs `'10.000000'`) y marcaba como cambio toda tarifa sin decimales; ahora compara numéricamente. Se regeneró `docs/openapi.json` para documentar `Form102` y `RetentionRateTable`. `FiscalCommandsTest` publicaba el período sin el XML, así que el run se quedaba en `downloading` y no en `parsing`; y el test de `sri:import-manual` mockeaba una clase `final` (Mockery no puede): se reemplazó por un `SriXmlRecovery` que falla.
+- **Cobertura en paralelo:** `phpunit.xml` habilita `COVERAGE=true`, `cacheDirectory` y `executionOrder=random`, de modo que `pest --parallel --coverage` recolecta cobertura por subproceso. Resultado: **82,7 % → 91,9 %** con **995 pruebas** y **~40 s** en paralelo con cobertura (`--min=90` en verde; antes ~2:03 en serie).
+- **Pruebas nuevas:** modelos hijos de FiscalDocuments, `LlmCall`/`Classification`/`ExpenseCategory`, credenciales y su ciclo de estado, `AwaitSriRobotResultJob`, `InvitationNotification`, y enums/Data de dominio (retention, import, revisión, match, RUC, ciclo de declaración).
+- **CI/Dependabot:** en PRs de Dependabot se salta la cobertura y el build de producción, manteniendo Pint, PHPStan, Pest, Vitest, auditorías y gitleaks. Los nombres de los jobs no cambian (son required checks). Se corrigió `npm run test:unit -- run` (el flag `--run` no existe y `vitest` sin args cuelga en watch).
+- **ESLint:** se excluye `.github/modernize/**` (herramientas del IDE, no del producto).
+- **Aislamiento entre pruebas:** `MoreObjectsTest` no usaba `RefreshDatabase` y dejaba filas commiteadas (tenants, empresas, tablas de retenciones); en orden aleatorio contaminaba los tests siguientes y producía entre 19 y 31 fallos según la semilla. `tests/Pest.php` aplica `RefreshDatabase` a todo `tests/Feature` como red de seguridad y la suite queda en 995 pruebas verdes con 91,9 % de cobertura.

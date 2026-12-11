@@ -186,12 +186,18 @@ final class RetentionRateTableController extends Controller
         $source = RetentionRateTable::query()->with(['rates.options'])->findOrFail($request->validated('source_table_id'));
         $effectiveFrom = CarbonImmutable::parse($request->validated('effective_from'))->startOfMonth();
 
-        $table = app(CopyRetentionTable::class)->handle(
-            source: $source,
-            effectiveFrom: $effectiveFrom,
-            name: $request->validated('name'),
-            user: $request->user(),
-        );
+        try {
+            $table = app(CopyRetentionTable::class)->handle(
+                source: $source,
+                effectiveFrom: $effectiveFrom,
+                name: $request->validated('name'),
+                user: $request->user(),
+            );
+        } catch (\InvalidArgumentException $exception) {
+            return response()->json([
+                'message' => $exception->getMessage(),
+            ], 422);
+        }
 
         return (new RetentionRateTableResource($table->load(['rates.options'])))->response()->setStatusCode(201);
     }
@@ -238,7 +244,13 @@ final class RetentionRateTableController extends Controller
     {
         Gate::authorize('manage', $retentionTable);
 
-        $table = app(ActivateRetentionTable::class)->handle($retentionTable, $request->user());
+        try {
+            $table = app(ActivateRetentionTable::class)->handle($retentionTable, $request->user());
+        } catch (\InvalidArgumentException $exception) {
+            return response()->json([
+                'message' => $exception->getMessage(),
+            ], 422);
+        }
 
         return (new RetentionRateTableResource($table->load(['rates.options'])))->response();
     }
@@ -247,7 +259,13 @@ final class RetentionRateTableController extends Controller
     {
         Gate::authorize('manage', $retentionTable);
 
-        app(DeleteRetentionTable::class)->handle($retentionTable);
+        try {
+            app(DeleteRetentionTable::class)->handle($retentionTable);
+        } catch (\InvalidArgumentException $exception) {
+            return response()->json([
+                'message' => $exception->getMessage(),
+            ], 422);
+        }
 
         return response()->json(['data' => ['deleted' => true]]);
     }

@@ -119,6 +119,12 @@ make reset             # DESTRUCTIVO: borra contenedores y volúmenes
 
 ## 6. Depuración
 
+**Cobertura (PCOV):** la imagen `dev` instala PCOV por defecto; es el driver que usa `make coverage` (`pest --coverage`) y es mucho más rápido que Xdebug. No hay que activarlo. Para construir la imagen sin él:
+
+```bash
+INSTALL_PCOV=false docker compose build app
+```
+
 **Xdebug (opcional):**
 
 ```bash
@@ -158,6 +164,7 @@ server: {
 | Vite no compila tras `npm install` | `make restart` y revisa `make logs`; el contenedor limpia `node_modules/.vite` al arrancar |
 | Reverb se desconecta | Verifica `REVERB_HOST/PORT` y que `8080` esté libre; en local el host es `localhost`, no `reverb` |
 | Tests lentos | `pest --parallel`; en Docker, 4 procesos por defecto. Ajusta con `--processes=4` |
+| `Warning: JIT is incompatible with third party extensions...` | El JIT de OPcache choca con PCOV/Xdebug. En `docker/php/php.ini` debe ser `opcache.jit = disable` (no `off`, que no lo desactiva) |
 | `database "autotributo_test" does not exist` | Tras `docker compose down -v` se pierde el volumen: `docker compose exec -T db psql -U autotributo -d postgres -c 'CREATE DATABASE autotributo_test;'` |
 | `NoSuchBucket` o 403 con AWS S3 | Verifica `AWS_BUCKET` del ambiente, `AWS_DEFAULT_REGION`, credenciales IAM y que el bucket exista. En local no reutilices credenciales de producción |
 | No aparecen los archivos en local | `FILESYSTEM_DISK=local`; están en `storage/app/private` (`make shell` para inspeccionar) |
@@ -185,7 +192,7 @@ if (app()->environment('local', 'testing')) {
 | Aspecto | Local | Cloud |
 |---|---|---|
 | PHP | 8.5 (Docker) | 8.5 (runtime gestionado) |
-| Extensiones | `pdo_pgsql`, `redis`, `intl`, `bcmath`, `gd`, `zip`, `pcntl`; OPcache incluido en la imagen | Deben validarse en F1; se solicita soporte si falta alguna |
+| Extensiones | `pdo_pgsql`, `redis`, `intl`, `bcmath`, `gd`, `zip`, `pcntl`; OPcache incluido; PCOV solo en `dev` para cobertura | Deben validarse en F1; se solicita soporte si falta alguna |
 | Base de datos | Postgres 16 | Serverless Postgres 16/17/18 |
 | Colas | Redis + `queue:listen` (recarga la aplicación por job) | SQS administrado (`QUEUE_CONNECTION=cloud`) |
 | WebSockets | Reverb en contenedor | Cluster Reverb administrado |

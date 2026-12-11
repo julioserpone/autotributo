@@ -39,9 +39,19 @@ final class RidePdfFactory
 
     public static function twoTaxTypes(string $accessKey): string
     {
+        return self::fromTexts(self::retentionRideTexts($accessKey));
+    }
+
+    /**
+     * Construye un PDF con un flujo de texto posicionado cualquiera.
+     *
+     * @param  list<array{0: float|int, 1: float|int, 2: string}>  $texts
+     */
+    public static function fromTexts(array $texts): string
+    {
         $stream = '';
 
-        foreach (self::retentionRideTexts($accessKey) as [$x, $y, $text]) {
+        foreach ($texts as [$x, $y, $text]) {
             $escaped = str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $text);
             $stream .= sprintf(
                 "BT /F1 9 Tf 1 0 0 1 %s %s Tm (%s) Tj ET\n",

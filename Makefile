@@ -96,7 +96,7 @@ test-contract: ## Tests de contrato (adaptadores externos)
 	$(ARTISAN) test --testsuite=Contract
 
 coverage: ## Cobertura con umbral mínimo
-	$(APP) ./vendor/bin/pest --coverage --min=80
+	$(APP) ./vendor/bin/pest --parallel --coverage --min=90
 
 lint: ## Verifica estilo (Pint) y tipos (PHPStan)
 	$(APP) ./vendor/bin/pint --test

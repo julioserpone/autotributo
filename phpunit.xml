@@ -3,6 +3,9 @@
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="vendor/autoload.php"
          colors="true"
+         cacheDirectory=".phpunit.cache"
+         cacheResult="false"
+         executionOrder="random"
 >
     <testsuites>
         <testsuite name="Unit">
@@ -17,6 +20,7 @@
             <directory>app</directory>
         </include>
     </source>
+    <coverage includeUncoveredFiles="true" />
     <php>
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
@@ -34,11 +38,19 @@
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
         <env name="DB_URL" value=""/>
+        <!-- Sin logs a disco: los escenarios de error esperados inundaban
+             storage/logs y ensuciaban la salida de la suite. (Doble guion
+             prohibido en comentarios XML.) -->
+        <env name="LOG_CHANNEL" value="null"/>
+        <env name="LOG_STACK" value="null"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- Pest/Paratest: sin esto el runner no puede recolectar cobertura en
+             los subprocesos y el modo cobertura obliga a correr en serie. -->
+        <env name="COVERAGE" value="true"/>
     </php>
 </phpunit>

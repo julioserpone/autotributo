@@ -90,17 +90,28 @@ RUN addgroup -g "${GID}" app 2>/dev/null || addgroup -S app \
 WORKDIR /var/www/html
 
 # -----------------------------------------------------------------------------
-# Dev: código montado como volumen, OPcache desactivado, Xdebug opcional.
+# Dev: código montado como volumen y perfilado opcional.
+#   - PCOV (ON por defecto): driver de cobertura rápido para `pest --coverage`.
+#   - Xdebug (OFF por defecto): solo para depurar paso a paso; es mucho más lento.
+# Ambos se instalan aquí y no en `toolchain` para no encarecer la imagen base.
 # -----------------------------------------------------------------------------
 FROM toolchain AS dev
 
 ARG INSTALL_XDEBUG=false
-RUN if [ "$INSTALL_XDEBUG" = "true" ]; then \
-    apk add --no-cache --virtual .xdebug-build $PHPIZE_DEPS linux-headers \
-    && pecl install xdebug \
-    && docker-php-ext-enable xdebug \
-    && apk del .xdebug-build; \
-    fi
+ARG INSTALL_PCOV=true
+
+RUN set -eux; \
+    if [ "$INSTALL_XDEBUG" != "true" ] && [ "$INSTALL_PCOV" != "true" ]; then exit 0; fi; \
+    apk add --no-cache --virtual .profiler-build $PHPIZE_DEPS linux-headers; \
+    if [ "$INSTALL_XDEBUG" = "true" ]; then \
+        pecl install xdebug; \
+        docker-php-ext-enable xdebug; \
+    fi; \
+    if [ "$INSTALL_PCOV" = "true" ]; then \
+        pecl install pcov; \
+        docker-php-ext-enable pcov; \
+    fi; \
+    apk del .profiler-build
 
 COPY docker/php/php.ini /usr/local/etc/php/conf.d/99-app.ini
 COPY docker/php/fpm-pool.conf /usr/local/etc/php-fpm.d/zz-app.conf

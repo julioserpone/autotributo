@@ -17,6 +17,12 @@ permissions:
 env:
   PHP_VERSION: "8.5"
   NODE_VERSION: "24"
+  # Dependabot abre PRs solo por bumps de dependencias. En esos PRs se omite el
+  # trabajo caro que no aporta señal (cobertura y build de producción) pero se
+  # mantienen las pruebas, el análisis estático y las auditorías: un bump sí
+  # puede romper el código. Los nombres de los jobs no cambian porque son
+  # required status checks del ruleset de `main`.
+  IS_DEPENDABOT: ${{ github.actor == 'dependabot[bot]' && 'true' || 'false' }}
 
 # These job names are required status check contexts and must match
 # .github/rulesets/main-protection.json. Keep them as literal strings:
@@ -79,7 +85,14 @@ jobs:
         run: ./vendor/bin/phpstan analyse --memory-limit=1G --no-progress
 
       - name: Tests and coverage
-        run: ./vendor/bin/pest --coverage --min=80
+        # En Dependabot basta con ejecutar la suite: la cobertura duplica el
+        # tiempo y un bump no cambia el código de la aplicación.
+        run: |
+          if [ "$IS_DEPENDABOT" = "true" ]; then
+            php artisan test --parallel --no-coverage
+          else
+            php artisan test --parallel --coverage --min=90
+          fi
 
       - name: Dependency audit
         run: composer audit --no-interaction
@@ -99,8 +112,12 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm run test:unit --run
-      - run: npm run build
+      - run: npm run test:unit -- run
+      - name: Build
+        # El build de producción no aporta señal extra ante un bump de
+        # dependencias: typecheck, lint y Vitest ya cubren el contrato del front.
+        if: env.IS_DEPENDABOT != 'true'
+        run: npm run build
       - run: npm audit --audit-level=critical
 
   workflows:

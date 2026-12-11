@@ -12,6 +12,9 @@ export default tseslint.config(
             'public/build/**',
             'storage/**',
             'vendor/**',
+            // Herramientas locales de agentes del IDE: no forman parte del
+            // producto y se ejecutan fuera del pipeline de la app.
+            '.github/modernize/**',
         ],
     },
     js.configs.recommended,
