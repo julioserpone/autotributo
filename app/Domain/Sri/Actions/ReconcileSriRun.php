@@ -162,9 +162,37 @@ final readonly class ReconcileSriRun
             }
 
             $manifestFlow = $run->flow;
-            $entries = $manifestFlow === SriSyncFlow::Issued
-                ? (is_array($data['emitidas'] ?? null) ? ($data['emitidas']['descargas'] ?? null) : null)
-                : ($data['descargas'] ?? null);
+            // `descargas` reúne los recibidos y `emitidas.descargas` los
+            // emitidos; el manifiesto mezcla ambos flujos. Un run emitido que
+            // leyera `descargas` registraba los XML de recibidos y terminaba
+            // sin importar comprobantes emitidos.
+            if ($manifestFlow === SriSyncFlow::Issued) {
+                // Una lista vacía de emitidos es válida: el robot terminó sin
+                // comprobantes emitidos y el cierre lo resuelve la recuperación
+                // con `no_documents`. Solo falta el bloque si no viene.
+                $block = $data['emitidas'] ?? null;
+                $issuedEntries = is_array($block) && is_array($block['descargas'] ?? null)
+                    ? $scan->emitidas()
+                    : null;
+
+                if ($issuedEntries === null) {
+                    $this->recordFile(
+                        $run,
+                        $manifestKey,
+                        null,
+                        SriSyncRunFileStatus::Invalid,
+                        $manifest['checksum'],
+                        'El manifiesto no tiene una lista de descargas válida.',
+                    );
+                    $allComplete = false;
+
+                    continue;
+                }
+
+                $entries = $issuedEntries;
+            } else {
+                $entries = $data['descargas'] ?? null;
+            }
 
             if (! is_array($entries)) {
                 $this->recordFile(

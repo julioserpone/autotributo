@@ -278,9 +278,16 @@ final readonly class ParseSriRun
 
         $requested = $run->document_types ?? [];
 
+        // Un run de emitidos no debe leer `*-recibidas-*-xml/`: esos XML son
+        // de comprobantes recibidos del período y se importarían como propios.
+        // Si el robot llegara a publicar `*-emitidas-*-xml/`, sí se usa.
         $files = $run->files()
             ->whereIn('status', [SriSyncRunFileStatus::Available, SriSyncRunFileStatus::Processed])
             ->where('s3_key', 'like', '%-xml/%')
+            ->when(
+                $run->flow === SriSyncFlow::Issued,
+                static fn ($query) => $query->where('s3_key', 'not like', '%-recibidas-%-xml/%'),
+            )
             ->get();
 
         /** @var array<string, array{list<SriAccessKey>, list<string>}> $grouped */

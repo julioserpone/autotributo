@@ -235,3 +235,118 @@ it('la validación de ejecución del manifiesto solo aplica a runs recibidos', f
     expect(config('sri.authorization.issued_window_days'))->toBeInt()
         ->and(app(ReconcileSriRun::class))->toBeInstanceOf(ReconcileSriRun::class);
 });
+
+/**
+ * Manifiesto del período con ambos flujos: `descargas` de recibidos y
+ * `emitidas.descargas` de emitidos, como lo publica el robot al fusionar.
+ *
+ * @param  list<array<string, mixed>>  $recepciones
+ * @param  list<array<string, mixed>>  $emitidas
+ * @param  array<string, mixed>  $overrides
+ */
+function publishMixedManifest(
+    Company $company,
+    SriSyncRun $run,
+    string $period,
+    array $recepciones,
+    array $emitidas,
+    array $overrides = [],
+): void {
+    $path = ReconcileFixtures::path($company, $period);
+    $manifiesto = ReconcileFixtures::manifest(
+        $company,
+        $period,
+        SriDocumentType::FiscalDocument,
+        "contenido del TXT\n",
+        [str_repeat('1', 49)],
+    );
+    $manifiesto['descargas'] = $recepciones;
+    $manifiesto['emitidas'] = ['descargas' => $emitidas];
+    $manifiesto['ejecucion'] = array_merge([
+        'origen' => 'autotributo',
+        'run_id' => $run->public_id,
+        'estado' => 'ok',
+        'iniciado_en' => now()->subMinutes(3)->toIso8601String(),
+        'finalizado_en' => now()->toIso8601String(),
+    ], $overrides);
+
+    Storage::disk('sri')->put($path->manifest(), json_encode($manifiesto, JSON_THROW_ON_ERROR));
+}
+
+it('no confunde las descargas de recibidos con las emitidas del manifiesto', function (): void {
+    $run = ReconcileFixtures::run(
+        $this->company,
+        documentTypes: [SriDocumentType::FiscalDocument->value],
+    );
+    $run->flow = SriSyncFlow::Issued;
+    $run->issued_states = ['AUT'];
+    $run->save();
+
+    // Ausencia total de formato: el test solo verifica que una entrada del
+    // otro flujo no se registre como parte del paquete de emitidos.
+    publishMixedManifest(
+        $this->company,
+        $run,
+        '2026-09',
+        [[
+            'tipo' => '01',
+            'estado' => 'RECIBIDA',
+            'archivo' => 'facturas-recibidas-2026-09.txt',
+            'totalClaves' => 3,
+        ]],
+        [],
+    );
+
+    $reconciled = app(ReconcileSriRun::class)->handle($run);
+
+    expect($reconciled->files()->where('s3_key', 'like', '%recibidas%')->exists())->toBeFalse()
+        ->and($reconciled->files()->where('s3_key', 'like', '%manifest.json')->exists())->toBeTrue();
+});
+
+it('cierra como vacío un run de emitidos solo cuando el bloque emitido está vacío', function (): void {
+    $run = ReconcileFixtures::run(
+        $this->company,
+        documentTypes: [SriDocumentType::FiscalDocument->value],
+        status: SriSyncRunStatus::Downloading,
+    );
+    $run->flow = SriSyncFlow::Issued;
+    $run->issued_states = ['AUT'];
+    $run->save();
+
+    publishMixedManifest(
+        $this->company,
+        $run,
+        '2026-09',
+        [['tipo' => '01', 'archivo' => 'facturas-recibidas-2026-09.txt']],
+        [],
+    );
+
+    $closed = app(RecoverSriRunFromS3::class)->handle($run);
+
+    expect($closed->status)->toBe(SriSyncRunStatus::Failed)
+        ->and($closed->error_code)->toBe('no_documents');
+});
+
+it('no cierra como vacío un run de emitidos con comprobantes publicados', function (): void {
+    $run = ReconcileFixtures::run(
+        $this->company,
+        documentTypes: [SriDocumentType::FiscalDocument->value],
+        status: SriSyncRunStatus::Downloading,
+    );
+    $run->flow = SriSyncFlow::Issued;
+    $run->issued_states = ['AUT'];
+    $run->save();
+
+    publishMixedManifest(
+        $this->company,
+        $run,
+        '2026-09',
+        [],
+        [['tipo' => '01', 'estado' => 'AUT', 'archivo' => 'facturas-emitidas-2026-09-autorizados.txt']],
+    );
+
+    $recovered = app(RecoverSriRunFromS3::class)->handle($run);
+
+    expect($recovered->status)->not->toBe(SriSyncRunStatus::Failed)
+        ->and($recovered->error_code)->not->toBe('no_documents');
+});

@@ -260,9 +260,19 @@ final readonly class FinalizeSriRun
 
     private function aggregateFromFiles(SriSyncRun $run): SriChunkImportResult
     {
+        // Solo cuentan los archivos del flujo del run. Un run de emitidos no
+        // importa los `*-xml/` de recibidos: contarlos aquí inflaba `found`
+        // con comprobantes que el run nunca iba a procesar y el cierre daba
+        // `completed` con todo en cero.
         $row = $run->files()
             ->withoutGlobalScopes()
-            ->where(function ($query): void {
+            ->where(function ($query) use ($run): void {
+                if ($run->flow === SriSyncFlow::Issued) {
+                    $query->where('s3_key', 'like', '%/emitidas-importadas/%');
+
+                    return;
+                }
+
                 $query->where('s3_key', 'like', '%-xml/%')
                     ->orWhere('s3_key', 'like', '%/emitidas-importadas/%');
             })

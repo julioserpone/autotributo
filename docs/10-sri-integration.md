@@ -203,6 +203,12 @@ de autorización del SRI para obtener el XML de comprobantes AUT dentro de la
 ventana configurada; si no está disponible, conserva el resumen del TXT y el
 RIDE.
 
+El manifiesto del período mezcla ambos flujos: `descargas` corresponde a los
+recibidos y `emitidas.descargas` a los emitidos. Un run solo reconcilia el
+bloque de su flujo; leer el bloque equivocado registraba los XML de recibidos
+dentro de un run emitido, inflaba `totals.found` con esos comprobantes y el run
+cerraba como `completed` sin importar ninguno de sus documentos.
+
 Para notas de crédito (tipo `04`), si el TXT no incluye `IMPORTE_TOTAL`, se
 deriva en centavos como `VALOR_SIN_IMPUESTOS + IVA`. Para comprobantes de
 retención (tipo `07`), el TXT puede omitir los tres importes: el XML autorizado
