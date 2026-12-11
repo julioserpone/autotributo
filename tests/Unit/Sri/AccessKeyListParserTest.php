@@ -129,3 +129,18 @@ it('queda vacío cuando el TXT no tiene ninguna clave válida', function (): voi
     expect($batch->isEmpty())->toBeTrue()
         ->and($batch->invalidAccessKeys)->toBe(['basura']);
 });
+
+it('lee el reporte tabular descartando celdas vacías, claves inválidas y duplicadas', function (): void {
+    $valid = AccessKeyFactory::make(sequential: '000000001');
+    $contents = "CLAVE_ACCESO\tOTRO\n{$valid}\tA\n\tB\nno-es-clave\tC\n{$valid}\tD\n";
+
+    $result = (new AccessKeyListParser)->parse($contents, '2026-09');
+
+    expect($result->values())->toBe([$valid])
+        ->and($result->invalidLines)->toHaveCount(1)
+        ->and($result->invalidLines[0]['line'])->toBe(4)
+        ->and($result->invalidLines[0]['value'])->toBe('no-es-clave')
+        ->and($result->emptyLines)->toBe(2)
+        ->and($result->duplicateLines)->toBe(1)
+        ->and($result->totalLines)->toBe(5);
+});
