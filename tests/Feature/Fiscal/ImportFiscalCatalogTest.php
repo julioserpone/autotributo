@@ -144,3 +144,33 @@ it('el comando informa un CSV inválido sin escribir', function (): void {
 
     @unlink($path);
 });
+
+it('falla cuando el archivo del catálogo no existe', function (): void {
+    $this->artisan('catalogs:import', ['catalog' => 'tax_rates', 'file' => '/ruta/inexistente.csv'])
+        ->expectsOutputToContain('No se encontró el archivo')
+        ->assertExitCode(1);
+});
+
+it('valida el CSV sin escribir con --validate', function (): void {
+    $path = writeCatalogCsv("code,sri_percentage_code,rate,label,valid_from\nIVA,4,15,IVA 15%,2024-04-01\n");
+
+    $this->artisan('catalogs:import', ['catalog' => 'tax_rates', 'file' => $path, '--validate' => true])
+        ->expectsOutputToContain('CSV válido')
+        ->assertExitCode(0);
+
+    expect(TaxRate::query()->count())->toBe(0);
+
+    @unlink($path);
+});
+
+it('muestra el resumen dry-run sin escribir', function (): void {
+    $path = writeCatalogCsv("code,sri_percentage_code,rate,label,valid_from\nIVA,4,15,IVA 15%,2024-04-01\n");
+
+    $this->artisan('catalogs:import', ['catalog' => 'tax_rates', 'file' => $path, '--dry-run' => true])
+        ->expectsOutputToContain('[dry-run]')
+        ->assertExitCode(0);
+
+    expect(TaxRate::query()->count())->toBe(0);
+
+    @unlink($path);
+});
