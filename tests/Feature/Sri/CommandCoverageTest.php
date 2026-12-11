@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domain\Companies\Models\Company;
 use App\Domain\FiscalDocuments\Models\FiscalDocument;
 use App\Domain\Sri\Enums\SriDocumentType;
+use App\Domain\Sri\Enums\SriSyncFlow;
 use App\Domain\Sri\Enums\SriSyncRunStatus;
 use App\Domain\Sri\Models\SriSyncRun;
 use App\Domain\Tenancy\Models\Tenant;
@@ -83,13 +84,13 @@ it('importa un manifiesto manual completo e informa el reporte', function (): vo
 
 it('resuelve el run emitido por id numérico y reporta una recuperación que ya terminó', function (): void {
     $source = commandCoverageRun($this->company, [
-        'flow' => App\Domain\Sri\Enums\SriSyncFlow::Issued,
+        'flow' => SriSyncFlow::Issued,
         'error_code' => 'import_failed',
     ]);
 
     commandCoverageRun($this->company, [
         'status' => SriSyncRunStatus::Completed,
-        'flow' => App\Domain\Sri\Enums\SriSyncFlow::Issued,
+        'flow' => SriSyncFlow::Issued,
         'idempotency_key' => 'retry-issued-import-'.$source->id,
     ]);
 
@@ -100,13 +101,13 @@ it('resuelve el run emitido por id numérico y reporta una recuperación que ya 
 
 it('informa cuando la recuperación previa también falló', function (): void {
     $source = commandCoverageRun($this->company, [
-        'flow' => App\Domain\Sri\Enums\SriSyncFlow::Issued,
+        'flow' => SriSyncFlow::Issued,
         'error_code' => 'import_failed',
     ]);
 
     commandCoverageRun($this->company, [
         'status' => SriSyncRunStatus::Failed,
-        'flow' => App\Domain\Sri\Enums\SriSyncFlow::Issued,
+        'flow' => SriSyncFlow::Issued,
         'idempotency_key' => 'retry-issued-import-'.$source->id,
     ]);
 
@@ -117,7 +118,7 @@ it('informa cuando la recuperación previa también falló', function (): void {
 
 it('reporta el fallo al preparar la reimportación cuando faltan artefactos', function (): void {
     $source = commandCoverageRun($this->company, [
-        'flow' => App\Domain\Sri\Enums\SriSyncFlow::Issued,
+        'flow' => SriSyncFlow::Issued,
         'error_code' => 'import_failed',
     ]);
 

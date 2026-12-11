@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domain\Companies\Models\Company;
 use App\Domain\Fiscal\Actions\SyncFiscalCatalogs;
+use App\Domain\Fiscal\Models\TaxDeclaration;
 use App\Domain\Tenancy\Enums\MembershipRole;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\TenantContext;
@@ -12,6 +13,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Spatie\Permission\Models\Role;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 uses(RefreshDatabase::class);
 
@@ -103,7 +105,7 @@ it('exige un motivo antes de reemplazar una declaración bloqueada y luego la ma
         ->assertJsonPath('data.id', $replacement)
         ->assertJsonPath('data.history.0.to_status', 'draft');
 
-    expect(App\Domain\Fiscal\Models\TaxDeclaration::query()->findOrFail($declaration)->status->value)
+    expect(TaxDeclaration::query()->findOrFail($declaration)->status->value)
         ->toBe('superseded');
 });
 
@@ -145,5 +147,5 @@ it('resuelve la empresa por id numérico, public_id y por defecto en el índice 
     expect($byDefault->getStatusCode())->toBe(200);
 
     expect(fn () => $controller->index(Request::create('/api/v1/form-103?company_id=no-existe&year=2026&month=9')))
-        ->toThrow(Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
+        ->toThrow(NotFoundHttpException::class);
 });

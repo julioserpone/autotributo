@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Domain\Companies\Models\Company;
+use App\Domain\Sri\Actions\ParseSriIssuedRun;
 use App\Domain\Sri\Actions\ParseSriRun;
+use App\Domain\Sri\Actions\RecoverSriRunFromS3;
 use App\Domain\Sri\Contracts\SriRobotObjectStore;
 use App\Domain\Sri\Data\SriRobotObjectPath;
 use App\Domain\Sri\Enums\SriDocumentType;
@@ -147,8 +149,8 @@ it('tolera un fallo inesperado del almacén de objetos', function (): void {
         $store,
         app(PeriodBatchBuilder::class),
         'dev',
-        (new ReflectionClass(App\Domain\Sri\Actions\RecoverSriRunFromS3::class))->newInstanceWithoutConstructor(),
-        (new ReflectionClass(App\Domain\Sri\Actions\ParseSriIssuedRun::class))->newInstanceWithoutConstructor(),
+        (new ReflectionClass(RecoverSriRunFromS3::class))->newInstanceWithoutConstructor(),
+        (new ReflectionClass(ParseSriIssuedRun::class))->newInstanceWithoutConstructor(),
     );
 
     $result = $action->handle($run);

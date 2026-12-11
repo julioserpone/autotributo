@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domain\Sri\Data\SriIssuedPeriodBatch;
 use App\Domain\Sri\Enums\SriDocumentType;
 use App\Domain\Sri\Enums\SriIssuedStatus;
 use App\Domain\Sri\Parsers\SriIssuedReportParser;
@@ -44,7 +45,7 @@ function issuedBranchParse(
     array $listedKeys,
     string $period = '2026-09',
     SriDocumentType $type = SriDocumentType::FiscalDocument,
-): App\Domain\Sri\Data\SriIssuedPeriodBatch {
+): SriIssuedPeriodBatch {
     return app(SriIssuedReportParser::class)->parse(
         contents: $contents,
         period: $period,

@@ -10,14 +10,14 @@ use App\Domain\Fiscal\Actions\ReconcileDeclaration;
 use App\Domain\Fiscal\Models\TaxDeclaration;
 use App\Domain\Sri\Actions\ImportManualSriFiscalDocument;
 use App\Domain\Sri\Actions\ReconcileSriRun;
+use App\Domain\Sri\Actions\ReconcileSriRuns;
 use App\Domain\Sri\Actions\RecoverSriRunFromS3;
 use App\Domain\Sri\Actions\ResolveStaleSriRun;
-use App\Domain\Sri\Actions\ReconcileSriRuns;
+use App\Domain\Sri\Enums\SriSyncRunFileStatus;
 use App\Domain\Sri\Enums\SriSyncRunStatus;
 use App\Domain\Sri\Exceptions\SriXmlException;
 use App\Domain\Sri\Models\SriSyncRun;
 use App\Domain\Sri\Models\SriSyncRunFile;
-use App\Domain\Sri\Enums\SriSyncRunFileStatus;
 use App\Domain\Tenancy\Actions\InviteUser;
 use App\Domain\Tenancy\Enums\MembershipRole;
 use App\Domain\Tenancy\Exceptions\UserAlreadyInTenant;
@@ -31,6 +31,7 @@ use App\Http\Resources\SriSyncRunFileResource;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\URL;
 use Spatie\Permission\Models\Role;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -340,7 +341,7 @@ it('rechaza transiciones inválidas y marca fallo solo en runs activos', functio
 
 it('devuelve 404 cuando la ruta no expone una empresa en el request del 104', function (): void {
     $request = PersistForm104DeclarationRequest::create('/x', 'POST');
-    $route = new \Illuminate\Routing\Route(['GET'], '/x', fn () => null);
+    $route = new Route(['GET'], '/x', fn () => null);
     $route->bind($request);
     $request->setRouteResolver(fn () => $route);
 

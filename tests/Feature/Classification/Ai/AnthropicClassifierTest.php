@@ -9,6 +9,7 @@ use App\Domain\Classification\Exceptions\InvalidClassifierOutput;
 use App\Domain\Classification\Services\ClassifierOutputValidator;
 use App\Domain\Classification\Services\ClassifierPrompt;
 use App\Integrations\Ai\AnthropicClassifier;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -101,7 +102,7 @@ it('falla antes de la red cuando no hay clave de Anthropic', function (): void {
 });
 
 it('traduce un fallo de conexión de Anthropic a proveedor no disponible', function (): void {
-    Http::fake(fn () => throw new Illuminate\Http\Client\ConnectionException('sin red'));
+    Http::fake(fn () => throw new ConnectionException('sin red'));
 
     expect(fn () => anthropicClassifier()->classify(anthropicRequest()))
         ->toThrow(ClassifierUnavailable::class);
