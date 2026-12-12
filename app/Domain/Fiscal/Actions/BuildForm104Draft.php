@@ -425,6 +425,20 @@ final readonly class BuildForm104Draft
             '859' => $this->unavailable($base, 'Total consolidado: depende de 699 y 801, que se completan en F5-02.'),
             '902', '999' => $this->unavailable($base, 'El pago depende de la declaración cerrada (F5-02/F5-05).'),
 
+            // Casilleros incorporados en F5-09a. Ninguno se presenta como
+            // cero: requieren perfil, clasificación de naturaleza IVA o el
+            // cierre de la declaración anterior.
+            '203' => $this->unavailable($base, 'Tarifa reducida seleccionada (turismo / variable): requiere el perfil tributario del período (F5-09b).'),
+            '410', '430' => $this->unavailable($base, 'Tarifa variable por decreto: requiere perfil de la operación y clasificación de naturaleza IVA (F5-09b/F5-09c).'),
+            '424' => $this->unavailable($base, 'Ajuste a favor por notas de crédito con tarifa mayor: requiere la relación NC/documento y la regla de compensación (F5-09d/F5-09c).'),
+            '434' => $this->unavailable($base, 'Reembolsos como intermediario: requiere el dato de la operación (F5-02).'),
+            '442', '443', '453' => $this->unavailable($base, 'Notas de crédito por compensar al próximo mes: requiere la relación NC/documento y la regla de compensación (F5-09d).'),
+            '486', '487' => $this->unavailable($base, 'Diferimiento o ajuste de ventas a crédito: requiere captura del contador y el cierre de la liquidación (F5-02/F5-05).'),
+            '527', '530', '533', '534', '565' => $this->unavailable($base, 'Tarifa variable o 5 % en adquisiciones: requiere clasificación de naturaleza IVA por ítem (F5-09c).'),
+            '622', '623', '624', '625' => $this->unavailable($base, 'IVA pagado y no compensado que se carga al gasto: llega con el cierre de la declaración anterior (F5-05).'),
+            '700', '701', '702' => $this->unavailable($base, 'ISD exportadores: requiere el perfil de exportador habitual (F5-09b).'),
+            '802' => $this->unavailable($base, 'Compensación con retenciones: requiere la información de devoluciones (F5-02).'),
+
             default => $this->unavailable($base, 'Casillero sin regla de cálculo en el borrador de F4-09.'),
         };
     }

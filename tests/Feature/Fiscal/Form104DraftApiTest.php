@@ -109,12 +109,12 @@ it('devuelve los campos del formulario oficial del 104 en su orden', function ()
     $fields = array_column($response->json('data.lines'), 'field');
 
     // Comienzo del formulario y transición entre secciones del XLS oficial.
-    expect($fields[0])->toBe('401')
-        ->and($fields)->toContain('409', '419', '429', '441')
-        ->and($fields)->toContain('480', '499')
-        ->and($fields)->toContain('500', '563', '564')
-        ->and($fields)->toContain('601', '620', '699')
-        ->and($fields)->toContain('721', '801')
+    expect($fields[0])->toBe('203')
+        ->and($fields)->toContain('401', '409', '410', '419', '424', '429', '430', '434', '441', '442', '443', '453')
+        ->and($fields)->toContain('480', '486', '487', '499')
+        ->and($fields)->toContain('500', '527', '530', '533', '534', '563', '564', '565')
+        ->and($fields)->toContain('601', '620', '622', '623', '624', '625', '699')
+        ->and($fields)->toContain('700', '701', '702', '721', '801', '802')
         ->and($fields)->toContain('859', '902', '999')
         ->and($fields[count($fields) - 1])->toBe('999');
 
@@ -257,6 +257,26 @@ it('marca los campos de pago como de entrada manual', function (): void {
         ->and(form104Line($lines, '401')['manual'])->toBeFalse();
 });
 
+it('expone los casilleros oficiales añadidos en F5-09a sin ceros tácitos', function (): void {
+    $response = $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104?year=2026&month=9');
+
+    $response->assertOk();
+
+    $lines = $response->json('data.lines');
+
+    $newFields = [
+        '203', '410', '424', '430', '434', '442', '443', '453', '486', '487',
+        '527', '530', '533', '534', '565', '622', '623', '624', '625',
+        '700', '701', '702', '802',
+    ];
+
+    foreach ($newFields as $field) {
+        expect(form104Line($lines, $field)['value_cents'])->toBeNull()
+            ->and(form104Line($lines, $field)['unavailable'])->toBeTrue();
+    }
+});
+
 it('calcula el factor de proporcionalidad con la convención de F3-07', function (): void {
     // Ventas con tarifa general (100.000 al 15 %) y 100.000 al 0 %: el factor
     // es 100.000 / 200.000 = 0.500000.
@@ -318,7 +338,9 @@ it('usa los casilleros del catálogo vigentes en el último día del período', 
     expect($expected)->toBeGreaterThan(70);
     // 117 casilleros del catálogo versionado + el campo 420 (manual, sin fila
     // en form_lines) que el formulario vigente incluye en el factor 563.
-    expect($response->json('data.lines'))->toHaveCount(118);
+    // F5-09a añade 23 casilleros oficiales más (203, 410, 424, 430, 434, 442,
+    // 443, 453, 486, 487, 527, 530, 533, 534, 565, 622-625, 700-702 y 802).
+    expect($response->json('data.lines'))->toHaveCount(141);
 });
 
 it('separa el 5 % en 425/445 y 540/560 según el ruleset del período', function (): void {

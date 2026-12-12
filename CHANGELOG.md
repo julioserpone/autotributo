@@ -5,6 +5,12 @@ Todos los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
+### Added — F5-09a: estructura oficial completa del Formulario 104 (2026-12-12)
+- **Casilleros nuevos:** `Form104OfficialForm` incorpora los 23 campos que faltaban de la especificación v4: `203` (tarifa reducida), `410/430` (tarifa variable), `424` (ajuste a favor), `434/442/443/453` (reembolsos y NC por compensar), `486/487` (diferimiento), `527/530/533/534/565` (adquisiciones a tarifa variable/5 %), `622-625` (IVA no compensado), `700-702` (ISD exportadores) y `802` (compensación de retenciones). El endpoint `GET .../form-104` pasa de 118 a 141 líneas.
+- **Sin ceros tácitos:** `BuildForm104Draft` asigna regla `unavailable` con nota a cada casillero nuevo (`value_cents = null`); quedan para F5-09b/F5-09c o para el cierre de la declaración anterior.
+- **Documentación:** filas nuevas en `docs/fiscal/form-104/matriz-reglas-104.md`; estado en `docs/09-progress.md` y `docs/02-implementation-plan.md`.
+- Tests: `Form104DraftApiTest` valida orden (`203` primero, `999` último), presencia y disponibilidad de los nuevos casilleros y ruleset por período (17 pruebas).
+- **Pendiente:** firma del contador sobre casilleros y mapeo campo → cálculo (acta 2026-12-09).
 ### Fixed — un run de emitidos registraba los XML de recibidos y cerraba en 0/226 (2026-12-11)
 - **Síntoma:** el run `01M9GS3N415CE32YK4ZRAJ2X5M` (emitidos, período 2026-11) terminaba `completed` con `totals.found = 226` y todos los contadores en cero: la UI mostraba `0/226` y no se importaba ningún comprobante emitido, aunque el robot había publicado sus reportes TXT, índices de claves y RIDEs.
 - **Causa:** el `manifest.json` del período mezcla ambos flujos (`descargas` para recibidos y `emitidas.descargas` para emitidos). `S3SriXmlRecovery::discover()` registraba en el run los XML de `*-recibidas-*-xml/`, `ParseSriRun::xmlBatches()` los contaba como respaldo (`found = 226`) y la reconciliación no registraba los archivos de `emitidas.descargas`, de modo que el parseo no encontraba TXT ni índices emitidos.

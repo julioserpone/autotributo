@@ -2,7 +2,7 @@
 
 > Tabla viva del proyecto. Se actualiza al cerrar cada tarea (una tarea = un commit/PR). La fuente de verdad del alcance sigue siendo `docs/02-implementation-plan.md`.
 
-**Última actualización:** 2026-12-10
+**Última actualización:** 2026-12-12
 
 ## Resumen por fase
 
@@ -181,7 +181,7 @@
 | F5-02a | Validación contable en la aplicación | Completado (flujo, guía y visor de código) | P1 | `/fiscal-signoffs`, catálogo de etapas/versiones con huella SHA-256, decisiones append-only, comentarios e historial; guía general y guía por etapa para la contadora; visor controlado de archivos fuente permitidos por etapa (`FiscalSignoffSourceCatalog`, `FiscalSignoffController::sourceFiles/sourceFile`) con allowlist, validación de ruta y límite de tamaño. Las guías identifican evidencia faltante. No es firma electrónica legal ni habilita cálculos sin validar |
 | F5-07 | Confiabilidad de los agregados (fase 0 del 104) | Completado | **P1.5** | Implementados estado/error/contador de intentos, alineación de índice y resolución por catálogo, reintento encolado ante fallos, endpoint y botón de recálculo, y código de salida no cero del comando. Validación integral cubierta por `PeriodAggregateIntegrationTest`: recálculo multi-mes con tarifas mixtas (12/15/0 %), ventas y compras, notas de crédito/débito, retenciones practicadas, idempotencia, código de porcentaje desconocido, comando para todos los meses y código de salida, y propagación de fallos del job para el reintento en cola. 10 tests nuevos |
 | F5-08 | Exportaciones y validación contable | Pendiente | P2 | PDF/Excel/CSV ATS + 12 escenarios dorados firmados |
-| F5-09 | Formulario 104 completo | En curso (entrega inicial) | P2 (cierre tras firma) | `docs/02` §7.2. Se preserva y expone el impuesto por línea de XML para revisión, y el borrador evita presentar como definitivos valores sin fuente. **2026-12-09:** `480/481` se calculan desde `<pagos>` (`fiscal_document_payments` + `payment_type` en los agregados) y los casilleros se pueden confirmar a mano con motivo (`form104_line_overrides`, `PUT/DELETE .../form-104/overrides/{lineCode}`). **2026-12-10 (F5-09d):** las NC/ND guardan su relación con el documento modificado (`fiscal_document_relations`) y el borrador calcula los casilleros netos de ventas y compras descontando solo las notas relacionadas (`411/412/423/435/441/526/532/542/550`), con desglose por tarifa y firma pendiente. Pendiente naturaleza IVA, arrastre, reconciliación de líneas contra las 88 documentadas, perfil fiscal y cierre/pago |
+| F5-09 | Formulario 104 completo | En curso (entrega inicial) | P2 (cierre tras firma) | `docs/02` §7.2. Se preserva y expone el impuesto por línea de XML para revisión, y el borrador evita presentar como definitivos valores sin fuente. **2026-12-09:** `480/481` se calculan desde `<pagos>` (`fiscal_document_payments` + `payment_type` en los agregados) y los casilleros se pueden confirmar a mano con motivo (`form104_line_overrides`, `PUT/DELETE .../form-104/overrides/{lineCode}`). **2026-12-10 (F5-09d):** las NC/ND guardan su relación con el documento modificado (`fiscal_document_relations`) y el borrador calcula los casilleros netos de ventas y compras descontando solo las notas relacionadas (`411/412/423/435/441/526/532/542/550`), con desglose por tarifa y firma pendiente. Pendiente naturaleza IVA, arrastre, reconciliación de líneas contra las 88 documentadas, perfil fiscal y cierre/pago. **2026-12-12 (F5-09a):** estructura oficial completa con 23 casilleros nuevos (`203, 410, 424, 430, 434, 442, 443, 453, 486, 487, 527, 530, 533, 534, 565, 622-625, 700-702, 802`), 141 líneas en el borrador; firma del contador pendiente |
 | F5-02…F5-06 | 104, 103, 102/101, ciclo de vida y drill-down | Pendiente | P2 (tras firma) | Ver `docs/02` §7 |
 
 ## Pendientes transversales (2026-11-23)
@@ -534,3 +534,10 @@ recibidos queda intacto.
 - **CI/Dependabot:** en PRs de Dependabot se salta la cobertura y el build de producción, manteniendo Pint, PHPStan, Pest, Vitest, auditorías y gitleaks. Los nombres de los jobs no cambian (son required checks). Se corrigió `npm run test:unit -- run` (el flag `--run` no existe y `vitest` sin args cuelga en watch).
 - **ESLint:** se excluye `.github/modernize/**` (herramientas del IDE, no del producto).
 - **Aislamiento entre pruebas:** `MoreObjectsTest` no usaba `RefreshDatabase` y dejaba filas commiteadas (tenants, empresas, tablas de retenciones); en orden aleatorio contaminaba los tests siguientes y producía entre 19 y 31 fallos según la semilla. `tests/Pest.php` aplica `RefreshDatabase` a todo `tests/Feature` como red de seguridad y la suite queda en 995 pruebas verdes con 91,9 % de cobertura.
+
+## Revisión 2026-12-12 — estructura oficial completa del 104 (F5-09a)
+
+- **Estructura:** `Form104OfficialForm` incorpora los 23 casilleros que faltaban de la especificación v4: `203` (tarifa reducida), `410/430` (tarifa variable), `424` (ajuste a favor), `434/442/443/453` (reembolsos y NC por compensar), `486/487` (diferimiento), `527/530/533/534/565` (adquisiciones a tarifa variable/5 %), `622-625` (IVA no compensado), `700-702` (ISD exportadores) y `802` (compensación de retenciones).
+- **Borrador:** `BuildForm104Draft` les asigna regla `unavailable` con nota y `value_cents = null`; no se presentan como cero. El endpoint pasa de 118 a 141 líneas.
+- **Pruebas:** `Form104DraftApiTest` valida orden (`203` primero, `999` último), presencia de los nuevos casilleros, disponibilidad nula y ruleset por período. 17 pruebas en verde.
+- **Pendiente:** firma del contador sobre casilleros y mapeo campo → cálculo (acta 2026-12-09, condición de F5-09a). F5-09c desbloqueará el cálculo de los casilleros de naturaleza IVA.

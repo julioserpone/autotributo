@@ -55,6 +55,7 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 | 407 | C | Exportaciones de bienes | 0 (no exporta) | sí |
 | 408 | C | Exportaciones de servicios | 0 (no exporta) | sí |
 | 409 | F | 401+402+403+404+405+406+407+408+425; 431/441 no se suman | — | no |
+| 410 | E | Ventas locales tarifa variable (temporal o reducida por decreto) | 0 (no aplica) | sí |
 | 411 | F | 401 − NC (04) tarifa ≠ 0 | — | no |
 | 412 | F | 402 − NC (04) de activo fijo | — | no |
 | 413 | F | 403 − NC (04) 0 % sin derecho | — | no |
@@ -70,6 +71,7 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 | 424 | F | Ajuste a favor por NC con tarifa mayor | — | no |
 | 425 | X | Base 5 % de ventas locales (materiales de construcción) | 0 (no 5 %) | sí |
 | 429 | F | 421+422+445 (423/424 pendientes de confirmar) | — | no |
+| 430 | F | 410 − NC (04) tarifa variable (neto) | — | sí |
 | 431 | X | Base de comprobantes emitidos con código 6/7 | — | no |
 | 434 | E | Ingresos por reembolso como intermediario (bruto) | 0 | sí |
 | 435 | F | 425 − NC (04) 5 % | — | no |
@@ -123,9 +125,12 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 | 524 | F | IVA de importación de bienes | — | no |
 | 525 | F | IVA de importación de activo fijo | — | no |
 | 526 | F | Ajuste por NC con distinta tarifa | — | no |
+| 527 | C | Adquisiciones locales netas gravadas ≠ 0 sin derecho a crédito | 0 | sí |
 | 529 | F ? | 520+521+522+523+524+525+526+560 (fórmula v2; confirmar contra XLS) | — | no |
+| 530 | E | Adquisiciones locales gravadas tarifa variable (bruta) | 0 (no aplica) | sí |
 | 531 | X | Adquisiciones no objeto de IVA (código 6), bruto | — | no |
 | 532 | F | 531 − NC (04) no objeto (neto) | — | no |
+| 533 | F | 530 − NC (04) tarifa variable (neto) | — | sí |
 | 534 | E ? | Adquisiciones tarifa variable | 0 | sí |
 | 535 | E | Reembolsos como intermediario (bruto) | 0 | sí |
 | 540 | X | Base 5 % de compras locales | 0 (no 5 %) | sí |
@@ -140,6 +145,7 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 | 560 | X | IVA 5 % de compras locales | — | no |
 | 563 | F | (411+412+415+416+417+418) / 419, 6 decimales HALF_UP; 0.000000 si 419 = 0 | — | no |
 | 564 | F | Regla general `(520+521+523+524+525+526+560) × 563`; 560 a derecho pleno solo si `563 = 1` o `full_credit_560 = true` (contabilidad separada) | — | sí (flag) |
+| 565 | F | IVA de adquisiciones tarifa variable o 5 % (neto); confirmar contra XLS | — | sí |
 
 ## Sección 600 · Resumen impositivo
 
