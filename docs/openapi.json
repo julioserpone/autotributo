@@ -9625,6 +9625,16 @@
                                                             "derived": {
                                                                 "type": "string"
                                                             },
+                                                            "suggested": {
+                                                                "type": "string"
+                                                            },
+                                                            "suggestion": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "boolean",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "mandatory": {
                                                                 "type": "string"
                                                             },
@@ -9633,9 +9643,8 @@
                                                             },
                                                             "answer": {
                                                                 "type": [
-                                                                    "string",
-                                                                    "null",
-                                                                    "boolean"
+                                                                    "boolean",
+                                                                    "string"
                                                                 ]
                                                             },
                                                             "answered": {
@@ -9648,6 +9657,8 @@
                                                             "help",
                                                             "position",
                                                             "derived",
+                                                            "suggested",
+                                                            "suggestion",
                                                             "mandatory",
                                                             "editable",
                                                             "answer",
