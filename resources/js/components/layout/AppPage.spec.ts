@@ -41,4 +41,27 @@ describe('AppPage', () => {
         expect(wrapper.text()).toContain('Acción');
         expect(wrapper.get('main').attributes('id')).toBe('contenido');
     });
+
+    it('renderiza la barra de acciones bajo la cabecera', async () => {
+        const router = createRouter({
+            history: createMemoryHistory(),
+            routes: [{ path: '/', name: 'dashboard', component: { template: '<div />' } }],
+        });
+        await router.push('/');
+
+        const wrapper = mount(AppPage, {
+            props: { title: 'Formulario 104' },
+            slots: {
+                default: '<p>Contenido</p>',
+                toolbar: '<button type="button">Declaraciones</button>',
+            },
+            global: {
+                plugins: [pinia, router],
+            },
+        });
+
+        const toolbar = wrapper.findAll('[data-slot="left"]').at(-1);
+        expect(toolbar?.text()).toContain('Declaraciones');
+        expect(wrapper.get('h1').text()).toBe('Formulario 104');
+    });
 });

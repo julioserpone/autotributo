@@ -630,14 +630,16 @@ watch(
         ? 'Consulta la foto guardada de la declaración: período, cuestionario y casilleros.'
         : 'Período fiscal, cuestionario, formulario y guardado del IVA.'"
     >
-      <template #actions>
+      <!-- Acciones bajo el encabezado: la barra queda fija y deja libre el
+           título en pantallas pequeñas. -->
+      <template #toolbar>
         <UButton
           color="neutral"
           variant="outline"
           size="sm"
           icon="i-lucide-arrow-left"
           label="Declaraciones"
-          class="h-8"
+          class="h-8 shrink-0"
           @click="backToList"
         />
         <UButton
@@ -646,7 +648,7 @@ watch(
           size="sm"
           icon="i-lucide-table-2"
           label="Formulario calculado"
-          class="h-8"
+          class="h-8 shrink-0"
           :to="{ name: 'form-104-data', query: { year: store.year, month: store.month, period_kind: store.periodKind } }"
         />
         <UButton
@@ -655,7 +657,7 @@ watch(
           size="sm"
           icon="i-lucide-pencil"
           label="Editar borrador"
-          class="h-8"
+          class="h-8 shrink-0"
           @click="switchToEdit"
         />
       </template>
@@ -858,8 +860,8 @@ watch(
               :key="question.key"
               class="rounded-md border border-default bg-elevated/60 px-3 py-2"
             >
-              <div class="flex flex-wrap items-start justify-between gap-2">
-                <div>
+              <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                <div class="min-w-0">
                   <p class="text-xs font-medium text-highlighted">
                     {{ question.position }}. {{ question.label }}
                   </p>
@@ -867,13 +869,16 @@ watch(
                     {{ question.help }}
                   </p>
                 </div>
-                <UBadge
-                  color="neutral"
-                  variant="subtle"
-                  size="sm"
-                >
-                  {{ question.answer === true ? 'Sí' : 'No' }} · calculada
-                </UBadge>
+                <div class="flex shrink-0 items-center justify-end gap-2 sm:w-56">
+                  <UBadge
+                    color="neutral"
+                    variant="subtle"
+                    size="sm"
+                    class="shrink-0"
+                  >
+                    {{ question.answer === true ? 'Sí' : 'No' }} · calculada
+                  </UBadge>
+                </div>
               </div>
             </article>
 
@@ -882,8 +887,8 @@ watch(
               :key="question.key"
               class="rounded-md border border-default bg-elevated/60 px-3 py-2"
             >
-              <div class="flex flex-wrap items-start justify-between gap-2">
-                <div>
+              <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                <div class="min-w-0">
                   <p class="text-xs font-medium text-highlighted">
                     {{ question.position }}. {{ question.label }}
                     <span
@@ -895,12 +900,13 @@ watch(
                     {{ question.help }}
                   </p>
                 </div>
-                <div class="flex flex-wrap items-center justify-end gap-2">
+                <div class="flex shrink-0 flex-wrap items-center justify-end gap-2 sm:w-56">
                   <UBadge
                     v-if="question.suggested"
                     color="info"
                     variant="subtle"
                     size="sm"
+                    class="shrink-0"
                   >
                     Sugerida: {{ question.suggestion ? 'Sí' : 'No' }}
                   </UBadge>
@@ -909,6 +915,7 @@ watch(
                     :disabled="readOnly"
                     color="primary"
                     size="md"
+                    class="shrink-0"
                     :label="answerLabel(question.key)"
                     @update:model-value="setAnswer(question.key, $event === true)"
                   />

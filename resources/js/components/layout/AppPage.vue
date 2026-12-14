@@ -29,7 +29,14 @@ const panelId = computed(() => String(route.name ?? 'page'));
         </template>
       </UDashboardNavbar>
 
-      <UDashboardToolbar v-if="$slots.toolbar || $slots['toolbar-right']">
+      <UDashboardToolbar
+        v-if="$slots.toolbar || $slots['toolbar-right']"
+        :ui="{
+          root: 'max-sm:flex-wrap max-sm:overflow-visible',
+          left: 'max-sm:w-full max-sm:flex-wrap',
+          right: 'max-sm:w-full max-sm:flex-wrap',
+        }"
+      >
         <template #left>
           <slot name="toolbar" />
         </template>

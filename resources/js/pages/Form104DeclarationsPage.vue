@@ -167,20 +167,22 @@ watch(
       title="Formulario 104"
       description="Declaraciones de IVA del contribuyente: período, estado, versión y total a pagar."
     >
-      <template #actions>
+      <!-- Acciones bajo el encabezado: la barra queda fija y deja libre el
+           título en pantallas pequeñas. -->
+      <template #toolbar>
         <UButton
           color="neutral"
           variant="outline"
           icon="i-lucide-table-2"
           label="Formulario calculado"
-          class="h-8"
+          class="h-8 shrink-0"
           :to="{ name: 'form-104-data' }"
         />
         <UButton
           color="primary"
           icon="i-lucide-plus"
           label="Nueva declaración"
-          class="h-8"
+          class="h-8 shrink-0"
           @click="createDeclaration"
         />
       </template>

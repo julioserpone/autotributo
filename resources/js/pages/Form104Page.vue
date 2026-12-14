@@ -352,14 +352,16 @@ onMounted(async () => {
     <AppPage
       title="Formulario 104"
     >
-      <template #actions>
+      <!-- Acciones bajo el encabezado: la barra queda fija y deja libre el
+           título en pantallas pequeñas. -->
+      <template #toolbar>
         <UButton
           color="neutral"
           variant="outline"
           size="sm"
           icon="i-lucide-list-checks"
           label="Declaraciones"
-          class="h-8"
+          class="h-8 shrink-0"
           :to="{ name: 'form-104' }"
         />
         <UButton
@@ -368,7 +370,7 @@ onMounted(async () => {
           size="sm"
           icon="i-lucide-save"
           :label="requiresReason ? 'Guardar nueva versión' : 'Guardar borrador'"
-          class="h-8"
+          class="h-8 shrink-0"
           :loading="store.saving"
           :disabled="!companyStore.hasCompany || !draft?.period.has_period || draft?.period.aggregation_status !== 'completed'"
           @click="saveDraft"
@@ -379,7 +381,7 @@ onMounted(async () => {
           size="sm"
           icon="i-lucide-refresh-cw"
           label="Recalcular"
-          class="h-8"
+          class="h-8 shrink-0"
           :loading="store.loading || store.recomputing"
           :disabled="!companyStore.hasCompany"
           @click="recompute"
@@ -390,7 +392,7 @@ onMounted(async () => {
           size="sm"
           icon="i-lucide-shield-alert"
           label="Hallazgos"
-          class="h-8"
+          class="h-8 shrink-0"
           :disabled="!companyStore.hasCompany"
           :to="{ name: 'fiscal-findings' }"
         />
