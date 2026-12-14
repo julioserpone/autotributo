@@ -9,6 +9,7 @@ use App\Domain\Fiscal\Models\FiscalPeriod;
 use App\Domain\Fiscal\Models\IvaDeclarationProfile;
 use App\Domain\Fiscal\Models\PeriodAggregate;
 use App\Domain\Fiscal\Models\TaxDeclaration;
+use App\Domain\FiscalDocuments\Models\FiscalDocument;
 use App\Domain\Sri\Enums\SriDocumentType;
 use App\Domain\Tenancy\Enums\MembershipRole;
 use App\Domain\Tenancy\Models\Tenant;
@@ -355,4 +356,85 @@ it('devuelve la foto guardada de una declaración y no cruza empresas', function
     $this->actingAs($this->owner)
         ->getJson('/api/v1/companies/'.$otherCompany->public_id.'/form-104/declarations')
         ->assertNotFound();
+});
+
+it('preselecciona comercio exterior, turismo y retenciones y permite corregirlas', function (): void {
+    wizardAggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'direction' => 'sales',
+        'document_type' => SriDocumentType::FiscalDocument->value,
+        'tax_code' => '2',
+        'sri_percentage_code' => '8',
+        'rate' => 8,
+        'base_cents' => 200_000,
+        'tax_cents' => 16_000,
+    ]);
+
+    wizardAggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'direction' => 'purchases',
+        'document_type' => SriDocumentType::Withholding->value,
+        'tax_code' => '721',
+        'sri_percentage_code' => '',
+        'rate' => 15,
+        'base_cents' => 100_000,
+        'tax_cents' => 0,
+        'retention_cents' => 15_000,
+    ]);
+
+    FiscalDocument::factory()->create([
+        'tenant_id' => $this->tenant->id,
+        'company_id' => $this->company->id,
+        'direction' => FiscalDocument::DIRECTION_ISSUED,
+        'issue_date' => '2026-09-10',
+        'issuer_ruc' => '1793212211001',
+        'receiver_ruc' => 'FOREIGN-001',
+    ]);
+
+    $response = $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104/profile?year=2026&month=9')
+        ->assertOk();
+
+    $questions = collect($response->json('data.questions'))->keyBy('key');
+
+    expect($questions['foreign_trade_or_fixed_assets']['answer'])->toBeTrue()
+        ->and($questions['foreign_trade_or_fixed_assets']['suggested'])->toBeTrue()
+        ->and($questions['foreign_trade_or_fixed_assets']['editable'])->toBeTrue()
+        ->and($questions['tourism']['answer'])->toBeTrue()
+        ->and($questions['tourism']['suggested'])->toBeTrue()
+        ->and($questions['tourism']['editable'])->toBeTrue()
+        ->and($questions['withholdings']['answer'])->toBeTrue()
+        ->and($questions['withholdings']['suggested'])->toBeTrue()
+        ->and($questions['withholdings']['editable'])->toBeTrue()
+        // Las derivadas siguen bloqueadas y sin marca de sugerencia.
+        ->and($questions['has_sales']['editable'])->toBeFalse()
+        ->and($questions['has_sales']['suggested'])->toBeFalse();
+
+    $this->actingAs($this->owner)
+        ->putJson('/api/v1/companies/'.$this->company->public_id.'/form-104/profile', [
+            'year' => 2026,
+            'month' => 9,
+            'answers' => [
+                'construction_materials' => false,
+                'foreign_trade_or_fixed_assets' => false,
+                'tourism' => false,
+                'withholdings' => false,
+            ],
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.profile.answers.foreign_trade_or_fixed_assets', false)
+        ->assertJsonPath('data.profile.answers.tourism', false)
+        ->assertJsonPath('data.profile.answers.withholdings', false);
+
+    // La corrección del contribuyente prevalece sobre la sugerencia.
+    $after = $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104/profile?year=2026&month=9')
+        ->assertOk();
+
+    $afterQuestions = collect($after->json('data.questions'))->keyBy('key');
+
+    expect($afterQuestions['foreign_trade_or_fixed_assets']['answer'])->toBeFalse()
+        ->and($afterQuestions['foreign_trade_or_fixed_assets']['suggestion'])->toBeTrue()
+        ->and($afterQuestions['tourism']['answer'])->toBeFalse()
+        ->and($afterQuestions['tourism']['suggestion'])->toBeTrue()
+        ->and($afterQuestions['withholdings']['answer'])->toBeFalse()
+        ->and($afterQuestions['withholdings']['suggestion'])->toBeTrue();
 });

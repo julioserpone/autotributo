@@ -21,6 +21,7 @@ import {
     form104Value,
     groupForm104Blocks,
     periodKindLabel,
+    startMonthForKind,
 } from '@/lib/form104';
 
 /**
@@ -299,10 +300,37 @@ function syncAnswers(): void {
     }
 
     for (const question of profile.value?.questions ?? []) {
-        if (typeof answers[question.key] !== 'boolean' && question.answer !== null) {
+        if (typeof answers[question.key] === 'boolean') {
+            continue;
+        }
+
+        if (question.answer !== null) {
             answers[question.key] = question.answer;
+
+            continue;
+        }
+
+        // `USwitch` no tiene estado indeterminado: la pregunta obligatoria
+        // parte en «No» y el contribuyente la activa si aplica.
+        if (question.mandatory) {
+            answers[question.key] = false;
         }
     }
+}
+
+/** Texto del switch: distingue una respuesta aún no elegida. */
+function answerLabel(key: string): string {
+    const value = answers[key];
+
+    if (value === true) {
+        return 'Sí';
+    }
+
+    if (value === false) {
+        return 'No';
+    }
+
+    return 'Sin responder';
 }
 
 function companyId(): string | null {
@@ -375,7 +403,12 @@ async function changeKind(kind: PeriodKind): Promise<void> {
         return;
     }
 
-    store.setPeriod(store.year, 1, kind);
+    // Al pasar a semestral se conserva el semestre que contiene el mes
+    // seleccionado (enero–junio o julio–diciembre), no siempre el primero.
+    // Así quien declara en noviembre ve el segundo semestre y sus retenciones.
+    const startMonth = startMonthForKind(kind, store.month);
+
+    store.setPeriod(store.year, startMonth, kind);
     periodError.value = '';
     step.value = 'period';
 
@@ -862,22 +895,22 @@ watch(
                     {{ question.help }}
                   </p>
                 </div>
-                <div class="flex items-center gap-1.5">
-                  <UButton
-                    size="xs"
+                <div class="flex flex-wrap items-center justify-end gap-2">
+                  <UBadge
+                    v-if="question.suggested"
+                    color="info"
+                    variant="subtle"
+                    size="sm"
+                  >
+                    Sugerida: {{ question.suggestion ? 'Sí' : 'No' }}
+                  </UBadge>
+                  <USwitch
+                    :model-value="answers[question.key] === true"
                     :disabled="readOnly"
-                    :color="answers[question.key] === true ? 'primary' : 'neutral'"
-                    :variant="answers[question.key] === true ? 'solid' : 'outline'"
-                    label="Sí"
-                    @click="setAnswer(question.key, true)"
-                  />
-                  <UButton
-                    size="xs"
-                    :disabled="readOnly"
-                    :color="answers[question.key] === false ? 'primary' : 'neutral'"
-                    :variant="answers[question.key] === false ? 'solid' : 'outline'"
-                    label="No"
-                    @click="setAnswer(question.key, false)"
+                    color="primary"
+                    size="md"
+                    :label="answerLabel(question.key)"
+                    @update:model-value="setAnswer(question.key, $event === true)"
                   />
                 </div>
               </div>

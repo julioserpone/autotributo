@@ -13,8 +13,11 @@ namespace App\Domain\Fiscal\Enums;
  * respuesta habilita u oculta bloques completos (turismo, comercio exterior,
  * materiales de construcción, retenciones e ISD de exportadores).
  *
- * La pregunta 10 es obligatoria en el portal: sin respuesta el SRI no deja
- * avanzar aunque las demás estén contestadas.
+ * Comercio exterior/activos fijos, turismo y retenciones se **preseleccionan**
+ * con la evidencia del período, pero el contribuyente puede corregirlas: son
+ * preguntas de criterio con sugerencia, no respuestas bloqueadas. La pregunta
+ * 10 es obligatoria en el portal: sin respuesta el SRI no deja avanzar aunque
+ * las demás estén contestadas.
  */
 enum IvaQuestion: string
 {
@@ -66,14 +69,14 @@ enum IvaQuestion: string
     {
         return match ($this) {
             self::RequiresValues => 'El SRI la deduce del período: si hay ventas o compras, la declaración lleva valores.',
-            self::ForeignTradeOrFixedAssets => 'Habilita importaciones, exportaciones y el bloque de activos fijos (402/412/422, 501/511/521 y 504–506).',
+            self::ForeignTradeOrFixedAssets => 'Se preselecciona si detecta contrapartes del exterior; también habilita activos fijos (402/412/422, 501/511/521 y 504–506). Puedes corregirla.',
             self::CreditNotes => 'Habilita los ajustes netos por notas de crédito y débito (411/412/423, 435, 441, 526, 532/542/550).',
-            self::Tourism => 'Habilita el bloque de tarifa variable de IVA para actividades turísticas (203, 410, 420, 430) y la tarifa variable en compras.',
+            self::Tourism => 'Se preselecciona si hay comprobantes con tarifa 8 %; habilita el bloque turístico (203, 410, 420, 430) y la tarifa variable en compras. Puedes corregirla.',
             self::HasSales => 'El SRI la deduce del período: si hay comprobantes de venta, se contesta «Sí».',
             self::ZeroRateSales => 'El SRI la deduce de las ventas con tarifa 0 %, no objeto o exentas.',
             self::TaxedSales => 'El SRI la deduce de las ventas con tarifa distinta de 0 %.',
             self::HasPurchases => 'El SRI la deduce del período: si hay comprobantes de compra, se contesta «Sí».',
-            self::Withholdings => 'Habilita el bloque de agente de retención de IVA (721–731, 799–802).',
+            self::Withholdings => 'Se preselecciona si hay comprobantes de retención emitidos en el período; habilita el bloque de agente de retención de IVA (721–731, 799–802). Puedes corregirla.',
             self::ConstructionMaterials => 'Habilita el bloque del 5 % de materiales de construcción (425/435/445 y 540/550/560).',
         };
     }
@@ -96,6 +99,23 @@ enum IvaQuestion: string
     public function isMandatory(): bool
     {
         return $this === self::ConstructionMaterials;
+    }
+
+    /**
+     * El sistema propone una respuesta a partir de los comprobantes, pero el
+     * contribuyente puede cambiarla (a diferencia de `isDerived()`).
+     *
+     * - Comercio exterior / activos fijos: contrapartes extranjeras.
+     * - Turismo: operaciones con tarifa 8 %.
+     * - Retenciones: comprobantes de retención emitidos en el período.
+     */
+    public function isSuggested(): bool
+    {
+        return in_array($this, [
+            self::ForeignTradeOrFixedAssets,
+            self::Tourism,
+            self::Withholdings,
+        ], true);
     }
 
     /**

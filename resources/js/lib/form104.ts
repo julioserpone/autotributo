@@ -151,6 +151,25 @@ export function periodKindOptions(kind: PeriodKind, year: number): Form104Period
     });
 }
 
+/**
+ * Mes de inicio del período para una periodicidad.
+ *
+ * Al cambiar a semestral se conserva el semestre que contiene el mes
+ * seleccionado (enero–junio o julio–diciembre); anual siempre empieza en
+ * enero. Así noviembre cae en el segundo semestre y no en el primero.
+ */
+export function startMonthForKind(kind: PeriodKind, month: number): number {
+    if (kind === 'semestral') {
+        return month <= 6 ? 1 : 7;
+    }
+
+    if (kind === 'annual') {
+        return 1;
+    }
+
+    return month;
+}
+
 /** Casilleros visibles de un acordeón, agrupados por bloque y columna. */
 export function groupForm104Blocks(
     group: Form104OfficialGroup,

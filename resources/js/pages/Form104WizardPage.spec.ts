@@ -155,6 +155,8 @@ function draft(overrides: Record<string, unknown> = {}) {
           help: "Se deduce del período.",
           position: 1,
           derived: true,
+          suggested: false,
+          suggestion: null,
           mandatory: false,
           editable: false,
           answer: true,
@@ -166,6 +168,8 @@ function draft(overrides: Record<string, unknown> = {}) {
           help: "Habilita la tarifa variable.",
           position: 4,
           derived: false,
+          suggested: true,
+          suggestion: false,
           mandatory: false,
           editable: true,
           answer: false,
@@ -177,6 +181,8 @@ function draft(overrides: Record<string, unknown> = {}) {
           help: "Habilita el bloque del 5 %.",
           position: 10,
           derived: false,
+          suggested: false,
+          suggestion: null,
           mandatory: true,
           editable: true,
           answer: null,
@@ -371,20 +377,19 @@ describe("Form104WizardPage", () => {
     await buttonWithText(wrapper, "Continuar").trigger("click");
     await flushPromises();
 
-    // Paso 2: las preguntas derivadas no se editan y la obligatoria exige respuesta.
+    // Paso 2: las preguntas derivadas no se editan; las de criterio usan switch.
     expect(wrapper.text()).toContain("¿Requiere informar valores?");
     expect(wrapper.text()).toContain("calculada");
     expect(wrapper.text()).toContain("¿Opera con materiales de construcción?");
-    expect(wrapper.text()).toContain(
-      "Responde las preguntas obligatorias (marcadas con *) para continuar.",
-    );
+    expect(wrapper.text()).toContain("Sugerida: No");
 
-    const saveAnswers = buttonWithText(wrapper, "Guardar respuestas y continuar");
-    expect(saveAnswers.attributes("disabled")).toBeDefined();
+    const switches = wrapper.findAll('[role="switch"]');
+    expect(switches).toHaveLength(2);
     expect(saveProfile).not.toHaveBeenCalled();
 
-    const yesButtons = wrapper.findAll("button").filter((button) => button.text() === "Sí");
-    await yesButtons[yesButtons.length - 1]!.trigger("click");
+    // La pregunta obligatoria parte en «No» y se activa con el switch.
+    await switches[1]!.trigger("click");
+    await flushPromises();
     await buttonWithText(wrapper, "Guardar respuestas y continuar").trigger("click");
     await flushPromises();
 
@@ -463,5 +468,6 @@ describe("Form104WizardPage", () => {
     expect(wrapper.text()).not.toContain("Esta declaración ya está cerrada");
     expect(buttonWithText(wrapper, "Continuar").attributes("disabled")).toBeUndefined();
   });
+
 
 });

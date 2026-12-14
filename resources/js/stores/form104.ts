@@ -80,6 +80,8 @@ export interface Form104ProfileQuestion {
     help: string;
     position: number;
     derived: boolean;
+    suggested: boolean;
+    suggestion: boolean | null;
     mandatory: boolean;
     editable: boolean;
     answer: boolean | null;

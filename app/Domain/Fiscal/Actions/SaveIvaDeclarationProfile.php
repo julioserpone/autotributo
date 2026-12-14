@@ -20,7 +20,9 @@ use InvalidArgumentException;
  *
  * Las respuestas derivadas se recalculan y se persisten con el perfil: así la
  * declaración conserva la foto del perfil con el que se generó. Las preguntas
- * de criterio se guardan tal como las confirmó el contador. Si ya existe una
+ * de criterio se guardan tal como las confirmó el contador; las que tienen
+ * sugerencia (comercio exterior, turismo y retenciones) parten de la evidencia
+ * del período pero aceptan la corrección del usuario. Si ya existe una
  * declaración aprobada o presentada para el período, el perfil queda bloqueado
  * y el cambio exige una versión nueva.
  */
@@ -53,6 +55,12 @@ final readonly class SaveIvaDeclarationProfile
             // Las derivadas no se confían al cliente: se recalculan.
             if ($question->isDerived()) {
                 $value = $resolved['answers'][$question->value] ?? false;
+            }
+
+            // Una pregunta con sugerencia conserva la sugerencia si el cliente
+            // no envía un valor explícito (la UI normalmente envía todos).
+            if ($question->isSuggested() && ! is_bool($value)) {
+                $value = $resolved['answers'][$question->value] ?? $question->defaultAnswer();
             }
 
             if ($question->isMandatory() && ! is_bool($value)) {

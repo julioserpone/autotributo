@@ -10,13 +10,18 @@ use App\Domain\Fiscal\Enums\PeriodKind;
 use App\Domain\Fiscal\Models\FiscalPeriod;
 use App\Domain\Fiscal\Models\IvaDeclarationProfile;
 use App\Domain\Fiscal\Models\PeriodAggregate;
+use App\Domain\FiscalDocuments\Models\FiscalDocument;
+use App\Domain\Sri\Enums\SriDocumentType;
+use Illuminate\Support\Collection;
 
 /**
  * Resuelve el cuestionario del paso 2 del 104 (F5-09b).
  *
  * Las preguntas derivadas (ventas, compras, ventas gravadas, ventas 0 % y
  * necesidad de informar valores) se calculan de los agregados del período y
- * no se pueden editar: el SRI las bloquea por la misma razón. Las preguntas de
+ * no se pueden editar: el SRI las bloquea por la misma razón. Comercio
+ * exterior/activos fijos, turismo y retenciones se **sugieren** desde los
+ * comprobantes, pero el contribuyente puede cambiarlas. Las demás preguntas de
  * criterio se leen del perfil guardado y, si no existe, toman el valor por
  * defecto del portal (`No`, salvo la 10 que nace sin responder).
  *
@@ -43,7 +48,20 @@ final readonly class ResolveIvaDeclarationProfile
             ? $stored->answers
             : [];
 
-        $derived = $this->derivedAnswers($company, $year, $startMonth, $kind);
+        $period = FiscalPeriod::query()
+            ->where('company_id', $company->id)
+            ->where('year', $year)
+            ->where('month', $startMonth)
+            ->where('period_kind', $kind->value)
+            ->first();
+
+        /** @var Collection<int, PeriodAggregate> $aggregates */
+        $aggregates = $period instanceof FiscalPeriod
+            ? PeriodAggregate::query()->where('fiscal_period_id', $period->id)->get()
+            : collect();
+
+        $derived = $this->derivedAnswers($aggregates);
+        $suggested = $this->suggestedAnswers($company, $period, $aggregates);
 
         $answers = [];
         $questions = [];
@@ -51,10 +69,19 @@ final readonly class ResolveIvaDeclarationProfile
 
         foreach (IvaQuestion::ordered() as $question) {
             $isDerived = $question->isDerived();
+            $isSuggested = $question->isSuggested();
+            $suggestion = $isSuggested ? ($suggested[$question->value] ?? false) : null;
 
-            $answer = $isDerived
-                ? ($derived[$question->value] ?? false)
-                : $this->storedAnswer($storedAnswers, $question);
+            if ($isDerived) {
+                $answer = $derived[$question->value] ?? false;
+            } elseif ($isSuggested) {
+                // La sugerencia es el valor inicial; una respuesta guardada
+                // (confirmada por el contribuyente) siempre manda.
+                $answer = $this->storedAnswer($storedAnswers, $question) ?? $suggestion;
+            } else {
+                $answer = $this->storedAnswer($storedAnswers, $question)
+                    ?? $question->defaultAnswer();
+            }
 
             $answered = is_bool($answer);
 
@@ -72,6 +99,8 @@ final readonly class ResolveIvaDeclarationProfile
                 'help' => $question->help(),
                 'position' => $question->position(),
                 'derived' => $isDerived,
+                'suggested' => $isSuggested,
+                'suggestion' => $suggestion,
                 'mandatory' => $question->isMandatory(),
                 'editable' => ! $isDerived,
                 'answer' => $answer,
@@ -127,21 +156,13 @@ final readonly class ResolveIvaDeclarationProfile
     }
 
     /**
+     * Respuestas bloqueadas: se calculan de los agregados del período.
+     *
+     * @param  Collection<int, PeriodAggregate>  $aggregates
      * @return array<string, bool>
      */
-    private function derivedAnswers(Company $company, int $year, int $month, PeriodKind $kind): array
+    private function derivedAnswers(Collection $aggregates): array
     {
-        $period = FiscalPeriod::query()
-            ->where('company_id', $company->id)
-            ->where('year', $year)
-            ->where('month', $month)
-            ->where('period_kind', $kind->value)
-            ->first();
-
-        $aggregates = $period instanceof FiscalPeriod
-            ? PeriodAggregate::query()->where('fiscal_period_id', $period->id)->get()
-            : collect();
-
         $sales = $aggregates->filter(
             static fn (PeriodAggregate $row): bool => (string) $row->direction === 'sales',
         );
@@ -166,16 +187,70 @@ final readonly class ResolveIvaDeclarationProfile
     }
 
     /**
+     * Respuestas sugeridas por los comprobantes del período.
+     *
+     * No bloquean: el contribuyente puede cambiarlas y su respuesta guardada
+     * prevalece sobre la sugerencia.
+     *
+     * @param  Collection<int, PeriodAggregate>  $aggregates
+     * @return array<string, bool>
+     */
+    private function suggestedAnswers(
+        Company $company,
+        ?FiscalPeriod $period,
+        Collection $aggregates,
+    ): array {
+        // Tarifa reducida de turismo (8 %): comprobantes de venta o compra.
+        $tourism = $aggregates->contains(
+            static fn (PeriodAggregate $row): bool => abs((float) $row->rate - 8.0) < 0.0001
+                || (string) $row->sri_percentage_code === '8',
+        );
+
+        // Retenciones practicadas: comprobante de retención emitido por la
+        // empresa (dirección `purchases` en la lectura tributaria) con monto.
+        $withholdings = $aggregates->contains(
+            static fn (PeriodAggregate $row): bool => (string) $row->document_type === SriDocumentType::Withholding->value
+                && (string) $row->direction === 'purchases'
+                && (int) $row->retention_cents > 0,
+        );
+
+        $foreignTrade = $period instanceof FiscalPeriod
+            && $this->hasForeignCounterparty($company, $period);
+
+        return [
+            IvaQuestion::ForeignTradeOrFixedAssets->value => $foreignTrade,
+            IvaQuestion::Tourism->value => $tourism,
+            IvaQuestion::Withholdings->value => $withholdings,
+        ];
+    }
+
+    /**
+     * Señal de comercio exterior: contraparte con identificación que no es un
+     * RUC ecuatoriano de 13 dígitos en un comprobante del período. Los activos
+     * fijos no se deducen del XML y requieren confirmación del contribuyente.
+     */
+    private function hasForeignCounterparty(Company $company, FiscalPeriod $period): bool
+    {
+        return FiscalDocument::query()
+            ->where('company_id', $company->id)
+            ->whereBetween('issue_date', [
+                $period->startsAt()->toDateString(),
+                $period->endsAt()->toDateString(),
+            ])
+            ->where(static function ($query): void {
+                $query->whereRaw("issuer_ruc !~ '^[0-9]{13}$'")
+                    ->orWhereRaw("receiver_ruc !~ '^[0-9]{13}$'");
+            })
+            ->exists();
+    }
+
+    /**
      * @param  array<string, mixed>  $answers
      */
     private function storedAnswer(array $answers, IvaQuestion $question): ?bool
     {
         $value = $answers[$question->value] ?? null;
 
-        if (is_bool($value)) {
-            return $value;
-        }
-
-        return $question->defaultAnswer();
+        return is_bool($value) ? $value : null;
     }
 }
