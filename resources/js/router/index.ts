@@ -15,6 +15,8 @@ const FiscalDocumentInboxPage = () => import('@/pages/FiscalDocumentInboxPage.vu
 const FiscalFindingsPage = () => import('@/pages/FiscalFindingsPage.vue');
 const FiscalSignoffsPage = () => import('@/pages/FiscalSignoffsPage.vue');
 const PercentageTablesPage = () => import('@/pages/PercentageTablesPage.vue');
+const Form104DeclarationsPage = () => import('@/pages/Form104DeclarationsPage.vue');
+const Form104WizardPage = () => import('@/pages/Form104WizardPage.vue');
 const Form104Page = () => import('@/pages/Form104Page.vue');
 const Form103Page = () => import('@/pages/Form103Page.vue');
 const Form102Page = () => import('@/pages/Form102Page.vue');
@@ -113,10 +115,34 @@ const router = createRouter({
             meta: { title: 'Revisión de clasificación', requiresCompany: true },
         },
         {
+            // Entrada del 104: declaraciones previas con filtros. Desde aquí se
+            // crea una nueva o se abre un borrador para editarlo.
             path: '/declarations/104',
             name: 'form-104',
-            component: Form104Page,
+            component: Form104DeclarationsPage,
             meta: { title: 'Formulario 104', requiresCompany: true },
+        },
+        {
+            path: '/declarations/104/nueva',
+            name: 'form-104-new',
+            component: Form104WizardPage,
+            meta: { title: 'Nueva declaración 104', requiresCompany: true },
+        },
+        {
+            // Consulta o edición de una declaración guardada. El query `mode`
+            // decide si se abre la foto persistida o el borrador editable.
+            path: '/declarations/104/declaracion/:declarationId',
+            name: 'form-104-declaration',
+            component: Form104WizardPage,
+            meta: { title: 'Declaración 104', requiresCompany: true },
+        },
+        {
+            // Vista plana con todos los casilleros del formulario calculado.
+            // El asistente la enlaza como «Formulario calculado».
+            path: '/declarations/104/datos',
+            name: 'form-104-data',
+            component: Form104Page,
+            meta: { title: 'Formulario 104 · datos', requiresCompany: true },
         },
         {
             path: '/declarations/103',

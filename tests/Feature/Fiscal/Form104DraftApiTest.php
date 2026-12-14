@@ -340,7 +340,9 @@ it('usa los casilleros del catálogo vigentes en el último día del período', 
     // en form_lines) que el formulario vigente incluye en el factor 563.
     // F5-09a añade 23 casilleros oficiales más (203, 410, 424, 430, 434, 442,
     // 443, 453, 486, 487, 527, 530, 533, 534, 565, 622-625, 700-702 y 802).
-    expect($response->json('data.lines'))->toHaveCount(141);
+    // F5-09b suma los informativos del portal: 444, 454 y los contadores
+    // 111, 113, 115, 117 y 119.
+    expect($response->json('data.lines'))->toHaveCount(148);
 });
 
 it('separa el 5 % en 425/445 y 540/560 según el ruleset del período', function (): void {

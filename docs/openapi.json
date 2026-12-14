@@ -7107,6 +7107,15 @@
                                                         "month": {
                                                             "type": "integer"
                                                         },
+                                                        "period_kind": {
+                                                            "type": "string"
+                                                        },
+                                                        "period_label": {
+                                                            "type": "string"
+                                                        },
+                                                        "period_number": {
+                                                            "type": "integer"
+                                                        },
                                                         "from": {
                                                             "type": "string"
                                                         },
@@ -7161,6 +7170,9 @@
                                                         "resolution",
                                                         "year",
                                                         "month",
+                                                        "period_kind",
+                                                        "period_label",
+                                                        "period_number",
                                                         "from",
                                                         "to",
                                                         "ruleset",
@@ -7303,6 +7315,10 @@
                                                         ]
                                                     }
                                                 },
+                                                "profile": {
+                                                    "type": "object",
+                                                    "additionalProperties": {}
+                                                },
                                                 "official_form": {
                                                     "type": "object",
                                                     "properties": {
@@ -7311,6 +7327,13 @@
                                                         },
                                                         "resolution": {
                                                             "type": "string"
+                                                        },
+                                                        "groups": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "additionalProperties": {}
+                                                            }
                                                         },
                                                         "sections": {
                                                             "type": "array",
@@ -7334,6 +7357,7 @@
                                                     "required": [
                                                         "form_code",
                                                         "resolution",
+                                                        "groups",
                                                         "sections"
                                                     ]
                                                 }
@@ -7346,6 +7370,7 @@
                                                 "proportionality",
                                                 "previous_periods",
                                                 "findings",
+                                                "profile",
                                                 "official_form"
                                             ]
                                         }
@@ -7412,6 +7437,15 @@
                                                         "month": {
                                                             "type": "integer"
                                                         },
+                                                        "period_kind": {
+                                                            "type": "string"
+                                                        },
+                                                        "period_label": {
+                                                            "type": "string"
+                                                        },
+                                                        "period_number": {
+                                                            "type": "integer"
+                                                        },
                                                         "from": {
                                                             "type": "string"
                                                         },
@@ -7466,6 +7500,9 @@
                                                         "resolution",
                                                         "year",
                                                         "month",
+                                                        "period_kind",
+                                                        "period_label",
+                                                        "period_number",
                                                         "from",
                                                         "to",
                                                         "ruleset",
@@ -7608,6 +7645,10 @@
                                                         ]
                                                     }
                                                 },
+                                                "profile": {
+                                                    "type": "object",
+                                                    "additionalProperties": {}
+                                                },
                                                 "official_form": {
                                                     "type": "object",
                                                     "properties": {
@@ -7616,6 +7657,13 @@
                                                         },
                                                         "resolution": {
                                                             "type": "string"
+                                                        },
+                                                        "groups": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "additionalProperties": {}
+                                                            }
                                                         },
                                                         "sections": {
                                                             "type": "array",
@@ -7639,6 +7687,7 @@
                                                     "required": [
                                                         "form_code",
                                                         "resolution",
+                                                        "groups",
                                                         "sections"
                                                     ]
                                                 }
@@ -7651,6 +7700,7 @@
                                                 "proportionality",
                                                 "previous_periods",
                                                 "findings",
+                                                "profile",
                                                 "official_form"
                                             ]
                                         }
@@ -7720,6 +7770,17 @@
                                                 },
                                                 "month": {
                                                     "type": "integer"
+                                                },
+                                                "period_kind": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "monthly",
+                                                        "semestral",
+                                                        "annual"
+                                                    ]
+                                                },
+                                                "period_label": {
+                                                    "type": "string"
                                                 },
                                                 "version": {
                                                     "type": "integer"
@@ -7859,6 +7920,8 @@
                                                 "form_code",
                                                 "year",
                                                 "month",
+                                                "period_kind",
+                                                "period_label",
                                                 "version",
                                                 "status",
                                                 "status_label",
@@ -7991,6 +8054,15 @@
                                                                 "month": {
                                                                     "type": "integer"
                                                                 },
+                                                                "period_kind": {
+                                                                    "type": "string"
+                                                                },
+                                                                "period_label": {
+                                                                    "type": "string"
+                                                                },
+                                                                "period_number": {
+                                                                    "type": "integer"
+                                                                },
                                                                 "from": {
                                                                     "type": "string"
                                                                 },
@@ -8045,6 +8117,9 @@
                                                                 "resolution",
                                                                 "year",
                                                                 "month",
+                                                                "period_kind",
+                                                                "period_label",
+                                                                "period_number",
                                                                 "from",
                                                                 "to",
                                                                 "ruleset",
@@ -8187,6 +8262,10 @@
                                                                 ]
                                                             }
                                                         },
+                                                        "profile": {
+                                                            "type": "object",
+                                                            "additionalProperties": {}
+                                                        },
                                                         "official_form": {
                                                             "type": "object",
                                                             "properties": {
@@ -8195,6 +8274,13 @@
                                                                 },
                                                                 "resolution": {
                                                                     "type": "string"
+                                                                },
+                                                                "groups": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "additionalProperties": {}
+                                                                    }
                                                                 },
                                                                 "sections": {
                                                                     "type": "array",
@@ -8218,6 +8304,7 @@
                                                             "required": [
                                                                 "form_code",
                                                                 "resolution",
+                                                                "groups",
                                                                 "sections"
                                                             ]
                                                         }
@@ -8230,6 +8317,7 @@
                                                         "proportionality",
                                                         "previous_periods",
                                                         "findings",
+                                                        "profile",
                                                         "official_form"
                                                     ]
                                                 }
@@ -8303,6 +8391,22 @@
                             "minimum": 1,
                             "maximum": 12
                         }
+                    },
+                    {
+                        "name": "period_kind",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "monthly",
+                                "semestral",
+                                "annual",
+                                null
+                            ]
+                        }
                     }
                 ],
                 "responses": {
@@ -8350,6 +8454,15 @@
                                                                     "type": "integer"
                                                                 },
                                                                 "month": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "period_kind": {
+                                                                    "type": "string"
+                                                                },
+                                                                "period_label": {
+                                                                    "type": "string"
+                                                                },
+                                                                "period_number": {
                                                                     "type": "integer"
                                                                 },
                                                                 "from": {
@@ -8406,6 +8519,9 @@
                                                                 "resolution",
                                                                 "year",
                                                                 "month",
+                                                                "period_kind",
+                                                                "period_label",
+                                                                "period_number",
                                                                 "from",
                                                                 "to",
                                                                 "ruleset",
@@ -8548,6 +8664,10 @@
                                                                 ]
                                                             }
                                                         },
+                                                        "profile": {
+                                                            "type": "object",
+                                                            "additionalProperties": {}
+                                                        },
                                                         "official_form": {
                                                             "type": "object",
                                                             "properties": {
@@ -8556,6 +8676,13 @@
                                                                 },
                                                                 "resolution": {
                                                                     "type": "string"
+                                                                },
+                                                                "groups": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "additionalProperties": {}
+                                                                    }
                                                                 },
                                                                 "sections": {
                                                                     "type": "array",
@@ -8579,6 +8706,7 @@
                                                             "required": [
                                                                 "form_code",
                                                                 "resolution",
+                                                                "groups",
                                                                 "sections"
                                                             ]
                                                         }
@@ -8591,6 +8719,7 @@
                                                         "proportionality",
                                                         "previous_periods",
                                                         "findings",
+                                                        "profile",
                                                         "official_form"
                                                     ]
                                                 }
@@ -8622,10 +8751,11 @@
                 }
             }
         },
-        "/v1/companies/{company}/form-104/declaration": {
+        "/v1/companies/{company}/form-104/declarations": {
             "get": {
-                "operationId": "v1.companies.form-104.declaration",
-                "summary": "\u00daltima declaraci\u00f3n persistida del per\u00edodo (o `null` si no existe)",
+                "operationId": "v1.companies.form-104.declarations.index",
+                "description": "Alimenta la tabla de entrada del formulario: per\u00edodo, tipo, versi\u00f3n,\nestado y total a pagar. Los filtros son opcionales y se combinan; la\nrespuesta se pagina para no traer el hist\u00f3rico completo del estudio.",
+                "summary": "Declaraciones previas del 104 (F5-09b)",
                 "tags": [
                     "Form104"
                 ],
@@ -8652,7 +8782,59 @@
                         }
                     },
                     {
-                        "name": "month",
+                        "name": "period_kind",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "monthly",
+                                "semestral",
+                                "annual",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/components/schemas/DeclarationStatus"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 80
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
                         "in": "query",
                         "schema": {
                             "type": [
@@ -8660,7 +8842,7 @@
                                 "null"
                             ],
                             "minimum": 1,
-                            "maximum": 12
+                            "maximum": 50
                         }
                     }
                 ],
@@ -8673,10 +8855,210 @@
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "type": [
-                                                "object",
-                                                "null"
-                                            ],
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "year": {
+                                                        "type": "integer"
+                                                    },
+                                                    "month": {
+                                                        "type": "integer"
+                                                    },
+                                                    "period_kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "monthly",
+                                                            "semestral",
+                                                            "annual"
+                                                        ]
+                                                    },
+                                                    "period_label": {
+                                                        "type": "string"
+                                                    },
+                                                    "version": {
+                                                        "type": "integer"
+                                                    },
+                                                    "status": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "draft",
+                                                            "in_review",
+                                                            "approved",
+                                                            "filed",
+                                                            "superseded"
+                                                        ]
+                                                    },
+                                                    "status_label": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "Borrador",
+                                                            "En revisi\u00f3n",
+                                                            "Aprobada",
+                                                            "Presentada",
+                                                            "Reemplazada"
+                                                        ]
+                                                    },
+                                                    "editable": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "tax_caused_cents": {
+                                                        "type": [
+                                                            "integer",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "total_cents": {
+                                                        "type": [
+                                                            "integer",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "checksum": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "created_at": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "updated_at": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "approved_at": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "filed_at": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "filed_reference": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "year",
+                                                    "month",
+                                                    "period_kind",
+                                                    "period_label",
+                                                    "version",
+                                                    "status",
+                                                    "status_label",
+                                                    "editable",
+                                                    "tax_caused_cents",
+                                                    "total_cents",
+                                                    "checksum",
+                                                    "created_at",
+                                                    "updated_at",
+                                                    "approved_at",
+                                                    "filed_at",
+                                                    "filed_reference"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer"
+                                                },
+                                                "last_page": {
+                                                    "type": "integer"
+                                                },
+                                                "per_page": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "last_page",
+                                                "per_page",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/companies/{company}/form-104/declarations/{declaration}": {
+            "get": {
+                "operationId": "v1.companies.form-104.declarations.show",
+                "summary": "Detalle de una declaraci\u00f3n concreta, con la foto del formulario que se\nguard\u00f3. La tabla la usa para \u00abVer\u00bb sin recalcular el per\u00edodo",
+                "tags": [
+                    "Form104"
+                ],
+                "parameters": [
+                    {
+                        "name": "company",
+                        "in": "path",
+                        "required": true,
+                        "description": "The company public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "declaration",
+                        "in": "path",
+                        "required": true,
+                        "description": "The declaration ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
                                             "properties": {
                                                 "id": {
                                                     "type": "integer"
@@ -8689,6 +9071,17 @@
                                                 },
                                                 "month": {
                                                     "type": "integer"
+                                                },
+                                                "period_kind": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "monthly",
+                                                        "semestral",
+                                                        "annual"
+                                                    ]
+                                                },
+                                                "period_label": {
+                                                    "type": "string"
                                                 },
                                                 "version": {
                                                     "type": "integer"
@@ -8828,6 +9221,278 @@
                                                 "form_code",
                                                 "year",
                                                 "month",
+                                                "period_kind",
+                                                "period_label",
+                                                "version",
+                                                "status",
+                                                "status_label",
+                                                "checksum",
+                                                "supersedes_id",
+                                                "approved_at",
+                                                "filed_at",
+                                                "filed_reference",
+                                                "locked_at",
+                                                "created_at",
+                                                "updated_at",
+                                                "history",
+                                                "payload"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/companies/{company}/form-104/declaration": {
+            "get": {
+                "operationId": "v1.companies.form-104.declaration",
+                "summary": "\u00daltima declaraci\u00f3n persistida del per\u00edodo (o `null` si no existe)",
+                "tags": [
+                    "Form104"
+                ],
+                "parameters": [
+                    {
+                        "name": "company",
+                        "in": "path",
+                        "required": true,
+                        "description": "The company public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "year",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 2000,
+                            "maximum": 2100
+                        }
+                    },
+                    {
+                        "name": "month",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 12
+                        }
+                    },
+                    {
+                        "name": "period_kind",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "monthly",
+                                "semestral",
+                                "annual",
+                                null
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": [
+                                                "object",
+                                                "null"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "form_code": {
+                                                    "type": "string"
+                                                },
+                                                "year": {
+                                                    "type": "integer"
+                                                },
+                                                "month": {
+                                                    "type": "integer"
+                                                },
+                                                "period_kind": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "monthly",
+                                                        "semestral",
+                                                        "annual"
+                                                    ]
+                                                },
+                                                "period_label": {
+                                                    "type": "string"
+                                                },
+                                                "version": {
+                                                    "type": "integer"
+                                                },
+                                                "status": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "draft",
+                                                        "in_review",
+                                                        "approved",
+                                                        "filed",
+                                                        "superseded"
+                                                    ]
+                                                },
+                                                "status_label": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "Borrador",
+                                                        "En revisi\u00f3n",
+                                                        "Aprobada",
+                                                        "Presentada",
+                                                        "Reemplazada"
+                                                    ]
+                                                },
+                                                "checksum": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "supersedes_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "approved_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "filed_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "filed_reference": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "locked_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "created_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "updated_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "history": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "from_status": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ],
+                                                                "enum": [
+                                                                    "draft",
+                                                                    "in_review",
+                                                                    "approved",
+                                                                    "filed",
+                                                                    "superseded",
+                                                                    null
+                                                                ]
+                                                            },
+                                                            "to_status": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "draft",
+                                                                    "in_review",
+                                                                    "approved",
+                                                                    "filed",
+                                                                    "superseded"
+                                                                ]
+                                                            },
+                                                            "reason": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "user_name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "created_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "from_status",
+                                                            "to_status",
+                                                            "reason",
+                                                            "user_name",
+                                                            "created_at"
+                                                        ]
+                                                    }
+                                                },
+                                                "payload": {
+                                                    "type": "object",
+                                                    "additionalProperties": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "form_code",
+                                                "year",
+                                                "month",
+                                                "period_kind",
+                                                "period_label",
                                                 "version",
                                                 "status",
                                                 "status_label",
@@ -8866,10 +9531,10 @@
                 }
             }
         },
-        "/v1/companies/{company}/form-104/{declaration}/submit": {
-            "post": {
-                "operationId": "v1.companies.form-104.submit",
-                "summary": "Env\u00eda el borrador a revisi\u00f3n",
+        "/v1/companies/{company}/form-104/profile": {
+            "get": {
+                "operationId": "v1.companies.form-104.profile",
+                "summary": "Cuestionario del paso 2 del 104 para el per\u00edodo (F5-09b)",
                 "tags": [
                     "Form104"
                 ],
@@ -8882,22 +9547,542 @@
                         "schema": {
                             "type": "string"
                         }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "period_kind": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "monthly",
+                                                        "semestral",
+                                                        "annual"
+                                                    ]
+                                                },
+                                                "period_label": {
+                                                    "type": "string"
+                                                },
+                                                "year": {
+                                                    "type": "integer"
+                                                },
+                                                "month": {
+                                                    "type": "integer"
+                                                },
+                                                "source": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "confirmed",
+                                                        "derived"
+                                                    ]
+                                                },
+                                                "confirmed": {
+                                                    "type": "boolean"
+                                                },
+                                                "confirmed_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "confirmed_by": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "requires_answers": {
+                                                    "type": "boolean"
+                                                },
+                                                "answers": {
+                                                    "type": "string"
+                                                },
+                                                "questions": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "key": {
+                                                                "type": "string"
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "help": {
+                                                                "type": "string"
+                                                            },
+                                                            "position": {
+                                                                "type": "string"
+                                                            },
+                                                            "derived": {
+                                                                "type": "string"
+                                                            },
+                                                            "mandatory": {
+                                                                "type": "string"
+                                                            },
+                                                            "editable": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "answer": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null",
+                                                                    "boolean"
+                                                                ]
+                                                            },
+                                                            "answered": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "key",
+                                                            "label",
+                                                            "help",
+                                                            "position",
+                                                            "derived",
+                                                            "mandatory",
+                                                            "editable",
+                                                            "answer",
+                                                            "answered"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "period_kind",
+                                                "period_label",
+                                                "year",
+                                                "month",
+                                                "source",
+                                                "confirmed",
+                                                "confirmed_at",
+                                                "confirmed_by",
+                                                "requires_answers",
+                                                "answers",
+                                                "questions"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
                     },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "put": {
+                "operationId": "v1.companies.form-104.profile.save",
+                "summary": "Confirma el cuestionario del paso 2 y devuelve el borrador recalculado",
+                "tags": [
+                    "Form104"
+                ],
+                "parameters": [
                     {
-                        "name": "declaration",
+                        "name": "company",
                         "in": "path",
                         "required": true,
-                        "description": "The declaration ID",
+                        "description": "The company public id",
                         "schema": {
-                            "type": "integer"
+                            "type": "string"
                         }
                     }
                 ],
                 "requestBody": {
+                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/DeclarationTransitionRequest"
+                                "$ref": "#/components/schemas/SaveIvaDeclarationProfileRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "company": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "public_id": {
+                                                                    "type": "string"
+                                                                },
+                                                                "legal_name": {
+                                                                    "type": "string"
+                                                                },
+                                                                "ruc": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "public_id",
+                                                                "legal_name",
+                                                                "ruc"
+                                                            ]
+                                                        },
+                                                        "period": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "form_code": {
+                                                                    "type": "string"
+                                                                },
+                                                                "resolution": {
+                                                                    "type": "string"
+                                                                },
+                                                                "year": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "month": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "period_kind": {
+                                                                    "type": "string"
+                                                                },
+                                                                "period_label": {
+                                                                    "type": "string"
+                                                                },
+                                                                "period_number": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "from": {
+                                                                    "type": "string"
+                                                                },
+                                                                "to": {
+                                                                    "type": "string"
+                                                                },
+                                                                "ruleset": {
+                                                                    "type": "string"
+                                                                },
+                                                                "ruleset_label": {
+                                                                    "type": "string"
+                                                                },
+                                                                "status": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "locked_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "computed_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "has_period": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "aggregation_status": {
+                                                                    "type": "string"
+                                                                },
+                                                                "aggregation_error": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "aggregated_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "form_code",
+                                                                "resolution",
+                                                                "year",
+                                                                "month",
+                                                                "period_kind",
+                                                                "period_label",
+                                                                "period_number",
+                                                                "from",
+                                                                "to",
+                                                                "ruleset",
+                                                                "ruleset_label",
+                                                                "status",
+                                                                "locked_at",
+                                                                "computed_at",
+                                                                "has_period",
+                                                                "aggregation_status",
+                                                                "aggregation_error",
+                                                                "aggregated_at"
+                                                            ]
+                                                        },
+                                                        "status": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "draft": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "editable": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "source": {
+                                                                    "type": "string"
+                                                                },
+                                                                "requires_signoff": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "overrides_count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "notice": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "draft",
+                                                                "editable",
+                                                                "source",
+                                                                "requires_signoff",
+                                                                "overrides_count",
+                                                                "notice"
+                                                            ]
+                                                        },
+                                                        "lines": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "additionalProperties": {}
+                                                            }
+                                                        },
+                                                        "proportionality": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "sales_zero": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "sales_general": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "proportionality_factor": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "proportionality_complement": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "purchases_common_tax_to_credit": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "sales_zero",
+                                                                "sales_general",
+                                                                "proportionality_factor",
+                                                                "proportionality_complement",
+                                                                "purchases_common_tax_to_credit"
+                                                            ]
+                                                        },
+                                                        "previous_periods": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "year": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "month": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "status": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "complete": {
+                                                                        "type": "boolean"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "year",
+                                                                    "month",
+                                                                    "status",
+                                                                    "complete"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "findings": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "code": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "label": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "severity": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "total": {
+                                                                        "type": "integer"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "code",
+                                                                    "label",
+                                                                    "severity",
+                                                                    "total"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "profile": {
+                                                            "type": "object",
+                                                            "additionalProperties": {}
+                                                        },
+                                                        "official_form": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "form_code": {
+                                                                    "type": "string"
+                                                                },
+                                                                "resolution": {
+                                                                    "type": "string"
+                                                                },
+                                                                "groups": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "additionalProperties": {}
+                                                                    }
+                                                                },
+                                                                "sections": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "key": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "title": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "key",
+                                                                            "title"
+                                                                        ]
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "form_code",
+                                                                "resolution",
+                                                                "groups",
+                                                                "sections"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "company",
+                                                        "period",
+                                                        "status",
+                                                        "lines",
+                                                        "proportionality",
+                                                        "previous_periods",
+                                                        "findings",
+                                                        "profile",
+                                                        "official_form"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        },
+                                        {
+                                            "type": "string"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/v1/companies/{company}/form-104/finalize": {
+            "post": {
+                "operationId": "v1.companies.form-104.finalize",
+                "description": "Encadena `draft \u2192 in_review \u2192 approved` para conservar el historial y\ndejar el contenido inmutable. Solo `owner` y `accountant` pueden cerrar.",
+                "summary": "Guarda el 104 como declaraci\u00f3n definitiva (F5-09g)",
+                "tags": [
+                    "Form104"
+                ],
+                "parameters": [
+                    {
+                        "name": "company",
+                        "in": "path",
+                        "required": true,
+                        "description": "The company public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/FinalizeForm104DeclarationRequest"
                             }
                         }
                     }
@@ -8926,6 +10111,17 @@
                                                         },
                                                         "month": {
                                                             "type": "integer"
+                                                        },
+                                                        "period_kind": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "monthly",
+                                                                "semestral",
+                                                                "annual"
+                                                            ]
+                                                        },
+                                                        "period_label": {
+                                                            "type": "string"
                                                         },
                                                         "version": {
                                                             "type": "integer"
@@ -9065,6 +10261,263 @@
                                                         "form_code",
                                                         "year",
                                                         "month",
+                                                        "period_kind",
+                                                        "period_label",
+                                                        "version",
+                                                        "status",
+                                                        "status_label",
+                                                        "checksum",
+                                                        "supersedes_id",
+                                                        "approved_at",
+                                                        "filed_at",
+                                                        "filed_reference",
+                                                        "locked_at",
+                                                        "created_at",
+                                                        "updated_at",
+                                                        "history",
+                                                        "payload"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        },
+                                        {
+                                            "type": "string"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/v1/companies/{company}/form-104/{declaration}/submit": {
+            "post": {
+                "operationId": "v1.companies.form-104.submit",
+                "summary": "Env\u00eda el borrador a revisi\u00f3n",
+                "tags": [
+                    "Form104"
+                ],
+                "parameters": [
+                    {
+                        "name": "company",
+                        "in": "path",
+                        "required": true,
+                        "description": "The company public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "declaration",
+                        "in": "path",
+                        "required": true,
+                        "description": "The declaration ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DeclarationTransitionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "form_code": {
+                                                            "type": "string"
+                                                        },
+                                                        "year": {
+                                                            "type": "integer"
+                                                        },
+                                                        "month": {
+                                                            "type": "integer"
+                                                        },
+                                                        "period_kind": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "monthly",
+                                                                "semestral",
+                                                                "annual"
+                                                            ]
+                                                        },
+                                                        "period_label": {
+                                                            "type": "string"
+                                                        },
+                                                        "version": {
+                                                            "type": "integer"
+                                                        },
+                                                        "status": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "draft",
+                                                                "in_review",
+                                                                "approved",
+                                                                "filed",
+                                                                "superseded"
+                                                            ]
+                                                        },
+                                                        "status_label": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "Borrador",
+                                                                "En revisi\u00f3n",
+                                                                "Aprobada",
+                                                                "Presentada",
+                                                                "Reemplazada"
+                                                            ]
+                                                        },
+                                                        "checksum": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "supersedes_id": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "approved_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "filed_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "filed_reference": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "locked_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "created_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "updated_at": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "history": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "from_status": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "enum": [
+                                                                            "draft",
+                                                                            "in_review",
+                                                                            "approved",
+                                                                            "filed",
+                                                                            "superseded",
+                                                                            null
+                                                                        ]
+                                                                    },
+                                                                    "to_status": {
+                                                                        "type": "string",
+                                                                        "enum": [
+                                                                            "draft",
+                                                                            "in_review",
+                                                                            "approved",
+                                                                            "filed",
+                                                                            "superseded"
+                                                                        ]
+                                                                    },
+                                                                    "reason": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "user_name": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "created_at": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "from_status",
+                                                                    "to_status",
+                                                                    "reason",
+                                                                    "user_name",
+                                                                    "created_at"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "payload": {
+                                                            "type": "object",
+                                                            "additionalProperties": {}
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "form_code",
+                                                        "year",
+                                                        "month",
+                                                        "period_kind",
+                                                        "period_label",
                                                         "version",
                                                         "status",
                                                         "status_label",
@@ -9169,6 +10622,17 @@
                                                         "month": {
                                                             "type": "integer"
                                                         },
+                                                        "period_kind": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "monthly",
+                                                                "semestral",
+                                                                "annual"
+                                                            ]
+                                                        },
+                                                        "period_label": {
+                                                            "type": "string"
+                                                        },
                                                         "version": {
                                                             "type": "integer"
                                                         },
@@ -9307,6 +10771,8 @@
                                                         "form_code",
                                                         "year",
                                                         "month",
+                                                        "period_kind",
+                                                        "period_label",
                                                         "version",
                                                         "status",
                                                         "status_label",
@@ -9411,6 +10877,17 @@
                                                         "month": {
                                                             "type": "integer"
                                                         },
+                                                        "period_kind": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "monthly",
+                                                                "semestral",
+                                                                "annual"
+                                                            ]
+                                                        },
+                                                        "period_label": {
+                                                            "type": "string"
+                                                        },
                                                         "version": {
                                                             "type": "integer"
                                                         },
@@ -9549,6 +11026,8 @@
                                                         "form_code",
                                                         "year",
                                                         "month",
+                                                        "period_kind",
+                                                        "period_label",
                                                         "version",
                                                         "status",
                                                         "status_label",
@@ -9653,6 +11132,17 @@
                                                         "month": {
                                                             "type": "integer"
                                                         },
+                                                        "period_kind": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "monthly",
+                                                                "semestral",
+                                                                "annual"
+                                                            ]
+                                                        },
+                                                        "period_label": {
+                                                            "type": "string"
+                                                        },
                                                         "version": {
                                                             "type": "integer"
                                                         },
@@ -9791,6 +11281,8 @@
                                                         "form_code",
                                                         "year",
                                                         "month",
+                                                        "period_kind",
+                                                        "period_label",
                                                         "version",
                                                         "status",
                                                         "status_label",
@@ -10381,6 +11873,17 @@
                                                                 "month": {
                                                                     "type": "integer"
                                                                 },
+                                                                "period_kind": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "monthly",
+                                                                        "semestral",
+                                                                        "annual"
+                                                                    ]
+                                                                },
+                                                                "period_label": {
+                                                                    "type": "string"
+                                                                },
                                                                 "status": {
                                                                     "type": "string"
                                                                 },
@@ -10407,6 +11910,8 @@
                                                             "required": [
                                                                 "year",
                                                                 "month",
+                                                                "period_kind",
+                                                                "period_label",
                                                                 "status",
                                                                 "aggregation_status",
                                                                 "aggregation_error",
@@ -10516,6 +12021,17 @@
                                                         "month": {
                                                             "type": "integer"
                                                         },
+                                                        "period_kind": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "monthly",
+                                                                "semestral",
+                                                                "annual"
+                                                            ]
+                                                        },
+                                                        "period_label": {
+                                                            "type": "string"
+                                                        },
                                                         "status": {
                                                             "type": "string"
                                                         },
@@ -10542,6 +12058,8 @@
                                                     "required": [
                                                         "year",
                                                         "month",
+                                                        "period_kind",
+                                                        "period_label",
                                                         "status",
                                                         "aggregation_status",
                                                         "aggregation_error",
@@ -10586,6 +12104,14 @@
                                                         "month": {
                                                             "type": "integer"
                                                         },
+                                                        "period_kind": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "monthly",
+                                                                "semestral",
+                                                                "annual"
+                                                            ]
+                                                        },
                                                         "aggregation_status": {
                                                             "type": "string",
                                                             "const": "failed"
@@ -10597,6 +12123,7 @@
                                                     "required": [
                                                         "year",
                                                         "month",
+                                                        "period_kind",
                                                         "aggregation_status",
                                                         "aggregation_error"
                                                     ]
@@ -12923,6 +14450,18 @@
                 ],
                 "title": "CopyRetentionTableRequest"
             },
+            "DeclarationStatus": {
+                "type": "string",
+                "description": "Estados del ciclo de vida de una declaraci\u00f3n tributaria (F5-05). Una declaraci\u00f3n aprobada o presentada es inmutable: cualquier cambio de cifras obliga a generar la versi\u00f3n siguiente, que deja la anterior en `superseded`. El hist\u00f3rico de transiciones queda en `declaration_status_events`.\n",
+                "enum": [
+                    "draft",
+                    "in_review",
+                    "approved",
+                    "filed",
+                    "superseded"
+                ],
+                "title": "DeclarationStatus"
+            },
             "DeclarationTransitionRequest": {
                 "type": "object",
                 "description": "Transici\u00f3n del ciclo de vida de una declaraci\u00f3n (F5-05).\n\nEl motivo solo es obligatorio al pedir cambios y la referencia al\npresentar; esa regla vive en la Action para que el mismo error aplique a\ncualquier cliente. Una declaraci\u00f3n de otro tenant responde 404.",
@@ -12989,6 +14528,46 @@
                     "display_order"
                 ],
                 "title": "ExpenseCategoryResource"
+            },
+            "FinalizeForm104DeclarationRequest": {
+                "type": "object",
+                "description": "Guardado de la declaraci\u00f3n definitiva del 104 (F5-09g).\n\nSolo `owner` y `accountant` pueden cerrar una declaraci\u00f3n: el asistente\nmantiene acceso de lectura. El motivo es opcional salvo que exista una\nversi\u00f3n bloqueada, caso que valida la Action con el mensaje del ciclo de\nvida.",
+                "properties": {
+                    "year": {
+                        "type": "integer",
+                        "minimum": 2000,
+                        "maximum": 2100
+                    },
+                    "month": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12
+                    },
+                    "period_kind": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "monthly",
+                            "semestral",
+                            "annual",
+                            null
+                        ]
+                    },
+                    "reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 500
+                    }
+                },
+                "required": [
+                    "year",
+                    "month"
+                ],
+                "title": "FinalizeForm104DeclarationRequest"
             },
             "FiscalCatalogEntryResource": {
                 "type": "object",
@@ -13830,6 +15409,18 @@
                         "minimum": 1,
                         "maximum": 12
                     },
+                    "period_kind": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "monthly",
+                            "semestral",
+                            "annual",
+                            null
+                        ]
+                    },
                     "reason": {
                         "type": [
                             "string",
@@ -14356,6 +15947,18 @@
                         "minimum": 1,
                         "maximum": 12
                     },
+                    "period_kind": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "monthly",
+                            "semestral",
+                            "annual",
+                            null
+                        ]
+                    },
                     "value_cents": {
                         "type": "integer"
                     },
@@ -14371,6 +15974,105 @@
                     "reason"
                 ],
                 "title": "SaveForm104LineOverrideRequest"
+            },
+            "SaveIvaDeclarationProfileRequest": {
+                "type": "object",
+                "description": "Confirmaci\u00f3n del cuestionario del paso 2 del 104 (F5-09b).\n\nTodas las preguntas viajan como booleanos. La pregunta de materiales de\nconstrucci\u00f3n es obligatoria (el SRI no deja avanzar sin responderla); las\nderivadas se recalculan en el servidor aunque el cliente las env\u00ede.",
+                "properties": {
+                    "year": {
+                        "type": "integer",
+                        "minimum": 2000,
+                        "maximum": 2100
+                    },
+                    "month": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12
+                    },
+                    "period_kind": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "monthly",
+                            "semestral",
+                            "annual",
+                            null
+                        ]
+                    },
+                    "answers": {
+                        "type": "object",
+                        "properties": {
+                            "requires_values": {
+                                "type": [
+                                    "boolean",
+                                    "null"
+                                ]
+                            },
+                            "foreign_trade_or_fixed_assets": {
+                                "type": [
+                                    "boolean",
+                                    "null"
+                                ]
+                            },
+                            "credit_notes": {
+                                "type": [
+                                    "boolean",
+                                    "null"
+                                ]
+                            },
+                            "tourism": {
+                                "type": [
+                                    "boolean",
+                                    "null"
+                                ]
+                            },
+                            "has_sales": {
+                                "type": [
+                                    "boolean",
+                                    "null"
+                                ]
+                            },
+                            "zero_rate_sales": {
+                                "type": [
+                                    "boolean",
+                                    "null"
+                                ]
+                            },
+                            "taxed_sales": {
+                                "type": [
+                                    "boolean",
+                                    "null"
+                                ]
+                            },
+                            "has_purchases": {
+                                "type": [
+                                    "boolean",
+                                    "null"
+                                ]
+                            },
+                            "withholdings": {
+                                "type": [
+                                    "boolean",
+                                    "null"
+                                ]
+                            },
+                            "construction_materials": {
+                                "type": "boolean"
+                            }
+                        },
+                        "required": [
+                            "construction_materials"
+                        ]
+                    }
+                },
+                "required": [
+                    "year",
+                    "month",
+                    "answers"
+                ],
+                "title": "SaveIvaDeclarationProfileRequest"
             },
             "SriCredentialResource": {
                 "type": "object",

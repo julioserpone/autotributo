@@ -10,6 +10,7 @@ use App\Domain\Fiscal\Catalogs\Form104Ruleset;
 use App\Domain\Fiscal\Data\Form104Draft;
 use App\Domain\Fiscal\Enums\FiscalRiskCode;
 use App\Domain\Fiscal\Enums\FiscalRiskStatus;
+use App\Domain\Fiscal\Enums\PeriodKind;
 use App\Domain\Fiscal\Models\FiscalFinding;
 use App\Domain\Fiscal\Models\FiscalPeriod;
 use App\Domain\Fiscal\Models\Form104LineOverride;
@@ -60,17 +61,37 @@ final readonly class BuildForm104Draft
      */
     private const NOTE_563 = 'Factor 563 = (411 + 412 + 415 + 416 + 417 + 418 + 420) / 419, redondeado a 6 decimales HALF_UP. No se estima en el borrador: requiere clasificar toda la venta (0 % con y sin derecho, exportaciones, tarifa 5 % y campo 420) y conciliar con la base del 419.';
 
-    public function handle(Company $company, int $year, int $month): Form104Draft
-    {
+    public function __construct(private ResolveIvaDeclarationProfile $profile) {}
+
+    /**
+     * Construye el borrador del período.
+     *
+     * `$kind` define el rango de fechas: mensual, semestral (enero-junio o
+     * julio-diciembre) o anual. `month` se normaliza al primer mes del
+     * período para que la misma combinación no cree dos borradores distintos.
+     */
+    public function handle(
+        Company $company,
+        int $year,
+        int $month,
+        PeriodKind|string $kind = PeriodKind::Monthly,
+    ): Form104Draft {
+        $kind = $kind instanceof PeriodKind ? $kind : PeriodKind::fromValue($kind);
+        $month = $kind->startMonth($month);
+
         $start = Carbon::createFromDate($year, $month, 1)->startOfMonth();
-        $end = $start->copy()->endOfMonth();
+        $end = Carbon::createFromDate($year, $kind->endMonth($month), 1)->endOfMonth();
         $ruleset = Form104Ruleset::forPeriod($year, $month);
 
         $period = FiscalPeriod::query()
             ->where('company_id', $company->id)
             ->where('year', $year)
             ->where('month', $month)
+            ->where('period_kind', $kind->value)
             ->first();
+
+        $profile = $this->profile->handle($company, $year, $month, $kind);
+        $visibility = ResolveIvaDeclarationProfile::visibilityFor($profile['answers']);
 
         $aggregates = $this->aggregates($period);
         $periodFilter = [
@@ -94,20 +115,41 @@ final readonly class BuildForm104Draft
             ->where('form_code', Form104Draft::FORM_CODE)
             ->where('year', $year)
             ->where('month', $month)
+            ->where('period_kind', $kind->value)
             ->get()
             ->keyBy('line_code');
 
         /** @var list<array<string, mixed>> $lines */
         $lines = [];
 
-        foreach (Form104OfficialForm::sections() as $section) {
-            foreach ($section['fields'] as $field) {
-                $line = $this->line($section['key'], $field, $catalog, $values, $periodFilter, $ruleset);
-                $override = $overrides->get($field['field']);
+        foreach (Form104OfficialForm::groups() as $group) {
+            foreach ($group['blocks'] as $block) {
+                foreach ($block['fields'] as $field) {
+                    // La visibilidad del grupo (acordeón) manda sobre la del
+                    // campo: «Retenciones» solo se muestra si el perfil lo
+                    // confirma, aunque sus casilleros no declaren condición.
+                    $visible = ($group['visibility'] === null
+                            || ($visibility[$group['visibility']] ?? false))
+                        && ($field['visibility'] === null
+                            || ($visibility[$field['visibility']] ?? false));
 
-                $lines[] = $override instanceof Form104LineOverride
-                    ? $this->applyOverride($line, $override)
-                    : $line;
+                    $line = $this->line(
+                        $field['section'],
+                        $field,
+                        $catalog,
+                        $values,
+                        $periodFilter,
+                        $ruleset,
+                        $group['key'],
+                        $block['key'],
+                        $visible,
+                    );
+                    $override = $overrides->get($field['field']);
+
+                    $lines[] = $override instanceof Form104LineOverride
+                        ? $this->applyOverride($line, $override)
+                        : $line;
+                }
             }
         }
 
@@ -126,6 +168,9 @@ final readonly class BuildForm104Draft
                 'resolution' => Form104OfficialForm::RESOLUTION,
                 'year' => $year,
                 'month' => $month,
+                'period_kind' => $kind->value,
+                'period_label' => $kind->labelFor($year, $month),
+                'period_number' => $kind->periodNumber($month),
                 'from' => $start->toDateString(),
                 'to' => $end->toDateString(),
                 // El formulario cambia por período: el motor resuelve el
@@ -156,11 +201,13 @@ final readonly class BuildForm104Draft
             ],
             lines: array_values($lines),
             proportionality: $values['proportionality'],
-            previous_periods: $this->previousPeriods($company, $year, $month),
+            previous_periods: $this->previousPeriods($company, $year, $month, $kind),
             findings: $this->findings($company, $start, $end),
+            profile: $profile,
             official_form: [
                 'form_code' => Form104Draft::FORM_CODE,
                 'resolution' => Form104OfficialForm::RESOLUTION,
+                'groups' => Form104OfficialForm::describe(),
                 'sections' => array_map(
                     static fn (array $section): array => [
                         'key' => $section['key'],
@@ -300,8 +347,17 @@ final readonly class BuildForm104Draft
      * @param  array<string, string>  $periodFilter
      * @return array<string, mixed>
      */
-    private function line(string $section, array $field, $catalog, array $values, array $periodFilter, Form104Ruleset $ruleset): array
-    {
+    private function line(
+        string $section,
+        array $field,
+        $catalog,
+        array $values,
+        array $periodFilter,
+        Form104Ruleset $ruleset,
+        string $group,
+        string $block,
+        bool $visible,
+    ): array {
         /** @var FormLine|null $catalogLine */
         $catalogLine = $catalog->get($field['field']);
 
@@ -309,6 +365,12 @@ final readonly class BuildForm104Draft
             'field' => $field['field'],
             'line_code' => $field['field'],
             'section' => $section,
+            'group' => $group,
+            'block' => $block,
+            'column' => (string) ($field['column'] ?? 'value'),
+            'span' => (int) ($field['span'] ?? 3),
+            'row' => (int) ($field['row'] ?? 1),
+            'visible' => $visible,
             'label' => $field['label'],
             'data_type' => $field['data_type'],
             'is_required' => $catalogLine instanceof FormLine && $catalogLine->is_required,
@@ -432,6 +494,8 @@ final readonly class BuildForm104Draft
             '410', '430' => $this->unavailable($base, 'Tarifa variable por decreto: requiere perfil de la operación y clasificación de naturaleza IVA (F5-09b/F5-09c).'),
             '424' => $this->unavailable($base, 'Ajuste a favor por notas de crédito con tarifa mayor: requiere la relación NC/documento y la regla de compensación (F5-09d/F5-09c).'),
             '434' => $this->unavailable($base, 'Reembolsos como intermediario: requiere el dato de la operación (F5-02).'),
+            '444', '454' => $this->unavailable($base, 'Reembolsos como intermediario (neto e IVA): requiere el dato de la operación (F5-02).'),
+            '111', '113', '115', '117', '119' => $this->unavailable($base, 'Conteo de comprobantes del período: el SRI lo muestra como dato informativo y autotributo lo habilitará cuando los agregados expongan el conteo sin doble conteo por tarifa (F5-09h).'),
             '442', '443', '453' => $this->unavailable($base, 'Notas de crédito por compensar al próximo mes: requiere la relación NC/documento y la regla de compensación (F5-09d).'),
             '486', '487' => $this->unavailable($base, 'Diferimiento o ajuste de ventas a crédito: requiere captura del contador y el cierre de la liquidación (F5-02/F5-05).'),
             '527', '530', '533', '534', '565' => $this->unavailable($base, 'Tarifa variable o 5 % en adquisiciones: requiere clasificación de naturaleza IVA por ítem (F5-09c).'),
@@ -827,11 +891,12 @@ final readonly class BuildForm104Draft
      *
      * @return list<array{year: int, month: int, status: string|null, complete: bool}>
      */
-    private function previousPeriods(Company $company, int $year, int $month): array
+    private function previousPeriods(Company $company, int $year, int $month, PeriodKind $kind): array
     {
         /** @var list<array{year: int, month: int, status: string|null, complete: bool}> $periods */
         $periods = FiscalPeriod::query()
             ->where('company_id', $company->id)
+            ->where('period_kind', $kind->value)
             ->where(static function ($query) use ($year, $month): void {
                 $query->where('year', '<', $year)
                     ->orWhere(static function ($nested) use ($year, $month): void {

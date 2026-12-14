@@ -236,4 +236,55 @@ Queda abierto:
 - Calendario de decretos del 8 % turismo por período declarado.
 - Mapa de casilleros de `LEGACY_PRE_2016` (607/619) si se soportan declaraciones anteriores a 2016.
 - Corregir en `tax_rates` las etiquetas de los códigos 6 (no objeto), 7 (exento) y 10 (13 % base legal) contra la ficha técnica del SRI; hoy el catálogo las rotula como 0 % especiales.
-- Periodicidad semestral y habilitación de bloques por perfil (RIMPE Emprendedor / Negocio Popular).
+- Periodicidad semestral y habilitación de bloques por perfil (RIMPE Emprendedor / Negocio Popular): implementadas en F5-09b/F5-09g (ver más abajo); queda la firma del contador sobre el detalle de habilitación por perfil.
+
+## Perfil del período y visibilidad de bloques (F5-09b)
+
+El asistente del SRI pregunta por el perfil de la operación antes de mostrar el formulario. `IvaDeclarationProfile` guarda una fila por empresa y período (`year` + mes de inicio + `period_kind`) con el mapa `pregunta → bool`. Las preguntas derivadas se recalculan en cada lectura desde los agregados y no se editan; las de criterio las confirma el contribuyente.
+
+| Pregunta | Derivada | Bloque que habilita |
+| :-- | :-- | :-- |
+| `requires_values` | Sí (hay ventas o compras) | — (control) |
+| `foreign_trade_or_fixed_assets` | No | Comercio exterior y activos fijos: `402/412/422`, `501/511/521`, `503-506/513-516/523-526` |
+| `credit_notes` | No | Ajustes por NC/ND: `424`, `443/453`, `544/554` |
+| `tourism` | No | Tarifa variable turística: `203`, `410/420/430`, `530/533/534/565` |
+| `has_sales` | Sí | — (control) |
+| `zero_rate_sales` | Sí | — (control) |
+| `taxed_sales` | Sí | — (control) |
+| `has_purchases` | Sí | — (control) |
+| `withholdings` | No | Agente de retención: `721-731`, `799-802` |
+| `construction_materials` | No (obligatoria) | 5 % materiales de construcción: `425/435/445` y `540/550/560` |
+
+Reglas:
+
+1. La visibilidad **no oculta la cifra**: el casillero viaja con `visible = false` y la vista plana (`/declarations/104/datos`) lo muestra.
+2. Las respuestas derivadas se recalculan aunque el cliente las envíe.
+3. La pregunta 10 es obligatoria: sin respuesta el backend responde `422 iva-profile-incomplete` y el asistente no deja avanzar.
+4. Un perfil confirmado se conserva; una declaración aprobada o presentada bloquea el cambio de perfil (`409 profile-locked`) y exige versión nueva.
+
+## Tabla de declaraciones previas (F5-09b)
+
+`GET /companies/{company}/form-104/declarations` alimenta la pantalla de entrada del formulario. Devuelve una fila por declaración con `period_label`, `period_kind`, `version`, `status`, `status_label`, `editable`, `tax_caused_cents` (`601`) y `total_cents` (`902`), además de las fechas de creación, aprobación y presentación. Los totales salen de la **foto guardada** en `tax_declarations.payload`, no del recálculo actual, para que la tabla muestre lo que se declaró.
+
+- Filtros combinables: `search` (año, mes o referencia de presentación), `year`, `period_kind` y `status`; `page` y `per_page` (máximo 50) controlan la paginación.
+- `GET /companies/{company}/form-104/declarations/{id}` devuelve la declaración completa con su `payload`, su historial y el detalle del período.
+- `editable` es verdadero **solo** para `draft`. Una declaración `in_review`, `approved`, `filed` o `superseded` se consulta pero no se modifica; corregirla exige generar la versión siguiente con motivo.
+- El asistente abre un borrador con la foto persistida en modo consulta; la acción «Editar» recalcula el borrador del período y permite guardarlo. Una declaración cerrada muestra el historial y deshabilita los botones de guardado.
+- La tabla y la vista de detalle respetan el aislamiento por empresa: una declaración de otra empresa responde `404`.
+
+## Periodicidad y rango del período (F5-09g)
+
+`fiscal_periods`, `tax_declarations` y `form104_line_overrides` incorporan `period_kind` (`monthly`, `semestral`, `annual`). `month` sigue siendo el **mes de inicio** del período: enero o julio para semestral y enero para anual. El rango de fechas se deriva del tipo, no se guarda duplicado.
+
+- Los agregados del semestre se recalculan sobre enero-junio o julio-diciembre de una sola pasada; no se suman agregados mensuales (sumar meses duplicaría las notas de crédito entre períodos).
+- La clave única de declaraciones y overrides incorpora `period_kind`, de modo que un período mensual y uno semestral del mismo año pueden coexistir.
+- Los registros existentes heredan `monthly`: ninguna declaración histórica cambia de período ni de cifras.
+- La declaración definitiva encadena `draft → in_review → approved` en una sola operación (`POST .../form-104/finalize`), conservando los eventos del ciclo de vida; el contenido queda bloqueado.
+
+## Estructura del asistente (grupos del formulario)
+
+`Form104OfficialForm::groups()` organiza los casilleros en los acordeones del portal: `tarifa_variable` (condicional por turismo), `ventas` (incluye liquidación `480-499` y conteos), `compras` (incluye factor `563/564` y conteos), `resumen`, `devolucion_isd` (condicional por exportaciones), `retenciones` (condicional) y `pago`. Cada bloque declara columnas (`bruto`, `neto`, `impuesto`, `value` o `rate`) y cada campo `row`, `column` y `span` para reproducir las celdas fusionadas del XLS.
+
+Casilleros informativos que el borrador expone como `unavailable` hasta que exista la fuente: `444` y `454` (reembolsos como intermediario, dependen del dato de la operación) y los conteos `111`, `113`, `115`, `117` y `119` (comprobantes del período; requieren el conteo sin doble conteo por tarifa, F5-09h).
+
+La UI usa el `UStepper` de Nuxt UI: horizontal en escritorio y vertical en pantallas pequeñas. El avance y la selección directa de un paso quedan bloqueados mientras la etapa no cumpla su condición (período agregado, cuestionario obligatorio respondido y confirmado, formulario listo). Los botones «Atrás»/«Continuar» son los controles explícitos del asistente. Si el período elegido no existe o está pendiente de agregación, el paso 1 ofrece «Recalcular agregados», que crea el período y consolida sus comprobantes antes de habilitar el avance; el bloque «Período seleccionado» indica el rango y el estado del período.

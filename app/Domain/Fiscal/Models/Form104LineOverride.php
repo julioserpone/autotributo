@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Fiscal\Models;
 
+use App\Domain\Fiscal\Enums\PeriodKind;
 use App\Domain\Tenancy\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -28,6 +29,7 @@ final class Form104LineOverride extends Model
     protected $casts = [
         'year' => 'integer',
         'month' => 'integer',
+        'period_kind' => PeriodKind::class,
         'value_cents' => 'integer',
         'deleted_at' => 'datetime',
     ];

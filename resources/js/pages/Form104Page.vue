@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 
 import AppShell from '@/layouts/AppShell.vue';
 import AppPage from '@/components/layout/AppPage.vue';
@@ -22,6 +23,7 @@ import { declarationStatusLabel, form104Kpis, groupForm104Lines } from '@/lib/fo
  */
 const companyStore = useCompanyStore();
 const store = useForm104Store();
+const route = useRoute();
 
 const emptyStateReady = computed(
     () => companyStore.loaded && !companyStore.loading && !companyStore.hasCompany,
@@ -323,6 +325,20 @@ watch(
 );
 
 onMounted(async () => {
+    // La vista de datos también se abre desde el asistente con el período y la
+    // periodicidad ya elegidos; sin query conserva el período actual.
+    const queryYear = Number(route.query.year);
+    const queryMonth = Number(route.query.month);
+    const queryKind = route.query.period_kind;
+
+    if (Number.isInteger(queryYear) && Number.isInteger(queryMonth) && queryMonth >= 1) {
+        store.setPeriod(
+            queryYear,
+            queryMonth,
+            queryKind === 'semestral' || queryKind === 'annual' ? queryKind : 'monthly',
+        );
+    }
+
     if (!companyStore.loaded) {
         await companyStore.fetchCompanies();
     }
@@ -337,6 +353,15 @@ onMounted(async () => {
       title="Formulario 104"
     >
       <template #actions>
+        <UButton
+          color="neutral"
+          variant="outline"
+          size="sm"
+          icon="i-lucide-list-checks"
+          label="Declaraciones"
+          class="h-8"
+          :to="{ name: 'form-104' }"
+        />
         <UButton
           color="primary"
           variant="soft"

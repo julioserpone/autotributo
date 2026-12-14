@@ -170,10 +170,26 @@ Route::middleware(['web', 'tenant.context', 'tenant.active', 'auth', '2fa.setup'
 
         // Declaración persistida y versionada del 104 (F5-02). El POST genera o
         // regenera el borrador; el GET devuelve la última versión guardada.
+        Route::get('companies/{company}/form-104/declarations', [Form104Controller::class, 'declarationIndex'])
+            ->name('api.v1.companies.form-104.declarations.index');
+        Route::get('companies/{company}/form-104/declarations/{declaration}', [Form104Controller::class, 'declarationShow'])
+            ->name('api.v1.companies.form-104.declarations.show');
         Route::get('companies/{company}/form-104/declaration', [Form104Controller::class, 'declaration'])
             ->name('api.v1.companies.form-104.declaration');
         Route::post('companies/{company}/form-104', [Form104Controller::class, 'store'])
             ->name('api.v1.companies.form-104.store');
+
+        // Cuestionario del paso 2 (F5-09b): respuestas derivadas de los
+        // comprobantes y confirmación del perfil del período.
+        Route::get('companies/{company}/form-104/profile', [Form104Controller::class, 'profile'])
+            ->name('api.v1.companies.form-104.profile');
+        Route::put('companies/{company}/form-104/profile', [Form104Controller::class, 'saveProfile'])
+            ->name('api.v1.companies.form-104.profile.save');
+
+        // Guardado definitivo (F5-09g): encadena revisión y aprobación para
+        // dejar la declaración bloqueada sin saltarse el ciclo de vida.
+        Route::post('companies/{company}/form-104/finalize', [Form104Controller::class, 'finalize'])
+            ->name('api.v1.companies.form-104.finalize');
 
         // Ciclo de vida de la declaración (F5-05). Aprobar y presentar
         // congelan el contenido; corregir exige una versión nueva con motivo.

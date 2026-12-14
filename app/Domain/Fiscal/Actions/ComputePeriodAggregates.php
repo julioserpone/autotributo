@@ -5,16 +5,17 @@ declare(strict_types=1);
 namespace App\Domain\Fiscal\Actions;
 
 use App\Domain\Companies\Models\Company;
+use App\Domain\Fiscal\Enums\PeriodKind;
 use App\Domain\Fiscal\Models\FiscalPeriod;
 use App\Domain\Fiscal\Models\PeriodAggregate;
 use App\Domain\Fiscal\Models\TaxRate;
 use App\Domain\FiscalDocuments\Models\FiscalDocument;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\TenantContext;
-use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 use Throwable;
 
 /**
@@ -41,17 +42,29 @@ final readonly class ComputePeriodAggregates
      * comprobante; un cambio de tarifa intra-período no mueve la base de un
      * documento y la tarifa impresa en el XML no manda sobre el catálogo.
      */
-    public function handle(Company $company, int $year, int $month): FiscalPeriod
-    {
+    public function handle(
+        Company $company,
+        int $year,
+        int $month,
+        PeriodKind|string $kind = PeriodKind::Monthly,
+    ): FiscalPeriod {
+        if ($month < 1 || $month > 12) {
+            throw new InvalidArgumentException(sprintf('Mes inválido: %d. Debe estar entre 1 y 12.', $month));
+        }
+
         $tenant = Tenant::query()->findOrFail($company->tenant_id);
 
         app(TenantContext::class)->initialize($tenant);
+
+        $kind = $kind instanceof PeriodKind ? $kind : PeriodKind::fromValue($kind);
+        $month = $kind->startMonth($month);
 
         $period = FiscalPeriod::query()->firstOrCreate(
             [
                 'company_id' => $company->id,
                 'year' => $year,
                 'month' => $month,
+                'period_kind' => $kind->value,
             ],
             [
                 'tenant_id' => $company->tenant_id,
@@ -62,14 +75,14 @@ final readonly class ComputePeriodAggregates
         );
 
         try {
-            DB::transaction(fn (): int => $this->rebuild($company, $period, $year, $month));
+            DB::transaction(fn (): int => $this->rebuild($company, $period));
         } catch (Throwable $exception) {
             $period->markAggregationFailed($exception->getMessage());
 
             Log::error('fiscal.aggregation_failed', [
                 'tenant_id' => $company->tenant_id,
                 'company_id' => $company->id,
-                'period' => sprintf('%04d-%02d', $year, $month),
+                'period' => sprintf('%04d-%02d-%s', $year, $month, $kind->value),
                 'reason' => $exception::class,
                 'message' => $exception->getMessage(),
             ]);
@@ -91,10 +104,14 @@ final readonly class ComputePeriodAggregates
      *
      * @return bool si la agregación terminó bien
      */
-    public function attempt(Company $company, int $year, int $month): bool
-    {
+    public function attempt(
+        Company $company,
+        int $year,
+        int $month,
+        PeriodKind|string $kind = PeriodKind::Monthly,
+    ): bool {
         try {
-            $this->handle($company, $year, $month);
+            $this->handle($company, $year, $month, $kind);
 
             return true;
         } catch (Throwable) {
@@ -105,16 +122,21 @@ final readonly class ComputePeriodAggregates
     /**
      * Borra y regenera los agregados del período dentro de una transacción.
      *
+     * El rango sale de la periodicidad del período (`FiscalPeriod::startsAt`
+     * y `endsAt`), no de `year`/`month`: un semestre agrega enero-junio o
+     * julio-diciembre de una sola pasada, sin sumar los agregados mensuales
+     * (sumar meses duplicaría las notas de crédito entre períodos).
+     *
      * @return int número de filas escritas
      */
-    private function rebuild(Company $company, FiscalPeriod $period, int $year, int $month): int
+    private function rebuild(Company $company, FiscalPeriod $period): int
     {
         PeriodAggregate::query()
             ->where('fiscal_period_id', $period->id)
             ->delete();
 
-        $start = Carbon::parse(sprintf('%04d-%02d-01', $year, $month))->startOfMonth();
-        $end = $start->copy()->endOfMonth();
+        $start = $period->startsAt();
+        $end = $period->endsAt();
 
         $documents = FiscalDocument::query()
             ->with(['taxes', 'retentions', 'payments'])
@@ -238,7 +260,7 @@ final readonly class ComputePeriodAggregates
             Log::warning('fiscal.unknown_percentage_codes', [
                 'tenant_id' => $company->tenant_id,
                 'company_id' => $company->id,
-                'period' => sprintf('%04d-%02d', $year, $month),
+                'period' => sprintf('%04d-%02d-%s', $period->year, $period->month, $period->kind()->value),
                 'codes' => array_keys($unknownCodes),
             ]);
         }

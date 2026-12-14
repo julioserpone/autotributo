@@ -70,6 +70,14 @@ final class DeclarationLifecycleViolation extends RuntimeException
         );
     }
 
+    public static function profileLocked(): self
+    {
+        return new self(
+            'El cuestionario del período ya tiene una declaración aprobada o presentada. Genera una versión nueva antes de cambiar el perfil.',
+            409,
+        );
+    }
+
     public function statusCode(): int
     {
         return $this->statusCode;
