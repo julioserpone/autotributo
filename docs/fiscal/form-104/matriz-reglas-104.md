@@ -55,6 +55,7 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 | 407 | C | Exportaciones de bienes | 0 (no exporta) | sí |
 | 408 | C | Exportaciones de servicios | 0 (no exporta) | sí |
 | 409 | F | 401+402+403+404+405+406+407+408+425; 431/441 no se suman | — | no |
+| 410 | E | Ventas locales tarifa variable (temporal o reducida por decreto) | 0 (no aplica) | sí |
 | 411 | F | 401 − NC (04) tarifa ≠ 0 | — | no |
 | 412 | F | 402 − NC (04) de activo fijo | — | no |
 | 413 | F | 403 − NC (04) 0 % sin derecho | — | no |
@@ -70,6 +71,7 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 | 424 | F | Ajuste a favor por NC con tarifa mayor | — | no |
 | 425 | X | Base 5 % de ventas locales (materiales de construcción) | 0 (no 5 %) | sí |
 | 429 | F | 421+422+445 (423/424 pendientes de confirmar) | — | no |
+| 430 | F | 410 − NC (04) tarifa variable (neto) | — | sí |
 | 431 | X | Base de comprobantes emitidos con código 6/7 | — | no |
 | 434 | E | Ingresos por reembolso como intermediario (bruto) | 0 | sí |
 | 435 | F | 425 − NC (04) 5 % | — | no |
@@ -123,14 +125,17 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 | 524 | F | IVA de importación de bienes | — | no |
 | 525 | F | IVA de importación de activo fijo | — | no |
 | 526 | F | Ajuste por NC con distinta tarifa | — | no |
+| 527 | C | Adquisiciones locales netas gravadas ≠ 0 sin derecho a crédito | 0 | sí |
 | 529 | F ? | 520+521+522+523+524+525+526+560 (fórmula v2; confirmar contra XLS) | — | no |
+| 530 | E | Adquisiciones locales gravadas tarifa variable (bruta) | 0 (no aplica) | sí |
 | 531 | X | Adquisiciones no objeto de IVA (código 6), bruto | — | no |
-| 532 | F | 531 − NC (04) no objeto (neto) | — | no |
+| 532 | X | Adquisiciones exentas del pago de IVA (código 7), bruto | — | no |
+| 533 | F | 530 − NC (04) tarifa variable (neto) | — | sí |
 | 534 | E ? | Adquisiciones tarifa variable | 0 | sí |
 | 535 | E | Reembolsos como intermediario (bruto) | 0 | sí |
 | 540 | X | Base 5 % de compras locales | 0 (no 5 %) | sí |
-| 541 | X | Adquisiciones exentas de IVA (código 7), bruto | — | no |
-| 542 | F | 541 − NC (04) exentas (neto) | — | no |
+| 541 | F | 531 − NC (04) no objeto (neto) | — | no |
+| 542 | F | 532 − NC (04) exentas del pago de IVA (neto) | — | no |
 | 543 | E | NC 0 % por compensar próximo mes | 0 | sí |
 | 544 | E | NC tarifa ≠ 0 por compensar próximo mes | 0 | sí |
 | 545 | F | 535 − NC (04) | — | no |
@@ -140,6 +145,7 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 | 560 | X | IVA 5 % de compras locales | — | no |
 | 563 | F | (411+412+415+416+417+418) / 419, 6 decimales HALF_UP; 0.000000 si 419 = 0 | — | no |
 | 564 | F | Regla general `(520+521+523+524+525+526+560) × 563`; 560 a derecho pleno solo si `563 = 1` o `full_credit_560 = true` (contabilidad separada) | — | sí (flag) |
+| 565 | F | IVA de adquisiciones tarifa variable o 5 % (neto); confirmar contra XLS | — | sí |
 
 ## Sección 600 · Resumen impositivo
 
@@ -210,14 +216,53 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 2. **Nunca un cero por defecto.** `E` bloquea la aprobación; `N` exige confirmación explícita de "no aplica".
 3. **La NC no resta del bruto.** Solo reduce neto e IVA. La ND suma en bruto y neto.
 4. **El 5 % no se agrupa con la tarifa general.** Ventas en 425/435/445 desde abril-2024; compras en 540/550/560 desde febrero-2025. Antes se agrupan en 401/500/520.
-5. **Los códigos 6/7 no son RIMPE.** 431/441 para ventas; 531/532 y 541/542 para compras. 508/518 es solo RIMPE Negocio Popular.
+5. **Los códigos 6/7 no son RIMPE.** 431/441 para ventas; en compras, 531/541 (no objeto) y 532/542 (exentas) usan columnas verticales: el bruto termina en `31/32` y el neto en `41/42`. 508/518 es solo RIMPE Negocio Popular.
 6. **La retención recibida va en 609; la practicada en 721-731/799.**
 7. **563 y 564 tienen fórmula cerrada.** El 564 incluye el 560 prorrateado; el derecho pleno exige `563 = 1` o `full_credit_560` firmado. No reabrir el resto sin motivo formal.
 8. **Toda diferencia entre el valor calculado y el declarado exige motivo** antes de aprobar (F5-06).
 
+## Réplica visual del formulario
+
+La UI no inventa la distribución: `Form104OfficialForm::layout()` expone el
+formulario del SRI fila por fila y `BuildForm104Draft` lo publica en
+`official_form.layout`. Cada grupo conserva el orden del portal
+(`tarifa_variable`, `ventas`, `compras`, `resumen`, `devolucion_isd`,
+`retenciones`, `pago`) y cada bloque declara `kind`, columnas y filas.
+
+- **Celdas de código** (`401`, `429`, …) en azul claro; la cifra va en una caja
+  blanca con dos decimales y separador de miles, alineada a la derecha.
+- **Filas grises (`muted`)**: casilleros que el SRI bloquea o que no aplican al
+  perfil (autocalculados, activos fijos, 5 %, ajustes, saldos). Se dibujan con
+  `0.00` cuando el perfil las excluye y con `—` cuando el dato aún no tiene
+  fuente; nunca se convierten en cero tácito.
+- **Filas naranjas (`total`)**: totales del formulario (409/419/429, 499, 529,
+  699, 801, 902). **Fila subtotal** (620) en gris claro con la cifra en negrita.
+  **Barras azul oscuro (`bar`)**: «TOTAL CONSOLIDADO…» y «VALORES A PAGAR».
+- **Filas condicionales** (`hidden_unless_visible`): diferimiento, zonas
+  afectadas, pago previo, interés/multa y notas de crédito solo se dibujan si el
+  cuestionario habilita sus casilleros. Los bloques de turismo, exportaciones y
+  retenciones desaparecen completos cuando no aplican.
+- **Móvil:** la grilla conserva la tabla y su distribución exacta con scroll
+  horizontal (no se apila). La barra del 104 deja visibles «Declaraciones» y
+  «Guardar borrador»; «Recalcular agregados» y «Revisar hallazgos» viven en el
+  menú «Acciones».
+
+Campos cubiertos: 144 de los 148 del borrador. Los cuatro restantes (`530`,
+`533`, `534`, `565`) son exclusivos de la tarifa variable de turismo y se
+incorporarán a la grilla cuando se cierre ese bloque condicional.
+
 ## Pendiente de confirmar contra el XLS vigente
 
-Resuelto en la v4: ruteo del 0 % con derecho (405/415 y 406/416), códigos 6/7 en compras (531/532 y 541/542), fórmula y calendario del 499 (483 + 484), condición del 560 (`full_credit_560`), decisión sobre 406/416 (se mantienen) y vigencia de las tarifas 12/14/15/13/8.
+Resuelto en la v4: ruteo del 0 % con derecho (405/415 y 406/416), códigos 6/7 en
+compras (531/541 no objeto y 532/542 exentas), fórmula y calendario del 499
+(483 + 484), condición del 560 (`full_credit_560`), decisión sobre 406/416 (se
+mantienen) y vigencia de las tarifas 12/14/15/13/8.
+
+La discrepancia `531/541` vs `532/542` queda cerrada técnicamente a favor del
+XLS: `531`/`541` son la fila de **adquisiciones no objeto de IVA** (bruto/neto)
+y `532`/`542` la de **adquisiciones exentas del pago de IVA**. El catálogo, el
+layout y el cálculo usan ese mapeo; **falta la firma del contador** para darlo
+por definitivo (`docs/fiscal-signoff.md`).
 
 Queda abierto:
 
@@ -230,4 +275,56 @@ Queda abierto:
 - Calendario de decretos del 8 % turismo por período declarado.
 - Mapa de casilleros de `LEGACY_PRE_2016` (607/619) si se soportan declaraciones anteriores a 2016.
 - Corregir en `tax_rates` las etiquetas de los códigos 6 (no objeto), 7 (exento) y 10 (13 % base legal) contra la ficha técnica del SRI; hoy el catálogo las rotula como 0 % especiales.
-- Periodicidad semestral y habilitación de bloques por perfil (RIMPE Emprendedor / Negocio Popular).
+- Periodicidad semestral y habilitación de bloques por perfil (RIMPE Emprendedor / Negocio Popular): implementadas en F5-09b/F5-09g (ver más abajo); queda la firma del contador sobre el detalle de habilitación por perfil.
+
+## Perfil del período y visibilidad de bloques (F5-09b)
+
+El asistente del SRI pregunta por el perfil de la operación antes de mostrar el formulario. `IvaDeclarationProfile` guarda una fila por empresa y período (`year` + mes de inicio + `period_kind`) con el mapa `pregunta → bool`. Las preguntas derivadas se recalculan en cada lectura desde los agregados y no se editan; las de criterio las confirma el contribuyente. Comercio exterior/activos fijos, turismo y retenciones se **sugieren** desde los comprobantes y el usuario puede corregirlas: la respuesta guardada prevalece sobre la sugerencia.
+
+| Pregunta | Derivada / sugerida | Bloque que habilita |
+| :-- | :-- | :-- |
+| `requires_values` | Derivada (hay ventas o compras) | — (control) |
+| `foreign_trade_or_fixed_assets` | Sugerida: contraparte con identificación no ecuatoriana; editable | Comercio exterior y activos fijos: `402/412/422`, `501/511/521`, `503-506/513-516/523-526` |
+| `credit_notes` | No | Ajustes por NC/ND: `424`, `443/453`, `544/554` |
+| `tourism` | Sugerida: tarifa 8 % en ventas o compras; editable | Tarifa variable turística: `203`, `410/420/430`, `530/533/534/565` |
+| `has_sales` | Derivada | — (control) |
+| `zero_rate_sales` | Derivada | — (control) |
+| `taxed_sales` | Derivada | — (control) |
+| `has_purchases` | Derivada | — (control) |
+| `withholdings` | Sugerida: comprobante de retención emitido con monto; editable | Agente de retención: `721-731`, `799-802` |
+| `construction_materials` | No (obligatoria) | 5 % materiales de construcción: `425/435/445` y `540/550/560` |
+
+Reglas:
+
+1. La visibilidad **no oculta la cifra**: el casillero viaja con `visible = false` y la vista plana (`/declarations/104/datos`) lo muestra.
+2. Las respuestas derivadas se recalculan aunque el cliente las envíe.
+3. Las preguntas con sugerencia parten del dato del período, pero aceptan la corrección del usuario; el perfil guardado conserva la respuesta confirmada y expone la sugerencia en paralelo (`suggestion`).
+4. La pregunta 10 es obligatoria: el backend exige un booleano. En la UI se muestra con `USwitch` y parte en «No»; el contribuyente lo activa si aplica.
+5. Un perfil confirmado se conserva; una declaración aprobada o presentada bloquea el cambio de perfil (`409 profile-locked`) y exige versión nueva.
+
+## Tabla de declaraciones previas (F5-09b)
+
+`GET /companies/{company}/form-104/declarations` alimenta la pantalla de entrada del formulario. Devuelve una fila por declaración con `period_label`, `period_kind`, `version`, `status`, `status_label`, `editable`, `tax_caused_cents` (`601`) y `total_cents` (`902`), además de las fechas de creación, aprobación y presentación. Los totales salen de la **foto guardada** en `tax_declarations.payload`, no del recálculo actual, para que la tabla muestre lo que se declaró.
+
+- Filtros combinables: `search` (año, mes o referencia de presentación), `year`, `period_kind` y `status`; `page` y `per_page` (máximo 50) controlan la paginación.
+- `GET /companies/{company}/form-104/declarations/{id}` devuelve la declaración completa con su `payload`, su historial y el detalle del período.
+- `editable` es verdadero **solo** para `draft`. Una declaración `in_review`, `approved`, `filed` o `superseded` se consulta pero no se modifica; corregirla exige generar la versión siguiente con motivo.
+- El asistente abre un borrador con la foto persistida en modo consulta; la acción «Editar» recalcula el borrador del período y permite guardarlo. Una declaración cerrada muestra el historial y deshabilita los botones de guardado.
+- La tabla y la vista de detalle respetan el aislamiento por empresa: una declaración de otra empresa responde `404`.
+
+## Periodicidad y rango del período (F5-09g)
+
+`fiscal_periods`, `tax_declarations` y `form104_line_overrides` incorporan `period_kind` (`monthly`, `semestral`, `annual`). `month` sigue siendo el **mes de inicio** del período: enero o julio para semestral y enero para anual. El rango de fechas se deriva del tipo, no se guarda duplicado.
+
+- Los agregados del semestre se recalculan sobre enero-junio o julio-diciembre de una sola pasada; no se suman agregados mensuales (sumar meses duplicaría las notas de crédito entre períodos).
+- La clave única de declaraciones y overrides incorpora `period_kind`, de modo que un período mensual y uno semestral del mismo año pueden coexistir.
+- Los registros existentes heredan `monthly`: ninguna declaración histórica cambia de período ni de cifras.
+- La declaración definitiva encadena `draft → in_review → approved` en una sola operación (`POST .../form-104/finalize`), conservando los eventos del ciclo de vida; el contenido queda bloqueado.
+
+## Estructura del asistente (grupos del formulario)
+
+`Form104OfficialForm::groups()` organiza los casilleros en los acordeones del portal: `tarifa_variable` (condicional por turismo), `ventas` (incluye liquidación `480-499` y conteos), `compras` (incluye factor `563/564` y conteos), `resumen`, `devolucion_isd` (condicional por exportaciones), `retenciones` (condicional) y `pago`. Cada bloque declara columnas (`bruto`, `neto`, `impuesto`, `value` o `rate`) y cada campo `row`, `column` y `span` para reproducir las celdas fusionadas del XLS.
+
+Casilleros informativos que el borrador expone como `unavailable` hasta que exista la fuente: `444` y `454` (reembolsos como intermediario, dependen del dato de la operación) y los conteos `111`, `113`, `115`, `117` y `119` (comprobantes del período; requieren el conteo sin doble conteo por tarifa, F5-09h).
+
+La UI usa el `UStepper` de Nuxt UI: horizontal en escritorio y vertical en pantallas pequeñas. El avance y la selección directa de un paso quedan bloqueados mientras la etapa no cumpla su condición (período agregado, cuestionario obligatorio respondido y confirmado, formulario listo). Los botones «Atrás»/«Continuar» son los controles explícitos del asistente. Si el período elegido no existe o está pendiente de agregación, el paso 1 ofrece «Recalcular agregados», que crea el período y consolida sus comprobantes antes de habilitar el avance; el bloque «Período seleccionado» indica el rango y el estado del período.

@@ -109,16 +109,100 @@ it('devuelve los campos del formulario oficial del 104 en su orden', function ()
     $fields = array_column($response->json('data.lines'), 'field');
 
     // Comienzo del formulario y transición entre secciones del XLS oficial.
-    expect($fields[0])->toBe('401')
-        ->and($fields)->toContain('409', '419', '429', '441')
-        ->and($fields)->toContain('480', '499')
-        ->and($fields)->toContain('500', '563', '564')
-        ->and($fields)->toContain('601', '620', '699')
-        ->and($fields)->toContain('721', '801')
+    expect($fields[0])->toBe('203')
+        ->and($fields)->toContain('401', '409', '410', '419', '424', '429', '430', '434', '441', '442', '443', '453')
+        ->and($fields)->toContain('480', '486', '487', '499')
+        ->and($fields)->toContain('500', '527', '530', '533', '534', '563', '564', '565')
+        ->and($fields)->toContain('601', '620', '622', '623', '624', '625', '699')
+        ->and($fields)->toContain('700', '701', '702', '721', '801', '802')
         ->and($fields)->toContain('859', '902', '999')
         ->and($fields[count($fields) - 1])->toBe('999');
 
     expect($response->json('data.official_form.sections'))->toHaveCount(6);
+});
+
+it('expone la distribución oficial del formulario con filas y estilos del SRI', function (): void {
+    $response = $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104?year=2026&month=9');
+
+    $response->assertOk();
+
+    $layout = $response->json('data.official_form.layout');
+    $lines = array_column($response->json('data.lines'), 'field');
+
+    expect($layout)->toHaveCount(7)
+        ->and(array_column($layout, 'key'))->toBe([
+            'tarifa_variable',
+            'ventas',
+            'compras',
+            'resumen',
+            'devolucion_isd',
+            'retenciones',
+            'pago',
+        ]);
+
+    $fields = [];
+    $styles = [];
+    $muted = [];
+
+    foreach ($layout as $group) {
+        expect($group['title'])->not->toBe('')
+            ->and($group['blocks'])->not->toBeEmpty();
+
+        foreach ($group['blocks'] as $block) {
+            expect($block['kind'])->toBeIn(['table', 'single', 'counts', 'bars']);
+
+            foreach ($block['rows'] as $row) {
+                if (array_key_exists('cells', $row)) {
+                    foreach (array_filter($row['cells']) as $field) {
+                        $fields[] = $field;
+                    }
+
+                    $styles[$row['style']] = ($styles[$row['style']] ?? 0) + 1;
+
+                    if ($row['muted'] === true) {
+                        $muted[] = $row['key'];
+                    }
+                } else {
+                    foreach (['left', 'right'] as $side) {
+                        if (($row[$side]['field'] ?? null) !== null) {
+                            $fields[] = $row[$side]['field'];
+                        }
+                    }
+
+                    if ($row['muted'] === true) {
+                        $muted[] = $row['key'];
+                    }
+                }
+            }
+        }
+    }
+
+    // La réplica filtra las filas condicionales según el perfil (F5-09b):
+    // por defecto solo quedan las filas habituales; las de turismo, comercio
+    // exterior, retenciones, notas de crédito y sustitutivas no se dibujan.
+    $hidden = ['402', '412', '422', '424', '404', '414', '406', '416', '408', '418',
+        '442', '434', '444', '454', '483', '501', '511', '521', '503', '513', '523',
+        '505', '515', '525', '507', '517', '532', '542', '544', '554', '535', '545',
+        '555', '527', '530', '533', '534', '565', '602', '605', '607', '608', '622',
+        '614', '615', '618', '890', '897', '898', '899', '903', '904', '907', '999'];
+
+    expect(array_values(array_diff($fields, $lines)))->toBe([])
+        ->and(array_diff($lines, $fields))->toContain(...$hidden)
+        ->and($styles)->toMatchArray(['normal' => 57, 'total' => 6, 'subtotal' => 1, 'bar' => 1, 'label' => 2])
+        ->and($muted)->toContain('ventas_tarifa_cinco')
+        ->and($muted)->toContain('adquisiciones_tarifa_cinco')
+        ->and($muted)->toContain('factor')
+        ->and($muted)->toHaveCount(4);
+
+    $ventas = collect($layout)->firstWhere('key', 'ventas');
+
+    expect($ventas['blocks'][0]['kind'])->toBe('table')
+        ->and($ventas['blocks'][0]['columns'])->toBe([
+            ['key' => 'bruto', 'label' => 'VALOR BRUTO', 'subtitle' => null],
+            ['key' => 'neto', 'label' => 'VALOR NETO', 'subtitle' => '(VALOR BRUTO - N/C)'],
+            ['key' => 'impuesto', 'label' => 'IMPUESTO GENERADO', 'subtitle' => null],
+        ]);
 });
 
 it('calcula ventas, IVA de compras, retenciones y crédito con fuente para drill-down', function (): void {
@@ -257,6 +341,26 @@ it('marca los campos de pago como de entrada manual', function (): void {
         ->and(form104Line($lines, '401')['manual'])->toBeFalse();
 });
 
+it('expone los casilleros oficiales añadidos en F5-09a sin ceros tácitos', function (): void {
+    $response = $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104?year=2026&month=9');
+
+    $response->assertOk();
+
+    $lines = $response->json('data.lines');
+
+    $newFields = [
+        '203', '410', '424', '430', '434', '442', '443', '453', '486', '487',
+        '527', '530', '533', '534', '565', '622', '623', '624', '625',
+        '700', '701', '702', '802',
+    ];
+
+    foreach ($newFields as $field) {
+        expect(form104Line($lines, $field)['value_cents'])->toBeNull()
+            ->and(form104Line($lines, $field)['unavailable'])->toBeTrue();
+    }
+});
+
 it('calcula el factor de proporcionalidad con la convención de F3-07', function (): void {
     // Ventas con tarifa general (100.000 al 15 %) y 100.000 al 0 %: el factor
     // es 100.000 / 200.000 = 0.500000.
@@ -318,7 +422,11 @@ it('usa los casilleros del catálogo vigentes en el último día del período', 
     expect($expected)->toBeGreaterThan(70);
     // 117 casilleros del catálogo versionado + el campo 420 (manual, sin fila
     // en form_lines) que el formulario vigente incluye en el factor 563.
-    expect($response->json('data.lines'))->toHaveCount(118);
+    // F5-09a añade 23 casilleros oficiales más (203, 410, 424, 430, 434, 442,
+    // 443, 453, 486, 487, 527, 530, 533, 534, 565, 622-625, 700-702 y 802).
+    // F5-09b suma los informativos del portal: 444, 454 y los contadores
+    // 111, 113, 115, 117 y 119.
+    expect($response->json('data.lines'))->toHaveCount(148);
 });
 
 it('separa el 5 % en 425/445 y 540/560 según el ruleset del período', function (): void {
@@ -477,10 +585,11 @@ it('separa no objeto y exento de la base gravada y rutea el 8 % como gravado', f
         ->and(form104Line($lines, '431')['unavailable'])->toBeFalse()
         ->and(form104Line($lines, '441')['unavailable'])->toBeTrue();
 
-    // En compras, 6 va a 531 y 7 a 541; los netos siguen pendientes.
+    // En compras, el código 6 va al bruto de 531 (no objeto) y el código 7 al
+    // bruto de 532 (exentas); los netos 541/542 siguen pendientes de las NC.
     expect(form104Line($lines, '531')['value_cents'])->toBe(5_000)
-        ->and(form104Line($lines, '541')['value_cents'])->toBe(7_000)
-        ->and(form104Line($lines, '532')['unavailable'])->toBeTrue()
+        ->and(form104Line($lines, '541')['unavailable'])->toBeTrue()
+        ->and(form104Line($lines, '532')['value_cents'])->toBe(7_000)
         ->and(form104Line($lines, '542')['unavailable'])->toBeTrue();
 
     // El IVA de compras solo suma las tarifas gravadas.

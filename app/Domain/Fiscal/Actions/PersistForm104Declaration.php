@@ -7,6 +7,7 @@ namespace App\Domain\Fiscal\Actions;
 use App\Domain\Companies\Models\Company;
 use App\Domain\Fiscal\Data\Form104Draft;
 use App\Domain\Fiscal\Enums\DeclarationStatus;
+use App\Domain\Fiscal\Enums\PeriodKind;
 use App\Domain\Fiscal\Exceptions\DeclarationLifecycleViolation;
 use App\Domain\Fiscal\Exceptions\FiscalDeclarationNotReady;
 use App\Domain\Fiscal\Models\DeclarationLineEntry;
@@ -38,20 +39,25 @@ final readonly class PersistForm104Declaration
         int $year,
         int $month,
         ?string $reason = null,
+        PeriodKind|string $kind = PeriodKind::Monthly,
     ): TaxDeclaration {
-        $draft = $this->build->handle($company, $year, $month);
+        $kind = $kind instanceof PeriodKind ? $kind : PeriodKind::fromValue($kind);
+        $month = $kind->startMonth($month);
+
+        $draft = $this->build->handle($company, $year, $month, $kind);
 
         $this->assertReady($draft);
 
         $payload = $draft->toArray();
         $checksum = DeclarationChecksum::of($payload);
 
-        return DB::transaction(function () use ($company, $user, $year, $month, $draft, $payload, $checksum, $reason): TaxDeclaration {
+        return DB::transaction(function () use ($company, $user, $year, $month, $kind, $draft, $payload, $checksum, $reason): TaxDeclaration {
             $existingDraft = TaxDeclaration::query()
                 ->where('company_id', $company->id)
                 ->where('form_code', Form104Draft::FORM_CODE)
                 ->where('year', $year)
                 ->where('month', $month)
+                ->where('period_kind', $kind->value)
                 ->where('status', DeclarationStatus::Draft->value)
                 ->lockForUpdate()
                 ->first();
@@ -73,6 +79,7 @@ final readonly class PersistForm104Declaration
                 ->where('form_code', Form104Draft::FORM_CODE)
                 ->where('year', $year)
                 ->where('month', $month)
+                ->where('period_kind', $kind->value)
                 ->orderByDesc('version')
                 ->lockForUpdate()
                 ->first();
@@ -91,6 +98,7 @@ final readonly class PersistForm104Declaration
                 'form_code' => Form104Draft::FORM_CODE,
                 'year' => $year,
                 'month' => $month,
+                'period_kind' => $kind->value,
                 'version' => $version,
                 'status' => DeclarationStatus::Draft,
                 'payload' => $payload,
@@ -143,6 +151,7 @@ final readonly class PersistForm104Declaration
             ->where('company_id', $declaration->company_id)
             ->where('year', $declaration->year)
             ->where('month', $declaration->month)
+            ->where('period_kind', $declaration->period_kind->value)
             ->first();
 
         foreach ($draft->toArray()['lines'] ?? [] as $line) {

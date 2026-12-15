@@ -1,11 +1,19 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import { postJson } from '@/lib/api';
 
+const route = useRoute();
 const router = useRouter();
+
+/** Ruta interna a la que volver tras verificar (el módulo previo). */
+function redirectTarget(): string | { name: 'dashboard' } {
+    const value = route.query.redirect;
+
+    return typeof value === 'string' && value.startsWith('/') ? value : { name: 'dashboard' };
+}
 
 const code = ref('');
 const recoveryCode = ref('');
@@ -25,7 +33,7 @@ async function submit(): Promise<void> {
         await postJson('/api/v1/auth/two-factor/challenge', useRecovery.value
             ? { recovery_code: recoveryCode.value }
             : { code: code.value });
-        await router.push({ name: 'dashboard' });
+        await router.push(redirectTarget());
     } catch (caught: unknown) {
         error.value = caught instanceof Error ? caught.message : 'No se pudo verificar el código.';
     } finally {

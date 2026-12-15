@@ -6,6 +6,7 @@ namespace App\Domain\Fiscal\Actions;
 
 use App\Domain\Companies\Models\Company;
 use App\Domain\Fiscal\Data\Form104Draft;
+use App\Domain\Fiscal\Enums\PeriodKind;
 use App\Domain\Fiscal\Exceptions\DeclarationLifecycleViolation;
 use App\Domain\Fiscal\Models\FiscalPeriod;
 use App\Domain\Fiscal\Models\Form104LineOverride;
@@ -18,15 +19,24 @@ use App\Domain\Fiscal\Models\Form104LineOverride;
  */
 final readonly class DeleteForm104LineOverride
 {
-    public function handle(Company $company, int $year, int $month, string $lineCode): bool
-    {
-        $this->assertPeriodEditable($company, $year, $month);
+    public function handle(
+        Company $company,
+        int $year,
+        int $month,
+        string $lineCode,
+        PeriodKind|string $kind = PeriodKind::Monthly,
+    ): bool {
+        $kind = $kind instanceof PeriodKind ? $kind : PeriodKind::fromValue($kind);
+        $month = $kind->startMonth($month);
+
+        $this->assertPeriodEditable($company, $year, $month, $kind);
 
         $override = Form104LineOverride::query()
             ->where('company_id', $company->id)
             ->where('form_code', Form104Draft::FORM_CODE)
             ->where('year', $year)
             ->where('month', $month)
+            ->where('period_kind', $kind->value)
             ->where('line_code', $lineCode)
             ->first();
 
@@ -39,12 +49,13 @@ final readonly class DeleteForm104LineOverride
         return true;
     }
 
-    private function assertPeriodEditable(Company $company, int $year, int $month): void
+    private function assertPeriodEditable(Company $company, int $year, int $month, PeriodKind $kind): void
     {
         $period = FiscalPeriod::query()
             ->where('company_id', $company->id)
             ->where('year', $year)
             ->where('month', $month)
+            ->where('period_kind', $kind->value)
             ->first();
 
         if ($period instanceof FiscalPeriod

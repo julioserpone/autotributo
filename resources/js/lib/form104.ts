@@ -1,4 +1,11 @@
-import type { Form104Draft, Form104Line, Form104OfficialSection } from '@/stores/form104';
+import type {
+    Form104Draft,
+    Form104Line,
+    Form104OfficialGroup,
+    Form104OfficialSection,
+    Form104PeriodOption,
+    PeriodKind,
+} from '@/stores/form104';
 
 /**
  * Etiquetas y agrupaciones del borrador del Formulario 104 (F4-09).
@@ -60,6 +67,25 @@ export function declarationStatusLabel(status: string | null | undefined): strin
     return declarationStatusLabels[status] ?? status;
 }
 
+const declarationStatusColors: Record<string, 'neutral' | 'info' | 'success' | 'primary'> = {
+    draft: 'neutral',
+    in_review: 'info',
+    approved: 'success',
+    filed: 'primary',
+    superseded: 'neutral',
+};
+
+/** Color de la insignia de estado de la declaración (tabla y asistente). */
+export function declarationStatusColor(
+    status: string | null | undefined,
+): 'neutral' | 'info' | 'success' | 'primary' {
+    if (status === null || status === undefined) {
+        return 'neutral';
+    }
+
+    return declarationStatusColors[status] ?? 'neutral';
+}
+
 const form104StateColors: Record<Form104LineState, 'success' | 'neutral' | 'warning'> = {
     value: 'success',
     zero: 'neutral',
@@ -84,6 +110,81 @@ export interface Form104SectionGroup {
     lines: Form104Line[];
     computed: number;
     pending: number;
+}
+
+export const periodKindLabels: Record<PeriodKind, string> = {
+    monthly: 'Mensual',
+    semestral: 'Semestral',
+    annual: 'Anual',
+};
+
+export function periodKindLabel(kind: PeriodKind): string {
+    return periodKindLabels[kind];
+}
+
+/**
+ * Opciones de período para el paso 1 del asistente.
+ *
+ * Mensual ofrece los 12 meses; semestral solo enero y julio (el mes de inicio
+ * del período) y anual solo enero. El backend normaliza el mes de todos modos,
+ * pero la UI no debe ofrecer combinaciones que no existen en el SRI.
+ */
+export function periodKindOptions(kind: PeriodKind, year: number): Form104PeriodOption[] {
+    if (kind === 'semestral') {
+        return [
+            { month: 1, label: `Primer semestre ${year}` },
+            { month: 7, label: `Segundo semestre ${year}` },
+        ];
+    }
+
+    if (kind === 'annual') {
+        return [{ month: 1, label: `Año ${year}` }];
+    }
+
+    return Array.from({ length: 12 }, (_, index) => {
+        const date = new Date(year, index, 1);
+
+        return {
+            month: index + 1,
+            label: date.toLocaleDateString('es-EC', { month: 'long', year: 'numeric' }),
+        };
+    });
+}
+
+/**
+ * Mes de inicio del período para una periodicidad.
+ *
+ * Al cambiar a semestral se conserva el semestre que contiene el mes
+ * seleccionado (enero–junio o julio–diciembre); anual siempre empieza en
+ * enero. Así noviembre cae en el segundo semestre y no en el primero.
+ */
+export function startMonthForKind(kind: PeriodKind, month: number): number {
+    if (kind === 'semestral') {
+        return month <= 6 ? 1 : 7;
+    }
+
+    if (kind === 'annual') {
+        return 1;
+    }
+
+    return month;
+}
+
+/** Casilleros visibles de un acordeón, agrupados por bloque y columna. */
+export function groupForm104Blocks(
+    group: Form104OfficialGroup,
+    lines: Form104Line[],
+): { key: string; title: string; columns: string[]; lines: Form104Line[] }[] {
+    const byField = new Map(lines.map((line) => [line.field, line]));
+
+    return group.blocks.map((block) => ({
+        key: block.key,
+        title: block.title,
+        columns: block.columns,
+        lines: block.fields
+            .map((field) => byField.get(field))
+            .filter((line): line is Form104Line => line !== undefined && line.visible !== false),
+    }));
 }
 
 export function groupForm104Lines(
@@ -114,6 +215,31 @@ export function form104Value(line: Form104Line, formatCents: (cents: number) => 
     }
 
     return formatCents(line.value_cents);
+}
+
+/**
+ * Importe con el formato del formulario del SRI (`2,096.67`).
+ *
+ * La réplica del 104 mantiene la presentación oficial: separador de miles con
+ * coma, decimales con punto y sin símbolo de moneda. El resto de la aplicación
+ * sigue usando `formatCents` en formato es-EC.
+ */
+export function formatSriAmount(cents: number): string {
+    return new Intl.NumberFormat('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    }).format(cents / 100);
+}
+
+/** Factor o tarifa con cuatro decimales, como el SRI (`0.0000`). */
+export function formatSriRate(rate: string | null): string {
+    if (rate === null || rate === '') {
+        return '—';
+    }
+
+    const numeric = Number(rate);
+
+    return Number.isNaN(numeric) ? rate : numeric.toFixed(4);
 }
 
 /** Ratio (`0.500000`) → porcentaje con dos decimales (`50,00 %`). */

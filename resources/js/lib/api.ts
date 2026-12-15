@@ -31,6 +31,11 @@ export class ApiError extends Error {
         return this.problem?.errors ?? {};
     }
 
+    /** Verdadero si la sesión caducó (401) o el usuario no tiene acceso (403). */
+    public get isUnauthorized(): boolean {
+        return this.status === 401;
+    }
+
     /** Primer mensaje de un campo concreto, para pintarlo junto al input. */
     public fieldError(field: string): string | null {
         return this.errors[field]?.[0] ?? null;
@@ -104,7 +109,16 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     });
 
     if (!response.ok) {
-        throw await toApiError(response);
+        const error = await toApiError(response);
+
+        // 401: la sesión caducó por inactividad (o se revocó). Se avisa al
+        // router para redirigir al login conservando la ruta actual; la excepción
+        // sigue viajando para que el llamador limpie su estado.
+        if (response.status === 401) {
+            onUnauthorized?.();
+        }
+
+        throw error;
     }
 
     // `DELETE` y otras acciones sin cuerpo: no hay JSON que parsear.
@@ -119,6 +133,18 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     }
 
     return JSON.parse(text) as T;
+}
+
+/**
+ * Manejador global de sesión caducada.
+ *
+ * El router lo registra una sola vez al arrancar; así `lib/api.ts` no depende
+ * de Pinia ni del router y las pruebas unitarias pueden reemplazarlo.
+ */
+let onUnauthorized: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+    onUnauthorized = handler;
 }
 
 export function getJson<T>(path: string): Promise<T> {

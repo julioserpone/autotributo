@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router';
 
+import { setUnauthorizedHandler } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth';
 import { useCompanyStore } from '@/stores/company';
 
@@ -15,6 +16,8 @@ const FiscalDocumentInboxPage = () => import('@/pages/FiscalDocumentInboxPage.vu
 const FiscalFindingsPage = () => import('@/pages/FiscalFindingsPage.vue');
 const FiscalSignoffsPage = () => import('@/pages/FiscalSignoffsPage.vue');
 const PercentageTablesPage = () => import('@/pages/PercentageTablesPage.vue');
+const Form104DeclarationsPage = () => import('@/pages/Form104DeclarationsPage.vue');
+const Form104WizardPage = () => import('@/pages/Form104WizardPage.vue');
 const Form104Page = () => import('@/pages/Form104Page.vue');
 const Form103Page = () => import('@/pages/Form103Page.vue');
 const Form102Page = () => import('@/pages/Form102Page.vue');
@@ -113,10 +116,34 @@ const router = createRouter({
             meta: { title: 'Revisión de clasificación', requiresCompany: true },
         },
         {
+            // Entrada del 104: declaraciones previas con filtros. Desde aquí se
+            // crea una nueva o se abre un borrador para editarlo.
             path: '/declarations/104',
             name: 'form-104',
-            component: Form104Page,
+            component: Form104DeclarationsPage,
             meta: { title: 'Formulario 104', requiresCompany: true },
+        },
+        {
+            path: '/declarations/104/nueva',
+            name: 'form-104-new',
+            component: Form104WizardPage,
+            meta: { title: 'Nueva declaración 104', requiresCompany: true },
+        },
+        {
+            // Consulta o edición de una declaración guardada. El query `mode`
+            // decide si se abre la foto persistida o el borrador editable.
+            path: '/declarations/104/declaracion/:declarationId',
+            name: 'form-104-declaration',
+            component: Form104WizardPage,
+            meta: { title: 'Declaración 104', requiresCompany: true },
+        },
+        {
+            // Vista plana con todos los casilleros del formulario calculado.
+            // El asistente la enlaza como «Formulario calculado».
+            path: '/declarations/104/datos',
+            name: 'form-104-data',
+            component: Form104Page,
+            meta: { title: 'Formulario 104 · datos', requiresCompany: true },
         },
         {
             path: '/declarations/103',
@@ -153,7 +180,10 @@ router.beforeEach(async (to) => {
 
     const auth = useAuthStore();
 
-    if (auth.user === null && !auth.loading) {
+    // La sesión pudo caducar por inactividad mientras el usuario estaba en una
+    // página: se revalida en cada navegación aunque el store conserve un
+    // usuario en memoria. Si ya hay una comprobación en vuelo se espera a ella.
+    if (!auth.loading) {
         await auth.fetchMe();
     }
 
@@ -178,6 +208,23 @@ router.beforeEach(async (to) => {
     }
 
     return true;
+});
+
+/**
+ * Sesión caducada por inactividad: cualquier petición que responda 401 lleva
+ * al login y guarda la ruta donde estaba el usuario para volver tras ingresar.
+ */
+setUnauthorizedHandler(() => {
+    const current = router.currentRoute.value;
+
+    if (current.meta.public === true && current.name === 'login') {
+        return;
+    }
+
+    void router.replace({
+        name: 'login',
+        query: { redirect: current.fullPath, expired: '1' },
+    });
 });
 
 export default router;

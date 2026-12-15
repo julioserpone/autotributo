@@ -11,6 +11,7 @@ import {
     formatFactor,
     formatPercent,
     groupForm104Lines,
+    startMonthForKind,
 } from '@/lib/form104';
 
 function line(overrides: Partial<Form104Line> = {}): Form104Line {
@@ -172,5 +173,18 @@ describe('declarationStatusLabel', () => {
         expect(declarationStatusLabel('archived')).toBe('archived');
         expect(declarationStatusLabel(null)).toBe('—');
         expect(declarationStatusLabel('')).toBe('—');
+    });
+});
+
+describe('startMonthForKind', () => {
+    it('conserva el semestre que contiene el mes al cambiar a semestral', () => {
+        expect(startMonthForKind('semestral', 11)).toBe(7);
+        expect(startMonthForKind('semestral', 6)).toBe(1);
+        expect(startMonthForKind('semestral', 7)).toBe(7);
+    });
+
+    it('usa enero para anual y conserva el mes en mensual', () => {
+        expect(startMonthForKind('annual', 11)).toBe(1);
+        expect(startMonthForKind('monthly', 11)).toBe(11);
     });
 });
