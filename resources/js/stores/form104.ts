@@ -48,6 +48,10 @@ export interface Form104Line {
     manual: boolean;
     /** Cifra confirmada por el contador; reemplaza el cálculo automático. */
     overridden: boolean;
+    /** Arrastre de la declaración cerrada anterior: no se edita en el período (F5-09f). */
+    readonly?: boolean;
+    /** Hallazgos de validación del SRI que afectan al casillero (F5-09f). */
+    validation_errors?: string[];
     override_reason: string | null;
     override: {
         id: number;
@@ -301,6 +305,26 @@ export interface Form104Draft {
     };
     previous_periods: { year: number; month: number; status: string | null; complete: boolean }[];
     findings: { code: string; label: string; severity: string; total: number }[];
+    /** Arrastre de la declaración cerrada anterior (F5-09f). */
+    carry_forward?: {
+        status: 'completed' | 'confirmed_zero' | 'pending';
+        declaration_id: number | null;
+        period_label: string | null;
+        fields: Record<string, {
+            status: 'completed' | 'confirmed_zero' | 'pending';
+            declaration_id: number | null;
+            period_label: string | null;
+            source: { field: string; value_cents: number } | null;
+            value_cents: number | null;
+        }>;
+    };
+    /** Validaciones del SRI del período (F5-09f). */
+    validation_findings?: {
+        code: string;
+        field: string;
+        message: string;
+        severity: string;
+    }[];
     /** Cuestionario del paso 2 resuelto para el período (F5-09b). */
     profile: Form104Profile;
     official_form: {

@@ -328,3 +328,21 @@ Reglas:
 Casilleros informativos que el borrador expone como `unavailable` hasta que exista la fuente: `444` y `454` (reembolsos como intermediario, dependen del dato de la operación) y los conteos `111`, `113`, `115`, `117` y `119` (comprobantes del período; requieren el conteo sin doble conteo por tarifa, F5-09h).
 
 La UI usa el `UStepper` de Nuxt UI: horizontal en escritorio y vertical en pantallas pequeñas. El avance y la selección directa de un paso quedan bloqueados mientras la etapa no cumpla su condición (período agregado, cuestionario obligatorio respondido y confirmado, formulario listo). Los botones «Atrás»/«Continuar» son los controles explícitos del asistente. Si el período elegido no existe o está pendiente de agregación, el paso 1 ofrece «Recalcular agregados», que crea el período y consolida sus comprobantes antes de habilitar el avance; el bloque «Período seleccionado» indica el rango y el estado del período.
+
+## Arrastre de saldos y validaciones del SRI (F5-09f, 2026-12-15)
+
+Fuente: última declaración 104 **cerrada** (`approved`/`filed`) del período anterior del mismo contribuyente y periodicidad. Los borradores, declaraciones en revisión y versiones reemplazadas no son fuente. los casilleros de arrastre son de solo lectura en el período actual (`readonly: true`), no se editan ni exigen firma.
+
+| Destino | Origen | Nota |
+| :-- | :-- | :-- |
+| `483` | `485` | Impuesto a liquidar del período anterior; entra en `499 = 483 + 484`. |
+| `605` | `615` | Crédito tributario no consumido (medios electrónicos). |
+| `606` | `617` | Retenciones no compensadas. |
+| `607` | `618` | Compensación con medio electrónico. |
+| `608` | `619` | Compensación de zonas afectadas. |
+
+- **Sin fuente no hay cero:** si no existe declaración cerrada anterior o el casillero de origen no se confirmó, el casillero queda `unavailable` (`carry_forward.status = pending`) y el contador puede confirmarlo por override.
+- **Validaciones:** `605 ≤ 615`, `606 ≤ 617`, `608 ≤ 619`, `802 ≤ 731` y `≤ 522`, `700 > 0 ⇒ 702 > 0`, `601`/`602` mutuamente excluyentes, `890 > 0 ⇒ 104` (declaración sustitutiva, pregunta 11). Solo se comparan casilleros con cifra conocida.
+- **Bloqueo:** una declaración con hallazgos `error` persistidos no se aprueba (422 `declaration-lifecycle-violation`).
+- **Pendiente de firma:** criterio de arrastre y validaciones; `563 = (411+412+415+416+417+418+420)/419` y `564` siguen sin estimarse en el borrador.
+

@@ -2,7 +2,7 @@
 
 > Tabla viva del proyecto. Se actualiza al cerrar cada tarea (una tarea = un commit/PR). La fuente de verdad del alcance sigue siendo `docs/02-implementation-plan.md`.
 
-**Última actualización:** 2026-12-14
+**Última actualización:** 2026-12-15
 
 ## Resumen por fase
 
@@ -100,7 +100,7 @@
 |---|---|---|---|
 | F3 · Motor fiscal + IA | F3-01…F3-09 | En curso (8/9) | P2 (F3-08 evaluación, bloqueada por dataset) · pendiente firma del contador |
 | F4 · Frontend | F4-01…F4-11 (+ F4-08b, F4-12, F4-13) | En curso (8/11 + F4-08b/F4-13) | P2 (F4-10/11/12) |
-| F5 · Declaraciones | F5-01…F5-09 | En curso (8/9 + F5-01b, F5-09d) | **P1:** F5-02 base y F5-05 ciclo de vida completados · **P1.5:** F5-07 validación integral completada · **P2:** F5-06 reconciliación, F5-03 Formulario 103, F5-04 Formulario 102/101 y F5-09d ajustes NC/ND completados · resto F5-08/F5-09 tras firma; flujo de aprobación interna operativo |
+| F5 · Declaraciones | F5-01…F5-09 | En curso (8/9 + F5-01b, F5-09d, F5-09f) | **P1:** F5-02 base y F5-05 ciclo de vida completados · **P1.5:** F5-07 validación integral completada · **P2:** F5-06 reconciliación, F5-03 Formulario 103, F5-04 Formulario 102/101, F5-09d ajustes NC/ND y F5-09f arrastre y validaciones del SRI completados · resto F5-08/F5-09 tras firma; flujo de aprobación interna operativo |
 | F6 · Hardening y beta | F6-01…F6-08 | Pendiente | P3 (lanzamiento) |
 
 ## Registro de PRs recientes (2026-11-06 → 2026-11-23)
@@ -558,3 +558,11 @@ recibidos queda intacto.
 - **Sesión por inactividad:** `lib/api` captura `401` y el router redirige a login con `redirect` a la ruta actual; Login y el desafío 2FA vuelven al módulo tras autenticar. Cada navegación revalida con `fetchMe`; los stores no muestran el error de sesión.
 - **Formulario calculado:** `setPeriod` normaliza el mes a una opción válida de la periodicidad (evita el `12` crudo al volver atrás); `DashboardPeriodPicker` bloquea «Mes siguiente» al llegar al mes actual; la vista de datos sincroniza el período en la URL.
 - **Pruebas:** `Form104DraftApiTest`, `Form104WizardApiTest`, `Form104OverrideApiTest`, `Form104OfficialGrid.spec.ts`, `DashboardPeriodPicker.spec.ts`, `Form104WizardPage.spec.ts`, `Form104Page.spec.ts`, `router/index.spec.ts`, `lib/api.spec.ts`. `make check` verde.
+
+## Revisión 2026-12-15 — arrastre de saldos y validaciones del SRI (F5-09f)
+- **Arrastre (`Form104CarryForward`):** `483 ← 485`, `605 ← 615`, `606 ← 617`, `607 ← 618` y `608 ← 619` se copian de la última declaración 104 **cerrada** (`approved`/`filed`) del período anterior del mismo contribuyente y periodicidad. Los borradores, declaraciones en revisión y versiones reemplazadas no son fuente. Los cinco casilleros salen con `readonly: true` en el borrador y `Form104OfficialGrid` no ofrece confirmarlos; el 483 entra en el total liquidable (`499 = 483 + 484`).
+- **Sin fuente no hay cero:** si no existe declaración cerrada anterior o el casillero de origen está sin confirmar, el casillero queda `unavailable` y `carry_forward.status = pending`; el contador puede confirmarlo por override. El borrador expone `carry_forward` (`status`, `declaration_id`, `period_label`, `fields`).
+- **Validaciones del SRI:** el borrador publica `validation_findings` (`code`, `field`, `message`, `severity`) y adjunta `validation_errors` al casillero afectado: `605 ≤ 615`, `606 ≤ 617`, `608 ≤ 619`, `802 ≤ 731` y `≤ 522`, `700 > 0 ⇒ 702 > 0`, `601`/`602` mutuamente excluyentes y `890 > 0 ⇒ 104` (contra la pregunta 11 del perfil). Solo se comparan casilleros con cifra conocida.
+- **Bloqueo:** `TransitionDeclaration` rechaza aprobar una declaración con hallazgos `error` persistidos (422 `declaration-lifecycle-violation`, `DeclarationLifecycleViolation::validationFindings`).
+- **Pruebas:** `Form104CarryForwardApiTest` (11 tests: arrastre completo, sin fuente, borradores/in_review/superseded, filed, casillero origin pendiente, semestral, aislamiento por empresa y por tenant, limites, mutuamente excluyentes, 890 sin sustitutiva y bloqueo de aprobación) y test de `readonly` en `Form104OfficialGrid.spec.ts`. `Form104DraftApiTest` ajustado: 483 sin fuente cuando no hay declaración previa. `make check` verde.
+- **Pendiente:** firma del contador sobre las validaciones y el criterio de arrastre (`docs/fiscal-signoff.md`); 563/564 siguen sin estimarse.

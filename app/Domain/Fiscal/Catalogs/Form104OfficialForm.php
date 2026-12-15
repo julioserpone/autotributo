@@ -442,6 +442,19 @@ final class Form104OfficialForm
         '902',
     ];
 
+    /**
+     * Casilleros de arrastre de la declaración cerrada anterior (F5-09f).
+     *
+     * Se copian del período anterior y no se editan en el actual. Si no hay
+     * declaración previa local, el contador puede confirmarlos por override
+     * (salvo que se bloquee la edición desde el borrador); por eso la regla de
+     * solo lectura vive en el borrador (`readonly`) y no en la lista de
+     * bloqueados de edición.
+     *
+     * @var list<string>
+     */
+    public const CARRY_FORWARD_FIELDS = ['483', '605', '606', '607', '608'];
+
     public static function isEditableField(string $field): bool
     {
         return self::hasField($field) && ! in_array($field, self::LOCKED_FIELDS, true);

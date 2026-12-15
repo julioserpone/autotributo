@@ -7,15 +7,18 @@ namespace App\Domain\Fiscal\Actions;
 use App\Domain\Companies\Models\Company;
 use App\Domain\Fiscal\Catalogs\Form104OfficialForm;
 use App\Domain\Fiscal\Catalogs\Form104Ruleset;
+use App\Domain\Fiscal\Data\CarryForwardData;
 use App\Domain\Fiscal\Data\Form104Draft;
 use App\Domain\Fiscal\Enums\FiscalRiskCode;
 use App\Domain\Fiscal\Enums\FiscalRiskStatus;
+use App\Domain\Fiscal\Enums\IvaQuestion;
 use App\Domain\Fiscal\Enums\PeriodKind;
 use App\Domain\Fiscal\Models\FiscalFinding;
 use App\Domain\Fiscal\Models\FiscalPeriod;
 use App\Domain\Fiscal\Models\Form104LineOverride;
 use App\Domain\Fiscal\Models\FormLine;
 use App\Domain\Fiscal\Models\PeriodAggregate;
+use App\Domain\Fiscal\Support\Form104CarryForward;
 use App\Domain\FiscalDocuments\Models\FiscalDocument;
 use App\Domain\Sri\Enums\SriDocumentType;
 use Illuminate\Support\Carbon;
@@ -61,7 +64,10 @@ final readonly class BuildForm104Draft
      */
     private const NOTE_563 = 'Factor 563 = (411 + 412 + 415 + 416 + 417 + 418 + 420) / 419, redondeado a 6 decimales HALF_UP. No se estima en el borrador: requiere clasificar toda la venta (0 % con y sin derecho, exportaciones, tarifa 5 % y campo 420) y conciliar con la base del 419.';
 
-    public function __construct(private ResolveIvaDeclarationProfile $profile) {}
+    public function __construct(
+        private ResolveIvaDeclarationProfile $profile,
+        private Form104CarryForward $carryForward,
+    ) {}
 
     /**
      * Construye el borrador del período.
@@ -101,7 +107,8 @@ final readonly class BuildForm104Draft
             'date_to' => $end->toDateString(),
         ];
 
-        $values = $this->values($company, $aggregates, $ruleset, $start, $end);
+        $carryForward = $this->carryForward->resolve($company, $year, $month, $kind);
+        $values = $this->values($company, $aggregates, $ruleset, $start, $end, $carryForward);
 
         $catalog = FormLine::query()
             ->validOn($end->toDateString())
@@ -162,6 +169,8 @@ final readonly class BuildForm104Draft
             && $period->locked_at === null
             && ! in_array((string) $period->status, ['locked', 'closed'], true);
 
+        $lines = $this->withValidationFindings($lines, $profile);
+
         return new Form104Draft(
             company: [
                 'public_id' => $company->public_id,
@@ -209,6 +218,16 @@ final readonly class BuildForm104Draft
             previous_periods: $this->previousPeriods($company, $year, $month, $kind),
             findings: $this->findings($company, $start, $end),
             profile: $profile,
+            carry_forward: [
+                'status' => $this->carryForwardStatus($carryForward),
+                'declaration_id' => $carryForward[483]->declarationId,
+                'period_label' => $carryForward[483]->periodLabel,
+                'fields' => array_map(
+                    static fn (CarryForwardData $carry): array => $carry->toArray(),
+                    $carryForward,
+                ),
+            ],
+            validation_findings: $this->validationFindings($lines, $profile),
             official_form: [
                 'form_code' => Form104Draft::FORM_CODE,
                 'resolution' => Form104OfficialForm::RESOLUTION,
@@ -297,10 +316,17 @@ final readonly class BuildForm104Draft
      * de esa fecha.
      *
      * @param  list<array<string, mixed>>  $aggregates
+     * @param  array<int|string, CarryForwardData>  $carryForward
      * @return array<string, mixed>
      */
-    private function values(Company $company, array $aggregates, Form104Ruleset $ruleset, Carbon $start, Carbon $end): array
-    {
+    private function values(
+        Company $company,
+        array $aggregates,
+        Form104Ruleset $ruleset,
+        Carbon $start,
+        Carbon $end,
+        array $carryForward,
+    ): array {
         $sales = $this->iva($aggregates, 'sales', $ruleset->hasFivePercentSales());
         $purchases = $this->iva($aggregates, 'purchases', $ruleset->hasFivePercentPurchases());
 
@@ -331,7 +357,12 @@ final readonly class BuildForm104Draft
         // cerrar la declaración anterior (F5-05); hasta entonces se asume 0 y
         // se marca como estimación para firma.
         $totalSalesTax = $gravadasIva + $fiveIva;
-        $carriedForward = 0;
+
+        // F5-09f: 483 sale del 485 de la declaración cerrada anterior. Si no
+        // hay declaración previa local el casillero queda sin fuente (ver
+        // `carriedForwardLine`); no se asume un cero silencioso.
+        $carriedForwardKnown = $carryForward[483]->hasSource();
+        $carriedForward = $carriedForwardKnown ? $carryForward[483]->valueCents : 0;
         $liquidable = $totalSalesTax;
         $deferred = 0;
         $totalLiquidable = $carriedForward + $liquidable;
@@ -358,6 +389,8 @@ final readonly class BuildForm104Draft
             'sales_not_object_base' => $salesNotObjectBase,
             'purchases_no_object_base' => $purchasesNoObjectBase,
             'purchases_exempt_base' => $purchasesExemptBase,
+            'carry_forward' => $carryForward,
+            'carried_forward_known' => $carriedForwardKnown,
             'carried_forward_483' => $carriedForward,
             'liquidable_484' => $liquidable,
             'deferred_485' => $deferred,
@@ -469,7 +502,7 @@ final readonly class BuildForm104Draft
             '480' => $this->paymentLine($base, $values['cash_sales_base'], 'ventas', [...$periodFilter, 'payment_type' => 'cash'], 'Transferencias gravadas tarifa distinta de 0 % a contado, según el bloque <pagos>.', $values['unclassified_sales_base']),
             '481' => $this->paymentLine($base, $values['credit_sales_base'], 'ventas', [...$periodFilter, 'payment_type' => 'credit'], 'Transferencias gravadas tarifa distinta de 0 % a crédito (plazo mayor a cero), según el bloque <pagos>. El neto exigido es 411 + 412 + 435.', $values['unclassified_sales_base']),
             '482' => $this->amount($base, $values['total_sales_tax'], 'ventas', $periodFilter, 'Trasládese el 429. Sujeto a conciliación y a la clasificación de activos fijos y notas de crédito.', requiresSignoff: true),
-            '483' => $this->derived($base, $values['carried_forward_483'], 'Arrastre del 485 de la declaración anterior. Se asume 0 mientras no se registre el cierre previo (F5-05); confirmar si hubo diferimiento.'),
+            '483' => $this->carriedForwardLine($base, $field['field'], $values['carry_forward'], $periodFilter),
             '484' => $this->derived($base, $values['liquidable_484'], 'Estimación sin diferimiento: la porción exigible del mes equivale al total generado. Si aplica el Art. 67 LRTI, capturar 480/481 y el arrastre antes de declarar.'),
             '485' => $this->derived($base, $values['deferred_485'], 'Impuesto diferido al próximo mes. Es 0 cuando no aplica diferimiento; se recalcula al cerrar la declaración (F5-05).'),
             '499' => $this->derived($base, $values['total_liquidable_499'], 'Estimación sin diferimiento: 483 + 484. Requiere conciliación y firma antes de presentar.'),
@@ -509,10 +542,19 @@ final readonly class BuildForm104Draft
 
             // Resumen impositivo.
             '601', '602', '620', '699' => $this->unavailable($base, 'El resumen impositivo depende de la liquidación del mes, los saldos del mes anterior y la firma del contador (F5-02).'),
-            '603', '604', '607', '608', '610', '611', '612', '613', '614', '618', '619' => $this->unavailable($base, 'Compensaciones, ajustes y saldos del mes anterior: llegan con el ciclo de vida de la declaración (F5-02/F5-05).'),
-            '605', '606' => $this->unavailable($base, 'El saldo de crédito del mes anterior llega con el ciclo de vida de la declaración (F5-02/F5-05).'),
-            '609' => $this->amount($base, $values['withholdings']['iva_received'], 'compras', $periodFilter, 'Retenciones de IVA recibidas; revisar comprobantes antes de declarar.', requiresSignoff: true),
+            '603', '604', '610', '611', '612', '613', '614' => $this->unavailable($base, 'Compensaciones, ajustes y saldos del mes anterior: llegan con el ciclo de vida de la declaración (F5-02/F5-05).'),
+            // F5-09f: arrastre de la declaración cerrada anterior. 605/606/607/608
+            // y 618/619 son de solo lectura en el período actual; si no hay
+            // declaración previa local, quedan sin fuente (el contador confirma
+            // el saldo por override).
+            '605', '606', '607', '608' => $this->carriedForwardLine(
+                $base,
+                $field['field'],
+                $values['carry_forward'],
+            ),
             '615', '617' => $this->unavailable($base, 'El saldo que pasa al próximo período se determina al cerrar la declaración (F5-02/F5-05).'),
+            '618', '619' => $this->unavailable($base, 'Saldo por compensación con medio electrónico o zonas afectadas: llega con el cierre de la declaración (F5-02/F5-05).'),
+            '609' => $this->amount($base, $values['withholdings']['iva_received'], 'compras', $periodFilter, 'Retenciones de IVA recibidas; revisar comprobantes antes de declarar.', requiresSignoff: true),
             '621' => $this->unavailable($base, 'Aplica solo a ejercicios anteriores a 2013.'),
 
             // Agente de retención del IVA.
@@ -538,8 +580,8 @@ final readonly class BuildForm104Draft
             '486', '487' => $this->unavailable($base, 'Diferimiento o ajuste de ventas a crédito: requiere captura del contador y el cierre de la liquidación (F5-02/F5-05).'),
             '527', '530', '533', '534', '565' => $this->unavailable($base, 'Tarifa variable o 5 % en adquisiciones: requiere clasificación de naturaleza IVA por ítem (F5-09c).'),
             '622', '623', '624', '625' => $this->unavailable($base, 'IVA pagado y no compensado que se carga al gasto: llega con el cierre de la declaración anterior (F5-05).'),
-            '700', '701', '702' => $this->unavailable($base, 'ISD exportadores: requiere el perfil de exportador habitual (F5-09b).'),
-            '802' => $this->unavailable($base, 'Compensación con retenciones: requiere la información de devoluciones (F5-02).'),
+            '700', '701', '702' => $this->isdLine($base, $field['field'], $values),
+            '802' => $this->unavailable($base, 'Compensación con retenciones: tope 802 ≤ 731 y ≤ 522; requiere el dato de compensaciones del período y la firma del contador (F5-02).'),
 
             default => $this->unavailable($base, 'Casillero sin regla de cálculo en el borrador de F4-09.'),
         };
@@ -635,6 +677,237 @@ final readonly class BuildForm104Draft
                 requiresSignoff: true,
             ),
         ];
+    }
+
+    /**
+     * Casillero de arrastre de la declaración cerrada anterior (F5-09f).
+     *
+     * `483` (de `485`), `605` (de `615`), `606` (de `617`), `607` (de `618`),
+     * `608` (de `619`) y los saldos que pasan al período siguiente (`615`,
+     * `617`, `618`, `619`) son de solo lectura: se copian del período anterior
+     * y no se editan. Si no hay declaración previa local cerrada no se asume
+     * cero: el casillero queda sin fuente y el contador lo confirma por
+     * override.
+     *
+     * @param  array<string, mixed>  $base
+     * @param  array<int|string, CarryForwardData>  $carryForward
+     * @param  array<string, string>  $periodFilter
+     * @return array<string, mixed>
+     */
+    private function carriedForwardLine(
+        array $base,
+        string $field,
+        array $carryForward,
+        array $periodFilter = [],
+    ): array {
+        $carry = $carryForward[$field] ?? null;
+        $source = Form104CarryForward::sourceFor($field);
+
+        if (! $carry instanceof CarryForwardData || ! $carry->hasSource()) {
+            return $this->unavailable($base, sprintf(
+                'Arrastre del campo %s de la declaración cerrada anterior: no hay declaración previa local o su saldo no se confirmó. No se asume cero; el contador puede confirmarlo por override.',
+                $source ?? '—',
+            ));
+        }
+
+        $note = sprintf(
+            'Arrastre no editable: %s de la declaración %s (%s). %s',
+            $source,
+            $carry->periodLabel ?? 'anterior',
+            $carry->status === CarryForwardData::STATUS_CONFIRMED_ZERO ? 'confirmado en cero' : 'cerrada',
+            $field === '483'
+                ? 'Se suma al impuesto liquidable del período.'
+                : 'Saldo de crédito o compensación del período anterior.',
+        );
+
+        $line = $field === '483'
+            ? $this->derived($base, $carry->valueCents, $note)
+            : $this->carriedAmount($base, $carry, $note, $periodFilter);
+
+        $line['readonly'] = true;
+        $line['carry_forward'] = [
+            'source_field' => $source,
+            'declaration_id' => $carry->declarationId,
+            'period_label' => $carry->periodLabel,
+            'status' => $carry->status,
+        ];
+
+        return $line;
+    }
+
+    /**
+     * Casillero 605-608: saldo arrastrado del período anterior.
+     *
+     * @param  array<string, mixed>  $base
+     * @param  array<string, string>  $periodFilter
+     * @return array<string, mixed>
+     */
+    private function carriedAmount(array $base, CarryForwardData $carry, string $note, array $periodFilter): array
+    {
+        return $this->amount($base, $carry->valueCents, 'compras', $periodFilter, $note, requiresSignoff: false);
+    }
+
+    /**
+     * Estado agregado del arrastre: `pending` si no se encontró la
+     * declaración cerrada anterior; si se encontró, `completed` cuando al
+     * menos un casillero trae cifra conocida y `confirmed_zero` si ninguno la
+     * trae. El detalle por casillero vive en `fields`.
+     *
+     * @param  array<int|string, CarryForwardData>  $carryForward
+     */
+    private function carryForwardStatus(array $carryForward): string
+    {
+        $declarationIds = array_filter(array_map(
+            static fn (CarryForwardData $carry): ?int => $carry->declarationId,
+            $carryForward,
+        ));
+
+        if ($declarationIds === []) {
+            return CarryForwardData::STATUS_PENDING;
+        }
+
+        foreach ($carryForward as $carry) {
+            if ($carry->hasSource()) {
+                return CarryForwardData::STATUS_COMPLETED;
+            }
+        }
+
+        return CarryForwardData::STATUS_CONFIRMED_ZERO;
+    }
+
+    /**
+     * Casilleros de ISD de exportadores (F5-09f): `702` solo tiene sentido si
+     * `700 > 0`; sin el dato del perfil de exportador no se presenta cifra.
+     *
+     * @param  array<string, mixed>  $base
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    private function isdLine(array $base, string $field, array $values): array
+    {
+        $line = $this->unavailable($base, 'ISD exportadores: requiere el perfil de exportador habitual (F5-09b) y el dato de importaciones de materias primas (700).');
+
+        if ($field === '702') {
+            $line['note'] = 'Proporción del ingreso neto de divisas: solo aplica si 700 > 0.';
+        }
+
+        return $line;
+    }
+
+    /**
+     * Valida `605 ≤ 615`, `606 ≤ 617`, `608 ≤ 619`, `802 ≤ 731` y `≤ 522`,
+     * `700 > 0 ⇒ 702 > 0`, `601`/`602` mutuamente excluyentes y `890 > 0 ⇒ 104`.
+     *
+     * Las validaciones solo se emiten cuando ambos casilleros tienen cifra
+     * conocida: un casillero sin fuente no se compara como si fuera cero.
+     * La regla `890 > 0 ⇒ 104` se evalúa contra la respuesta de la pregunta 11
+     * (declaración sustitutiva) del perfil del período.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @param  array<string, mixed>  $profile
+     * @return list<array{code: string, field: string, message: string, severity: string}>
+     */
+    private function validationFindings(array $lines, array $profile): array
+    {
+        $byField = [];
+
+        foreach ($lines as $line) {
+            if (is_array($line) && is_string($line['field'] ?? null)) {
+                $byField[$line['field']] = $line;
+            }
+        }
+
+        $findings = [];
+        $value = static fn (string $field): ?int => isset($byField[$field]) && is_array($byField[$field]) && is_int($byField[$field]['value_cents'] ?? null)
+            ? $byField[$field]['value_cents']
+            : null;
+
+        $lessOrEqual = static function (string $left, string $right) use ($value, &$findings): void {
+            $leftValue = $value($left);
+            $rightValue = $value($right);
+
+            if ($leftValue !== null && $rightValue !== null && $leftValue > $rightValue) {
+                $findings[] = [
+                    'code' => 'limit_exceeded',
+                    'field' => $left,
+                    'message' => sprintf('El casillero %s no puede superar el %s (%s > %s).', $left, $right, $leftValue, $rightValue),
+                    'severity' => 'error',
+                ];
+            }
+        };
+
+        $lessOrEqual('605', '615');
+        $lessOrEqual('606', '617');
+        $lessOrEqual('608', '619');
+        $lessOrEqual('802', '731');
+        $lessOrEqual('802', '522');
+
+        if (($value('700') ?? 0) > 0 && ($value('702') ?? 0) <= 0) {
+            $findings[] = [
+                'code' => 'isd_proportion_required',
+                'field' => '702',
+                'message' => 'Si el casillero 700 es mayor que cero, el 702 (proporción) debe ser mayor que cero.',
+                'severity' => 'error',
+            ];
+        }
+
+        $taxCaused = $value('601');
+        $taxCredit = $value('602');
+
+        if ($taxCaused !== null && $taxCredit !== null && $taxCaused > 0 && $taxCredit > 0) {
+            $findings[] = [
+                'code' => 'mutually_exclusive',
+                'field' => '601',
+                'message' => 'Los casilleros 601 (impuesto causado) y 602 (crédito aplicable) son mutuamente excluyentes.',
+                'severity' => 'error',
+            ];
+        }
+
+        $answers = is_array($profile['answers'] ?? null) ? $profile['answers'] : [];
+        $substitute = $answers[IvaQuestion::SubstituteDeclaration->value] ?? null;
+        $substituteAnswer = is_array($substitute) ? ($substitute['answer'] ?? null) : $substitute;
+
+        if (($value('890') ?? 0) > 0 && $substituteAnswer !== true) {
+            $findings[] = [
+                'code' => 'substitute_paid_required',
+                'field' => '890',
+                'message' => 'Un pago previo (890) mayor que cero exige responder «Sí» a la pregunta 11 (declaración sustitutiva).',
+                'severity' => 'error',
+            ];
+        }
+
+        return $findings;
+    }
+
+    /**
+     * Adjunta a cada casillero los hallazgos de validación que lo afectan.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @param  array<string, mixed>  $profile
+     * @return list<array<string, mixed>>
+     */
+    private function withValidationFindings(array $lines, array $profile): array
+    {
+        $findings = $this->validationFindings($lines, $profile);
+
+        if ($findings === []) {
+            return $lines;
+        }
+
+        return array_map(static function (array $line) use ($findings): array {
+            $related = array_values(array_filter(
+                $findings,
+                static fn (array $finding): bool => $finding['field'] === ($line['field'] ?? null),
+            ));
+
+            if ($related === []) {
+                return $line;
+            }
+
+            $line['validation_errors'] = array_column($related, 'message');
+
+            return $line;
+        }, $lines);
     }
 
     /**

@@ -68,6 +68,8 @@ final readonly class Form104Draft
      * @param  list<array{year: int, month: int, status: string|null, complete: bool}>  $previous_periods
      * @param  list<array{code: string, label: string, severity: string, total: int}>  $findings
      * @param  array<string, mixed>  $profile
+     * @param  array{status: string, declaration_id: int|null, period_label: string|null, fields: array<int|string, array<string, mixed>>}  $carry_forward
+     * @param  list<array{code: string, field: string, message: string, severity: string}>  $validation_findings
      * @param  array{
      *     form_code: string,
      *     resolution: string,
@@ -85,6 +87,8 @@ final readonly class Form104Draft
         public array $previous_periods,
         public array $findings,
         public array $profile,
+        public array $carry_forward,
+        public array $validation_findings,
         public array $official_form,
     ) {}
 
@@ -105,6 +109,8 @@ final readonly class Form104Draft
             'previous_periods' => $this->previous_periods,
             'findings' => $this->findings,
             'profile' => $this->profile,
+            'carry_forward' => $this->carry_forward,
+            'validation_findings' => $this->validation_findings,
             'official_form' => $this->official_form,
         ];
     }

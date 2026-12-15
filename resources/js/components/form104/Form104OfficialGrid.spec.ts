@@ -260,4 +260,20 @@ describe('Form104OfficialGrid', () => {
             false,
         );
     });
+
+    it('no permite editar los casilleros de arrastre de la declaración anterior (F5-09f)', () => {
+        const wrapper = mount(Form104OfficialGrid, {
+            props: {
+                layout: layout(),
+                lines: [
+                    line('401'),
+                    line('605', { value_cents: 12_000, readonly: true }),
+                ],
+                editable: true,
+            },
+        });
+
+        expect(wrapper.find('button[aria-label="Confirmar el casillero 401"]').exists()).toBe(true);
+        expect(wrapper.find('button[aria-label="Confirmar el casillero 605"]').exists()).toBe(false);
+    });
 });

@@ -70,6 +70,19 @@ final class DeclarationLifecycleViolation extends RuntimeException
         );
     }
 
+    /**
+     * Validaciones del SRI que impiden aprobar o cerrar mientras existan.
+     *
+     * @param  list<string>  $messages
+     */
+    public static function validationFindings(array $messages): self
+    {
+        return new self(sprintf(
+            'La declaración no cumple las validaciones del SRI: %s',
+            implode(' ', $messages),
+        ), 422);
+    }
+
     public static function profileLocked(): self
     {
         return new self(
