@@ -5,6 +5,11 @@ Todos los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
+### Changed — Formulario 104: cálculo automático de totales netos y menú «Declaraciones» (2026-12-15)
+- **Totales netos del 104:** `BuildForm104Draft` calcula `419` y `429` netos de las notas de crédito/débito relacionadas por tarifa (`relatedAdjustmentBase`) y los casilleros `411/423/435/441/526/532/542/550` como `bruto − notas relacionadas` de su tarifa; sin notas relacionadas el neto coincide con el bruto del período y se documenta en la nota. El bruto (`409/431/531/532`) nunca resta la nota. `412`/`413-418`/`422`/`424`/`443`/`453`/`527`/`543`/`554`/`563`/`564`/`700-702` siguen sin fuente cuando depende de clasificación o cierre.
+- **Menú «Declaraciones»:** la navegación lateral agrupa los formularios 104, 103 y 102/101 en un menú «Declaraciones» con subentradas; la paleta de comandos mantiene las tres entradas. Nuevo `navigation.spec.ts`.
+- **Validación NEWHOMEDESIGN (RUC 1793212211001):** borrador 2026-11 y semestral 2026-07/12 generados desde comprobantes recibidos (facturas, notas de crédito y retenciones) con los casilleros con fuente poblados y el resto `unavailable`.
+- **Pruebas:** `Form104AdjustmentsTest` (5), `Form104DraftApiTest` (18) y `navigation.spec.ts`; suite de backend en verde.
 ### Added — Sign-off del contador: proporcionalidad, riesgos y resolución de tarifas (2026-12-15)
 - **Proporcionalidad y crédito tributario (`form104-proportionality` v4):** aprobada y registrada; fórmula del 563 con el 420 en el numerador, 6 decimales HALF_UP y 564 = (520+521+523+524+525+526+560) × 563.
 - **Reglas y severidades de hallazgos fiscales (`fiscal-risk-rules` v1):** aprobada y registrada como criterio interno; códigos, severidades y auto-resolución solo de riesgos técnicos objetivos; tres códigos reservados para F5.

@@ -252,7 +252,8 @@ it('calcula ventas, IVA de compras, retenciones y crédito con fuente para drill
         ->and(form104Line($lines, '405')['unavailable'])->toBeTrue()
         ->and(form104Line($lines, '402')['unavailable'])->toBeTrue()
         ->and(form104Line($lines, '409')['value_cents'])->toBe(120_000)
-        ->and(form104Line($lines, '419')['unavailable'])->toBeTrue()
+        ->and(form104Line($lines, '419')['value_cents'])->toBe(120_000)
+        ->and(form104Line($lines, '419')['unavailable'])->toBeFalse()
         ->and(form104Line($lines, '529')['value_cents'])->toBe(6_000)
         ->and(form104Line($lines, '529')['sources'][0]['filter']['direction'])->toBe('compras');
 
@@ -472,7 +473,8 @@ it('separa el 5 % en 425/445 y 540/560 según el ruleset del período', function
         ->and(form104Line($lines, '421')['value_cents'])->toBe(15_000)
         ->and(form104Line($lines, '425')['value_cents'])->toBe(30_000)
         ->and(form104Line($lines, '445')['value_cents'])->toBe(1_500)
-        ->and(form104Line($lines, '435')['unavailable'])->toBeTrue()
+        ->and(form104Line($lines, '435')['value_cents'])->toBe(30_000)
+        ->and(form104Line($lines, '435')['unavailable'])->toBeFalse()
         ->and(form104Line($lines, '409')['value_cents'])->toBe(130_000)
         ->and(form104Line($lines, '429')['value_cents'])->toBe(16_500)
         ->and(form104Line($lines, '482')['value_cents'])->toBe(16_500)
@@ -482,7 +484,8 @@ it('separa el 5 % en 425/445 y 540/560 según el ruleset del período', function
     // Compras: bloque propio del 5 % y total de IVA de adquisiciones.
     expect(form104Line($lines, '540')['value_cents'])->toBe(10_000)
         ->and(form104Line($lines, '560')['value_cents'])->toBe(500)
-        ->and(form104Line($lines, '550')['unavailable'])->toBeTrue()
+        ->and(form104Line($lines, '550')['value_cents'])->toBe(10_000)
+        ->and(form104Line($lines, '550')['unavailable'])->toBeFalse()
         ->and(form104Line($lines, '529')['value_cents'])->toBe(6_500);
 });
 
@@ -585,14 +588,18 @@ it('separa no objeto y exento de la base gravada y rutea el 8 % como gravado', f
     // No objeto y exento van al bloque informativo, en bruto.
     expect(form104Line($lines, '431')['value_cents'])->toBe(30_000)
         ->and(form104Line($lines, '431')['unavailable'])->toBeFalse()
-        ->and(form104Line($lines, '441')['unavailable'])->toBeTrue();
+        ->and(form104Line($lines, '441')['value_cents'])->toBe(30_000)
+        ->and(form104Line($lines, '441')['unavailable'])->toBeFalse();
 
     // En compras, el código 6 va al bruto de 531 (no objeto) y el código 7 al
-    // bruto de 532 (exentas); los netos 541/542 siguen pendientes de las NC.
+    // bruto de 532 (exentas); los netos 541/542 coinciden con el bruto cuando
+    // no hay notas de crédito relacionadas.
     expect(form104Line($lines, '531')['value_cents'])->toBe(5_000)
-        ->and(form104Line($lines, '541')['unavailable'])->toBeTrue()
+        ->and(form104Line($lines, '541')['value_cents'])->toBe(5_000)
+        ->and(form104Line($lines, '541')['unavailable'])->toBeFalse()
         ->and(form104Line($lines, '532')['value_cents'])->toBe(7_000)
-        ->and(form104Line($lines, '542')['unavailable'])->toBeTrue();
+        ->and(form104Line($lines, '542')['value_cents'])->toBe(7_000)
+        ->and(form104Line($lines, '542')['unavailable'])->toBeFalse();
 
     // El IVA de compras solo suma las tarifas gravadas.
     expect(form104Line($lines, '529')['value_cents'])->toBe(6_000);

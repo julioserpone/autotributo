@@ -56,7 +56,7 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 | 408 | C | Exportaciones de servicios | 0 (no exporta) | sí |
 | 409 | F | 401+402+403+404+405+406+407+408+425; 431/441 no se suman | — | no |
 | 410 | E | Ventas locales tarifa variable (temporal o reducida por decreto) | 0 (no aplica) | sí |
-| 411 | F | 401 − NC (04) tarifa ≠ 0 | — | no |
+| 411 | F | 401 − NC (04) tarifa ≠ 0; sin notas relacionadas coincide con el bruto del período | — | no |
 | 412 | F | 402 − NC (04) de activo fijo | — | no |
 | 413 | F | 403 − NC (04) 0 % sin derecho | — | no |
 | 414 | F | 404 − NC (04) activo fijo 0 % sin derecho | — | no |
@@ -64,13 +64,13 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 | 416 | F | 406 − NC (04) transferencias 0 % con derecho | — | no |
 | 417 | F | 407 − NC (04) exportaciones de bienes | — | no |
 | 418 | F | 408 − NC (04) exportaciones de servicios | — | no |
-| 419 | F | 411+412+413+414+415+416+417+418+435 (denominador del 563) | — | no |
+| 419 | F | 411+412+413+414+415+416+417+418+435 (denominador del 563); calculado como bruto del período menos notas relacionadas por tarifa | — | no |
 | 421 | X/F | IVA de 01+05 − IVA de NC (04) tarifa ≠ 0 | — | no |
 | 422 | F | IVA de ventas de activo fijo (o 412 × tarifa) | — | no |
 | 423 | F | Ajuste a pagar por NC con tarifa menor | — | no |
 | 424 | F | Ajuste a favor por NC con tarifa mayor | — | no |
 | 425 | X | Base 5 % de ventas locales (materiales de construcción) | 0 (no 5 %) | sí |
-| 429 | F | 421+422+445 (423/424 pendientes de confirmar) | — | no |
+| 429 | F | 421+422+445 (423/424 pendientes de confirmar); neto de notas relacionadas | — | no |
 | 430 | F | 410 − NC (04) tarifa variable (neto) | — | sí |
 | 431 | X | Base de comprobantes emitidos con código 6/7 | — | no |
 | 434 | E | Ingresos por reembolso como intermediario (bruto) | 0 | sí |
