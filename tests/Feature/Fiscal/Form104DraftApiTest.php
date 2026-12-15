@@ -265,10 +265,12 @@ it('calcula ventas, IVA de compras, retenciones y crédito con fuente para drill
         ->and(form104Line($lines, '609')['value_cents'])->toBe(0)
         ->and(form104Line($lines, '799')['value_cents'])->toBe(1_000);
 
-    // Liquidación sin diferimiento: 483 = 0, 484 = 429, 485 = 0, 499 = 429.
+    // Liquidación sin diferimiento: 483 (arrastre del 485 anterior) queda sin
+    // fuente mientras no exista declaración previa; 484 = 429, 485 = 0 y
+    // 499 = 483 + 484.
     expect(form104Line($lines, '482')['value_cents'])->toBe(15_000)
-        ->and(form104Line($lines, '483')['value_cents'])->toBe(0)
-        ->and(form104Line($lines, '483')['unavailable'])->toBeFalse()
+        ->and(form104Line($lines, '483')['value_cents'])->toBeNull()
+        ->and(form104Line($lines, '483')['unavailable'])->toBeTrue()
         ->and(form104Line($lines, '484')['value_cents'])->toBe(15_000)
         ->and(form104Line($lines, '485')['value_cents'])->toBe(0)
         ->and(form104Line($lines, '499')['value_cents'])->toBe(15_000)

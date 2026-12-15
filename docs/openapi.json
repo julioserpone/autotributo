@@ -7319,6 +7319,65 @@
                                                     "type": "object",
                                                     "additionalProperties": {}
                                                 },
+                                                "carry_forward": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "status": {
+                                                            "type": "string"
+                                                        },
+                                                        "declaration_id": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "period_label": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "fields": {
+                                                            "type": "object",
+                                                            "additionalProperties": {
+                                                                "type": "object",
+                                                                "additionalProperties": {}
+                                                            }
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "status",
+                                                        "declaration_id",
+                                                        "period_label",
+                                                        "fields"
+                                                    ]
+                                                },
+                                                "validation_findings": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "code": {
+                                                                "type": "string"
+                                                            },
+                                                            "field": {
+                                                                "type": "string"
+                                                            },
+                                                            "message": {
+                                                                "type": "string"
+                                                            },
+                                                            "severity": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "code",
+                                                            "field",
+                                                            "message",
+                                                            "severity"
+                                                        ]
+                                                    }
+                                                },
                                                 "official_form": {
                                                     "type": "object",
                                                     "properties": {
@@ -7379,6 +7438,8 @@
                                                 "previous_periods",
                                                 "findings",
                                                 "profile",
+                                                "carry_forward",
+                                                "validation_findings",
                                                 "official_form"
                                             ]
                                         }
@@ -7657,6 +7718,65 @@
                                                     "type": "object",
                                                     "additionalProperties": {}
                                                 },
+                                                "carry_forward": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "status": {
+                                                            "type": "string"
+                                                        },
+                                                        "declaration_id": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "period_label": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "fields": {
+                                                            "type": "object",
+                                                            "additionalProperties": {
+                                                                "type": "object",
+                                                                "additionalProperties": {}
+                                                            }
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "status",
+                                                        "declaration_id",
+                                                        "period_label",
+                                                        "fields"
+                                                    ]
+                                                },
+                                                "validation_findings": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "code": {
+                                                                "type": "string"
+                                                            },
+                                                            "field": {
+                                                                "type": "string"
+                                                            },
+                                                            "message": {
+                                                                "type": "string"
+                                                            },
+                                                            "severity": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "code",
+                                                            "field",
+                                                            "message",
+                                                            "severity"
+                                                        ]
+                                                    }
+                                                },
                                                 "official_form": {
                                                     "type": "object",
                                                     "properties": {
@@ -7717,6 +7837,8 @@
                                                 "previous_periods",
                                                 "findings",
                                                 "profile",
+                                                "carry_forward",
+                                                "validation_findings",
                                                 "official_form"
                                             ]
                                         }
@@ -8282,6 +8404,65 @@
                                                             "type": "object",
                                                             "additionalProperties": {}
                                                         },
+                                                        "carry_forward": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "status": {
+                                                                    "type": "string"
+                                                                },
+                                                                "declaration_id": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "period_label": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "fields": {
+                                                                    "type": "object",
+                                                                    "additionalProperties": {
+                                                                        "type": "object",
+                                                                        "additionalProperties": {}
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "status",
+                                                                "declaration_id",
+                                                                "period_label",
+                                                                "fields"
+                                                            ]
+                                                        },
+                                                        "validation_findings": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "code": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "field": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "message": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "severity": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "code",
+                                                                    "field",
+                                                                    "message",
+                                                                    "severity"
+                                                                ]
+                                                            }
+                                                        },
                                                         "official_form": {
                                                             "type": "object",
                                                             "properties": {
@@ -8342,6 +8523,8 @@
                                                         "previous_periods",
                                                         "findings",
                                                         "profile",
+                                                        "carry_forward",
+                                                        "validation_findings",
                                                         "official_form"
                                                     ]
                                                 }
@@ -8692,6 +8875,65 @@
                                                             "type": "object",
                                                             "additionalProperties": {}
                                                         },
+                                                        "carry_forward": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "status": {
+                                                                    "type": "string"
+                                                                },
+                                                                "declaration_id": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "period_label": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "fields": {
+                                                                    "type": "object",
+                                                                    "additionalProperties": {
+                                                                        "type": "object",
+                                                                        "additionalProperties": {}
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "status",
+                                                                "declaration_id",
+                                                                "period_label",
+                                                                "fields"
+                                                            ]
+                                                        },
+                                                        "validation_findings": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "code": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "field": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "message": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "severity": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "code",
+                                                                    "field",
+                                                                    "message",
+                                                                    "severity"
+                                                                ]
+                                                            }
+                                                        },
                                                         "official_form": {
                                                             "type": "object",
                                                             "properties": {
@@ -8752,6 +8994,8 @@
                                                         "previous_periods",
                                                         "findings",
                                                         "profile",
+                                                        "carry_forward",
+                                                        "validation_findings",
                                                         "official_form"
                                                     ]
                                                 }
@@ -10018,6 +10262,65 @@
                                                             "type": "object",
                                                             "additionalProperties": {}
                                                         },
+                                                        "carry_forward": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "status": {
+                                                                    "type": "string"
+                                                                },
+                                                                "declaration_id": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "period_label": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "fields": {
+                                                                    "type": "object",
+                                                                    "additionalProperties": {
+                                                                        "type": "object",
+                                                                        "additionalProperties": {}
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "status",
+                                                                "declaration_id",
+                                                                "period_label",
+                                                                "fields"
+                                                            ]
+                                                        },
+                                                        "validation_findings": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "code": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "field": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "message": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "severity": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "code",
+                                                                    "field",
+                                                                    "message",
+                                                                    "severity"
+                                                                ]
+                                                            }
+                                                        },
                                                         "official_form": {
                                                             "type": "object",
                                                             "properties": {
@@ -10078,6 +10381,8 @@
                                                         "previous_periods",
                                                         "findings",
                                                         "profile",
+                                                        "carry_forward",
+                                                        "validation_findings",
                                                         "official_form"
                                                     ]
                                                 }

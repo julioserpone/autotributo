@@ -247,7 +247,8 @@ function canEdit(field: string | null | undefined, row: Form104LayoutRow): field
     if (props.editable === false
         || rowIsLocked(row)
         || line === undefined
-        || line.visible === false) {
+        || line.visible === false
+        || line.readonly === true) {
         return false;
     }
 
