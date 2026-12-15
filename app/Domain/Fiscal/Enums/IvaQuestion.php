@@ -31,6 +31,7 @@ enum IvaQuestion: string
     case HasPurchases = 'has_purchases';
     case Withholdings = 'withholdings';
     case ConstructionMaterials = 'construction_materials';
+    case SubstituteDeclaration = 'substitute_declaration';
 
     /** Orden del cuestionario en el portal del SRI. */
     public function position(): int
@@ -46,6 +47,7 @@ enum IvaQuestion: string
             self::HasPurchases => 8,
             self::Withholdings => 9,
             self::ConstructionMaterials => 10,
+            self::SubstituteDeclaration => 11,
         };
     }
 
@@ -62,6 +64,7 @@ enum IvaQuestion: string
             self::HasPurchases => '¿Ha realizado compras en este período?',
             self::Withholdings => '¿Ha realizado retenciones en este período?',
             self::ConstructionMaterials => '¿Realiza operaciones de compra y/o ventas locales de materiales de construcción?',
+            self::SubstituteDeclaration => '¿La declaración es sustitutiva de una declaración ya presentada dentro de los plazos permitidos?',
         };
     }
 
@@ -78,6 +81,7 @@ enum IvaQuestion: string
             self::HasPurchases => 'El SRI la deduce del período: si hay comprobantes de compra, se contesta «Sí».',
             self::Withholdings => 'Se preselecciona si hay comprobantes de retención emitidos en el período; habilita el bloque de agente de retención de IVA (721–731, 799–802). Puedes corregirla.',
             self::ConstructionMaterials => 'Habilita el bloque del 5 % de materiales de construcción (425/435/445 y 540/550/560).',
+            self::SubstituteDeclaration => 'Si la respuesta es «Sí», el formulario habilita los casilleros de pago previo, imputaciones, intereses, multas y notas de crédito (890, 897, 898, 899, 903, 904, 907 y 999).',
         };
     }
 

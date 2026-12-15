@@ -90,7 +90,7 @@ it('responde el cuestionario del paso 2 con las preguntas derivadas bloqueadas',
 
     $questions = collect($response->json('data.questions'))->keyBy('key');
 
-    expect($questions)->toHaveCount(10)
+    expect($questions)->toHaveCount(11)
         ->and($questions['requires_values']['answer'])->toBeTrue()
         ->and($questions['requires_values']['editable'])->toBeFalse()
         ->and($questions['has_sales']['answer'])->toBeTrue()
@@ -151,6 +151,49 @@ it('exige la respuesta de materiales de construcción antes de guardar', functio
         ->assertJsonValidationErrors(['answers.construction_materials']);
 
     expect(IvaDeclarationProfile::query()->count())->toBe(0);
+});
+
+it('muestra los casilleros de pago solo cuando la declaración es sustitutiva', function (): void {
+    $substituteFields = ['890', '897', '898', '899', '903', '904', '907', '999'];
+
+    $normal = $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104?year=2026&month=9')
+        ->assertOk()
+        ->json('data.lines');
+
+    $normalLines = collect($normal)->keyBy('field');
+
+    foreach ($substituteFields as $field) {
+        expect($normalLines[$field]['visible'])->toBeFalse();
+    }
+
+    $substitute = $this->actingAs($this->owner)
+        ->putJson('/api/v1/companies/'.$this->company->public_id.'/form-104/profile', [
+            'year' => 2026,
+            'month' => 9,
+            'answers' => [
+                'construction_materials' => true,
+                'substitute_declaration' => true,
+            ],
+        ])
+        ->assertOk()
+        ->json('data.lines');
+
+    $substituteLines = collect($substitute)->keyBy('field');
+
+    foreach ($substituteFields as $field) {
+        expect($substituteLines[$field]['visible'])->toBeTrue();
+    }
+
+    // Un casillero de pago previo se puede confirmar en el período abierto.
+    $this->actingAs($this->owner)
+        ->putJson('/api/v1/companies/'.$this->company->public_id.'/form-104/overrides/890', [
+            'year' => 2026,
+            'month' => 9,
+            'value_cents' => 1_234,
+            'reason' => 'Pago previo confirmado con el contribuyente.',
+        ])
+        ->assertOk();
 });
 
 it('recalcula el borrador con el rango del período semestral', function (): void {

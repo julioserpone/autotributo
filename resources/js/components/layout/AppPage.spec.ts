@@ -64,4 +64,58 @@ describe('AppPage', () => {
         expect(toolbar?.text()).toContain('Declaraciones');
         expect(wrapper.get('h1').text()).toBe('Formulario 104');
     });
+
+    it('no estira el slot derecho vacío en móvil', async () => {
+        const router = createRouter({
+            history: createMemoryHistory(),
+            routes: [{ path: '/', name: 'dashboard', component: { template: '<div />' } }],
+        });
+        await router.push('/');
+
+        const wrapper = mount(AppPage, {
+            props: { title: 'Formulario 104' },
+            slots: {
+                default: '<p>Contenido</p>',
+                toolbar: '<button type="button">Declaraciones</button>',
+            },
+            global: {
+                plugins: [pinia, router],
+            },
+        });
+
+        const toolbar = wrapper.findAll('[data-slot="root"]').at(-1);
+        const right = toolbar?.find('[data-slot="right"]');
+
+        // El contenedor derecho siempre existe, pero sin contenido no debe
+        // ocupar el ancho completo: empujaba los botones fuera de su caja.
+        expect(right?.exists()).toBe(true);
+        expect(right?.text()).toBe('');
+        expect(right?.classes()).not.toContain('max-sm:w-full');
+    });
+
+    it('estira ambos slots cuando la barra tiene acciones a la derecha', async () => {
+        const router = createRouter({
+            history: createMemoryHistory(),
+            routes: [{ path: '/', name: 'dashboard', component: { template: '<div />' } }],
+        });
+        await router.push('/');
+
+        const wrapper = mount(AppPage, {
+            props: { title: 'Formulario 104' },
+            slots: {
+                default: '<p>Contenido</p>',
+                toolbar: '<button type="button">Declaraciones</button>',
+                'toolbar-right': '<button type="button">Guardar</button>',
+            },
+            global: {
+                plugins: [pinia, router],
+            },
+        });
+
+        const toolbar = wrapper.findAll('[data-slot="root"]').at(-1);
+        const right = toolbar?.find('[data-slot="right"]');
+
+        expect(right?.text()).toContain('Guardar');
+        expect(right?.classes()).toContain('max-sm:w-full');
+    });
 });

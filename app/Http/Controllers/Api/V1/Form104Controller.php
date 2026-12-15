@@ -206,7 +206,7 @@ final class Form104Controller extends Controller
      */
     public function saveOverride(SaveForm104LineOverrideRequest $request, Company $company, string $lineCode): JsonResponse
     {
-        abort_unless(Form104OfficialForm::hasField($lineCode), 404);
+        abort_unless(Form104OfficialForm::isEditableField($lineCode), 404);
 
         $user = $request->user();
 
@@ -245,7 +245,7 @@ final class Form104Controller extends Controller
     {
         abort_unless(RolePermissions::sameTenant($company), 404);
         Gate::authorize('create', TaxDeclaration::class);
-        abort_unless(Form104OfficialForm::hasField($lineCode), 404);
+        abort_unless(Form104OfficialForm::isEditableField($lineCode), 404);
 
         $request->validate([
             'year' => ['required', 'integer', 'between:2000,2100'],

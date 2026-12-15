@@ -72,6 +72,7 @@ final readonly class Form104Draft
      *     form_code: string,
      *     resolution: string,
      *     groups: list<array<string, mixed>>,
+     *     layout: list<array<string, mixed>>,
      *     sections: list<array{key: string, title: string}>,
      * }  $official_form
      */

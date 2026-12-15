@@ -129,13 +129,13 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 | 529 | F ? | 520+521+522+523+524+525+526+560 (fórmula v2; confirmar contra XLS) | — | no |
 | 530 | E | Adquisiciones locales gravadas tarifa variable (bruta) | 0 (no aplica) | sí |
 | 531 | X | Adquisiciones no objeto de IVA (código 6), bruto | — | no |
-| 532 | F | 531 − NC (04) no objeto (neto) | — | no |
+| 532 | X | Adquisiciones exentas del pago de IVA (código 7), bruto | — | no |
 | 533 | F | 530 − NC (04) tarifa variable (neto) | — | sí |
 | 534 | E ? | Adquisiciones tarifa variable | 0 | sí |
 | 535 | E | Reembolsos como intermediario (bruto) | 0 | sí |
 | 540 | X | Base 5 % de compras locales | 0 (no 5 %) | sí |
-| 541 | X | Adquisiciones exentas de IVA (código 7), bruto | — | no |
-| 542 | F | 541 − NC (04) exentas (neto) | — | no |
+| 541 | F | 531 − NC (04) no objeto (neto) | — | no |
+| 542 | F | 532 − NC (04) exentas del pago de IVA (neto) | — | no |
 | 543 | E | NC 0 % por compensar próximo mes | 0 | sí |
 | 544 | E | NC tarifa ≠ 0 por compensar próximo mes | 0 | sí |
 | 545 | F | 535 − NC (04) | — | no |
@@ -216,14 +216,53 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 2. **Nunca un cero por defecto.** `E` bloquea la aprobación; `N` exige confirmación explícita de "no aplica".
 3. **La NC no resta del bruto.** Solo reduce neto e IVA. La ND suma en bruto y neto.
 4. **El 5 % no se agrupa con la tarifa general.** Ventas en 425/435/445 desde abril-2024; compras en 540/550/560 desde febrero-2025. Antes se agrupan en 401/500/520.
-5. **Los códigos 6/7 no son RIMPE.** 431/441 para ventas; 531/532 y 541/542 para compras. 508/518 es solo RIMPE Negocio Popular.
+5. **Los códigos 6/7 no son RIMPE.** 431/441 para ventas; en compras, 531/541 (no objeto) y 532/542 (exentas) usan columnas verticales: el bruto termina en `31/32` y el neto en `41/42`. 508/518 es solo RIMPE Negocio Popular.
 6. **La retención recibida va en 609; la practicada en 721-731/799.**
 7. **563 y 564 tienen fórmula cerrada.** El 564 incluye el 560 prorrateado; el derecho pleno exige `563 = 1` o `full_credit_560` firmado. No reabrir el resto sin motivo formal.
 8. **Toda diferencia entre el valor calculado y el declarado exige motivo** antes de aprobar (F5-06).
 
+## Réplica visual del formulario
+
+La UI no inventa la distribución: `Form104OfficialForm::layout()` expone el
+formulario del SRI fila por fila y `BuildForm104Draft` lo publica en
+`official_form.layout`. Cada grupo conserva el orden del portal
+(`tarifa_variable`, `ventas`, `compras`, `resumen`, `devolucion_isd`,
+`retenciones`, `pago`) y cada bloque declara `kind`, columnas y filas.
+
+- **Celdas de código** (`401`, `429`, …) en azul claro; la cifra va en una caja
+  blanca con dos decimales y separador de miles, alineada a la derecha.
+- **Filas grises (`muted`)**: casilleros que el SRI bloquea o que no aplican al
+  perfil (autocalculados, activos fijos, 5 %, ajustes, saldos). Se dibujan con
+  `0.00` cuando el perfil las excluye y con `—` cuando el dato aún no tiene
+  fuente; nunca se convierten en cero tácito.
+- **Filas naranjas (`total`)**: totales del formulario (409/419/429, 499, 529,
+  699, 801, 902). **Fila subtotal** (620) en gris claro con la cifra en negrita.
+  **Barras azul oscuro (`bar`)**: «TOTAL CONSOLIDADO…» y «VALORES A PAGAR».
+- **Filas condicionales** (`hidden_unless_visible`): diferimiento, zonas
+  afectadas, pago previo, interés/multa y notas de crédito solo se dibujan si el
+  cuestionario habilita sus casilleros. Los bloques de turismo, exportaciones y
+  retenciones desaparecen completos cuando no aplican.
+- **Móvil:** la grilla conserva la tabla y su distribución exacta con scroll
+  horizontal (no se apila). La barra del 104 deja visibles «Declaraciones» y
+  «Guardar borrador»; «Recalcular agregados» y «Revisar hallazgos» viven en el
+  menú «Acciones».
+
+Campos cubiertos: 144 de los 148 del borrador. Los cuatro restantes (`530`,
+`533`, `534`, `565`) son exclusivos de la tarifa variable de turismo y se
+incorporarán a la grilla cuando se cierre ese bloque condicional.
+
 ## Pendiente de confirmar contra el XLS vigente
 
-Resuelto en la v4: ruteo del 0 % con derecho (405/415 y 406/416), códigos 6/7 en compras (531/532 y 541/542), fórmula y calendario del 499 (483 + 484), condición del 560 (`full_credit_560`), decisión sobre 406/416 (se mantienen) y vigencia de las tarifas 12/14/15/13/8.
+Resuelto en la v4: ruteo del 0 % con derecho (405/415 y 406/416), códigos 6/7 en
+compras (531/541 no objeto y 532/542 exentas), fórmula y calendario del 499
+(483 + 484), condición del 560 (`full_credit_560`), decisión sobre 406/416 (se
+mantienen) y vigencia de las tarifas 12/14/15/13/8.
+
+La discrepancia `531/541` vs `532/542` queda cerrada técnicamente a favor del
+XLS: `531`/`541` son la fila de **adquisiciones no objeto de IVA** (bruto/neto)
+y `532`/`542` la de **adquisiciones exentas del pago de IVA**. El catálogo, el
+layout y el cálculo usan ese mapeo; **falta la firma del contador** para darlo
+por definitivo (`docs/fiscal-signoff.md`).
 
 Queda abierto:
 

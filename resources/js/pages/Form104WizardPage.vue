@@ -6,6 +6,7 @@ import { useRoute, useRouter } from 'vue-router';
 import AppShell from '@/layouts/AppShell.vue';
 import AppPage from '@/components/layout/AppPage.vue';
 import CompanyRequiredEmptyState from '@/components/companies/CompanyRequiredEmptyState.vue';
+import Form104OfficialGrid from '@/components/form104/Form104OfficialGrid.vue';
 import { useMediaQuery } from '@/composables/useMediaQuery';
 import { useCompanyStore } from '@/stores/company';
 import {
@@ -18,8 +19,6 @@ import { formatCents } from '@/lib/dashboard';
 import {
     declarationStatusColor,
     declarationStatusLabel,
-    form104Value,
-    groupForm104Blocks,
     periodKindLabel,
     startMonthForKind,
 } from '@/lib/form104';
@@ -70,6 +69,9 @@ const step = ref<StepKey>('period');
 const profileError = ref('');
 const periodError = ref('');
 const changeReason = ref('');
+const overrideLine = ref<Form104Line | null>(null);
+const overrideReason = ref('');
+const overrideError = ref('');
 
 const answers = reactive<Record<string, boolean>>({});
 
@@ -214,21 +216,6 @@ const statusLabel = computed(
     () => declaration.value?.status_label ?? declarationStatusLabel(declaration.value?.status),
 );
 
-/** Acordeones con al menos un casillero visible para el perfil actual. */
-const groups = computed(() => {
-    if (draft.value === null) {
-        return [];
-    }
-
-    return store.groups
-        .map((group) => ({
-            key: group.key,
-            title: group.title,
-            blocks: groupForm104Blocks(group, store.lines).filter((block) => block.lines.length > 0),
-        }))
-        .filter((group) => group.blocks.length > 0);
-});
-
 const linesByField = computed(() => {
     const map = new Map<string, Form104Line>();
 
@@ -267,7 +254,17 @@ const yearValue = computed<string>({
 });
 
 const monthValue = computed<string>({
-    get: () => String(store.month),
+    get: () => {
+        const value = String(store.month);
+        const options = monthItems.value;
+
+        // Si el mes quedó fuera de las opciones de la periodicidad activa
+        // (por ejemplo tras navegar al Formulario calculado), se muestra la
+        // opción válida más cercana en vez del número crudo.
+        return options.some((option) => option.value === value)
+            ? value
+            : (options[0]?.value ?? value);
+    },
     set: (value) => {
         void changeMonth(Number(value));
     },
@@ -606,7 +603,60 @@ function backToList(): void {
     void router.push({ name: 'form-104' });
 }
 
+/**
+ * Edición de un casillero del formulario: el grid ya valida el valor numérico
+ * y solo se pide el motivo para que la cifra quede auditada.
+ */
+function onOverride(line: Form104Line): void {
+    overrideLine.value = line;
+    overrideReason.value = line.override_reason ?? '';
+    overrideError.value = '';
+}
+
+function closeOverride(): void {
+    overrideLine.value = null;
+    overrideReason.value = '';
+    overrideError.value = '';
+}
+
+async function confirmOverride(): Promise<void> {
+    const id = companyId();
+    const line = overrideLine.value;
+
+    if (id === null || line === null || line.value_cents === null) {
+        return;
+    }
+
+    if (overrideReason.value.trim() === '') {
+        overrideError.value = 'Indica el motivo: una cifra fiscal confirmada debe poder auditarse.';
+
+        return;
+    }
+
+    const ok = await store.saveOverride(id, line.field, line.value_cents, overrideReason.value.trim());
+
+    if (ok) {
+        closeOverride();
+    } else {
+        overrideError.value = store.error ?? 'No se pudo guardar el casillero.';
+    }
+}
+
+async function onClearOverride(line: Form104Line): Promise<void> {
+    const id = companyId();
+
+    if (id === null) {
+        return;
+    }
+
+    await store.deleteOverride(id, line.field);
+}
+
 onMounted(async () => {
+    // El store es compartido con el Formulario calculado: si aquel dejó el
+    // mes fuera de las opciones de la periodicidad, se normaliza aquí.
+    store.setPeriod(store.year, store.month, store.periodKind);
+
     if (!companyStore.loaded) {
         await companyStore.fetchCompanies();
     }
@@ -971,48 +1021,14 @@ watch(
             </UBadge>
           </div>
 
-          <details
-            v-for="group in groups"
-            :key="group.key"
-            class="rounded-lg border border-default bg-elevated/50"
-            open
-          >
-            <summary class="cursor-pointer px-4 py-3 text-sm font-medium text-highlighted">
-              {{ group.title }}
-            </summary>
-            <div class="space-y-4 border-t border-default px-4 py-3">
-              <div
-                v-for="block in group.blocks"
-                :key="block.key"
-              >
-                <h3 class="text-xs font-medium text-muted">
-                  {{ block.title }}
-                </h3>
-                <dl class="mt-2 grid gap-x-4 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
-                  <div
-                    v-for="line in block.lines"
-                    :key="line.field"
-                    class="flex items-baseline justify-between gap-3 border-b border-dashed border-default/60 py-1"
-                  >
-                    <dt class="flex min-w-0 items-baseline gap-1.5 text-xs text-muted">
-                      <span class="font-mono text-2xs text-dimmed">{{ line.field }}</span>
-                      <span
-                        class="truncate"
-                        :title="line.label"
-                      >{{ line.label }}</span>
-                    </dt>
-                    <dd class="shrink-0 font-mono text-xs tabular-nums text-highlighted">
-                      {{ line.data_type === 'rate' && line.rate !== null
-                        ? `${(Number(line.rate) * 100).toFixed(2)} %`
-                        : line.value_cents === null
-                          ? '—'
-                          : form104Value(line, formatCents) }}
-                    </dd>
-                  </div>
-                </dl>
-              </div>
-            </div>
-          </details>
+          <Form104OfficialGrid
+            :layout="store.layout"
+            :lines="store.lines"
+            :loading="store.loading"
+            :editable="!readOnly && draft?.status.editable === true"
+            @override="onOverride"
+            @clear-override="onClearOverride"
+          />
         </section>
 
         <!-- Paso 4: resumen y guardado -->
@@ -1171,5 +1187,65 @@ watch(
         </div>
       </template>
     </AppPage>
+
+    <UModal
+      :open="overrideLine !== null"
+      :title="overrideLine === null ? 'Confirmar casillero' : `Confirmar el casillero ${overrideLine.field}`"
+      @update:open="(open: boolean) => { if (!open) closeOverride(); }"
+    >
+      <template #body>
+        <div
+          v-if="overrideLine"
+          class="space-y-4"
+        >
+          <p class="text-xs text-muted">
+            {{ overrideLine.label }}
+          </p>
+          <p class="font-mono text-sm font-semibold tabular-nums text-highlighted">
+            {{ overrideLine.value_cents === null ? '—' : (overrideLine.value_cents / 100).toFixed(2) }}
+          </p>
+
+          <UFormField
+            label="Motivo (obligatorio)"
+            help="Queda en la declaración y en la traza de auditoría."
+          >
+            <UTextarea
+              v-model="overrideReason"
+              :rows="3"
+              class="w-full"
+              maxlength="500"
+              placeholder="Ej.: cifra confirmada con el contribuyente"
+            />
+          </UFormField>
+
+          <p
+            v-if="overrideError"
+            class="text-xs text-error"
+          >
+            {{ overrideError }}
+          </p>
+        </div>
+      </template>
+      <template #footer>
+        <div class="flex w-full justify-end gap-2">
+          <UButton
+            color="neutral"
+            variant="outline"
+            size="sm"
+            label="Cancelar"
+            @click="closeOverride"
+          />
+          <UButton
+            color="primary"
+            variant="solid"
+            size="sm"
+            :loading="store.savingOverride !== null"
+            :disabled="overrideReason.trim() === ''"
+            label="Confirmar cifra"
+            @click="confirmOverride"
+          />
+        </div>
+      </template>
+    </UModal>
   </AppShell>
 </template>

@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
 
 import { getJson, postJson, putJson, deleteJson } from '@/lib/api';
-import { periodKindOptions } from '@/lib/form104';
+import { periodKindOptions, startMonthForKind } from '@/lib/form104';
 
 /**
  * Borrador del Formulario 104 (F4-09).
@@ -117,6 +117,66 @@ export interface Form104OfficialGroup {
     title: string;
     visibility: string | null;
     blocks: Form104OfficialBlock[];
+}
+
+/** Columna del formulario oficial: rótulo y subtítulo del encabezado. */
+export interface Form104LayoutColumn {
+    key: string;
+    label: string;
+    subtitle: string | null;
+}
+
+/**
+ * Fila del formulario oficial del SRI.
+ *
+ * `style` decide el color: `total` naranja, `subtotal` gris claro con la
+ * cifra en negrita, `bar` azul oscura, `label` subtítulo sin casillero y
+ * `normal` blanca. `muted` reproduce las filas grises del SRI (casilleros
+ * autocalculados o que no aplican). `cells` sigue el orden de las columnas
+ * del bloque; `null` deja la celda vacía. `hidden_unless_visible` oculta la
+ * fila cuando el perfil no habilita sus casilleros.
+ */
+export interface Form104LayoutRow {
+    key: string;
+    label: string;
+    cells: (string | null)[];
+    style: 'normal' | 'total' | 'subtotal' | 'bar' | 'label';
+    hint: string | null;
+    bold: boolean;
+    suggested: boolean;
+    indent: boolean;
+    muted: boolean;
+    hidden_unless_visible: boolean;
+    /** Tipo de fila cuanto depende del perfil o del tipo de declaración. */
+    visibility?: string | null;
+    /** Totales en naranja: el SRI los calcula y no se editan. */
+    locked?: boolean;
+}
+
+/** Fila de comprobantes: dos pares etiqueta/casillero en la misma línea. */
+export interface Form104LayoutCountRow {
+    key: string;
+    left: { label: string; field: string } | null;
+    right: { label: string; field: string } | null;
+    muted: boolean;
+}
+
+/** Bloque del formulario oficial. `table` son ventas/compras; `single` una columna. */
+export interface Form104LayoutBlock {
+    key: string;
+    title: string | null;
+    kind: 'table' | 'single' | 'counts' | 'bars';
+    columns: Form104LayoutColumn[];
+    rows: (Form104LayoutRow | Form104LayoutCountRow)[];
+}
+
+/** Acordeón del formulario oficial con su distribución exacta. */
+export interface Form104LayoutGroup {
+    key: string;
+    title: string;
+    note: string | null;
+    visibility: string | null;
+    blocks: Form104LayoutBlock[];
 }
 
 /** Transición registrada del ciclo de vida (F5-05). */
@@ -248,6 +308,8 @@ export interface Form104Draft {
         resolution: string;
         /** Acordeones del asistente, con sus bloques y casilleros. */
         groups: Form104OfficialGroup[];
+        /** Distribución exacta del formulario del SRI, fila por fila. */
+        layout: Form104LayoutGroup[];
         sections: Form104OfficialSection[];
     };
 }
@@ -284,6 +346,7 @@ export const useForm104Store = defineStore('form_104', () => {
     const lines = computed(() => draft.value?.lines ?? []);
     const sections = computed(() => draft.value?.official_form.sections ?? []);
     const groups = computed(() => draft.value?.official_form.groups ?? []);
+    const layout = computed(() => draft.value?.official_form.layout ?? []);
     const profile = computed(() => draft.value?.profile ?? null);
     const periodOptions = computed(() => periodKindOptions(periodKind.value, year.value));
     const hasPeriod = computed(() => draft.value?.period.has_period ?? false);
@@ -315,6 +378,13 @@ export const useForm104Store = defineStore('form_104', () => {
             draft.value = response.data;
         } catch (caught: unknown) {
             draft.value = null;
+
+            // Una sesión caducada no es un error del formulario: el router ya
+            // lleva al login conservando la ruta actual.
+            if (caught instanceof Error && 'status' in caught && (caught as { status?: number }).status === 401) {
+                return;
+            }
+
             error.value = caught instanceof Error ? caught.message : 'No se pudo cargar el borrador del 104.';
         } finally {
             loading.value = false;
@@ -580,11 +650,12 @@ export const useForm104Store = defineStore('form_104', () => {
 
     function setPeriod(nextYear: number, nextMonth: number, nextKind?: PeriodKind): void {
         year.value = nextYear;
-        month.value = nextMonth;
-
-        if (nextKind !== undefined) {
-            periodKind.value = nextKind;
-        }
+        periodKind.value = nextKind ?? periodKind.value;
+        // El mes siempre pertenece a una opción válida de la periodicidad
+        // vigente: semestral solo enero/julio y anual solo enero. Sin esto el
+        // selector del asistente muestra el número crudo (p. ej. «12») cuando
+        // un período dejó el mes fuera de las opciones.
+        month.value = startMonthForKind(periodKind.value, nextMonth);
     }
 
     /**
@@ -727,6 +798,7 @@ export const useForm104Store = defineStore('form_104', () => {
         lines,
         sections,
         groups,
+        layout,
         profile,
         periodOptions,
         hasPeriod,

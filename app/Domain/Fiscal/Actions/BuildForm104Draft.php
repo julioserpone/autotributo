@@ -74,9 +74,11 @@ final readonly class BuildForm104Draft
         Company $company,
         int $year,
         int $month,
-        PeriodKind|string $kind = PeriodKind::Monthly,
+        PeriodKind|string|null $kind = PeriodKind::Monthly,
     ): Form104Draft {
-        $kind = $kind instanceof PeriodKind ? $kind : PeriodKind::fromValue($kind);
+        $kind = $kind instanceof PeriodKind
+            ? $kind
+            : PeriodKind::fromValue($kind);
         $month = $kind->startMonth($month);
 
         $start = Carbon::createFromDate($year, $month, 1)->startOfMonth();
@@ -128,10 +130,13 @@ final readonly class BuildForm104Draft
                     // La visibilidad del grupo (acordeón) manda sobre la del
                     // campo: «Retenciones» solo se muestra si el perfil lo
                     // confirma, aunque sus casilleros no declaren condición.
+                    // Los casilleros de declaración sustitutiva (890, 897…999)
+                    // solo aparecen cuando el perfil así lo indica.
+                    $fieldTag = $field['visibility'];
                     $visible = ($group['visibility'] === null
                             || ($visibility[$group['visibility']] ?? false))
-                        && ($field['visibility'] === null
-                            || ($visibility[$field['visibility']] ?? false));
+                        && ($fieldTag === null
+                            || ($visibility[$fieldTag] ?? false));
 
                     $line = $this->line(
                         $field['section'],
@@ -208,6 +213,7 @@ final readonly class BuildForm104Draft
                 'form_code' => Form104Draft::FORM_CODE,
                 'resolution' => Form104OfficialForm::RESOLUTION,
                 'groups' => Form104OfficialForm::describe(),
+                'layout' => $this->layoutFor($visibility),
                 'sections' => array_map(
                     static fn (array $section): array => [
                         'key' => $section['key'],
@@ -216,6 +222,38 @@ final readonly class BuildForm104Draft
                     Form104OfficialForm::sections(),
                 ),
             ],
+        );
+    }
+
+    /**
+     * Distribución del formulario ajustada al perfil del período.
+     *
+     * Las filas condicionales que el perfil no habilita (grises, diferimiento,
+     * sustitutivas o bloques opcionales) no se dibujan, igual que en el portal
+     * del SRI: así la grilla no muestra casilleros que no aplican al
+     * contribuyente. Los totales en naranja son los únicos campos bloqueados.
+     *
+     * @param  array<string, bool>  $visibility
+     * @return list<array<string, mixed>>
+     */
+    private function layoutFor(array $visibility): array
+    {
+        return array_map(
+            static fn (array $group): array => [
+                ...$group,
+                'blocks' => array_values(array_filter(array_map(
+                    static fn (array $block): array => [
+                        ...$block,
+                        'rows' => array_values(array_filter(
+                            $block['rows'],
+                            static fn (array $row): bool => ! array_key_exists('cells', $row)
+                                || Form104OfficialForm::rowVisible($row, $visibility),
+                        )),
+                    ],
+                    $group['blocks'],
+                ), static fn (array $block): bool => $block['rows'] !== [])),
+            ],
+            Form104OfficialForm::layout(),
         );
     }
 
@@ -439,9 +477,9 @@ final readonly class BuildForm104Draft
             // Adquisiciones.
             '500', '501', '502' => $this->unavailable($base, 'Los agregados no distinguen activos fijos ni el derecho a crédito de cada adquisición; requiere clasificar la naturaleza IVA del ítem (F5-09).'),
             '506', '507' => $this->unavailable($base, 'El comprobante no distingue importaciones ni el valor neto; se ajusta en F5-02.'),
-            '531' => $this->amount($base, $values['purchases_no_object_base'], 'compras', $periodFilter, 'Adquisiciones no objeto de IVA (código 6), valor bruto; el neto (532) requiere notas de crédito.'),
-            '541' => $this->amount($base, $values['purchases_exempt_base'], 'compras', $periodFilter, 'Adquisiciones exentas de IVA (código 7), valor bruto; el neto (542) requiere notas de crédito.'),
-            '532' => $this->adjustmentNet($base, $values['adjustments'], $field['field'], $values['purchases_no_object_base'],
+            '531' => $this->amount($base, $values['purchases_no_object_base'], 'compras', $periodFilter, 'Adquisiciones no objeto de IVA (código 6), valor bruto; el neto (541) requiere notas de crédito.'),
+            '532' => $this->amount($base, $values['purchases_exempt_base'], 'compras', $periodFilter, 'Adquisiciones exentas de IVA (código 7), valor bruto; el neto (542) requiere notas de crédito.'),
+            '541' => $this->adjustmentNet($base, $values['adjustments'], $field['field'], $values['purchases_no_object_base'],
                 'Adquisiciones no objeto de IVA'),
             '542' => $this->adjustmentNet($base, $values['adjustments'], $field['field'], $values['purchases_exempt_base'],
                 'Adquisiciones exentas de IVA'),

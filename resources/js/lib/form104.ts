@@ -217,6 +217,31 @@ export function form104Value(line: Form104Line, formatCents: (cents: number) => 
     return formatCents(line.value_cents);
 }
 
+/**
+ * Importe con el formato del formulario del SRI (`2,096.67`).
+ *
+ * La réplica del 104 mantiene la presentación oficial: separador de miles con
+ * coma, decimales con punto y sin símbolo de moneda. El resto de la aplicación
+ * sigue usando `formatCents` en formato es-EC.
+ */
+export function formatSriAmount(cents: number): string {
+    return new Intl.NumberFormat('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    }).format(cents / 100);
+}
+
+/** Factor o tarifa con cuatro decimales, como el SRI (`0.0000`). */
+export function formatSriRate(rate: string | null): string {
+    if (rate === null || rate === '') {
+        return '—';
+    }
+
+    const numeric = Number(rate);
+
+    return Number.isNaN(numeric) ? rate : numeric.toFixed(4);
+}
+
 /** Ratio (`0.500000`) → porcentaje con dos decimales (`50,00 %`). */
 export function formatPercent(rate: string): string {
     const numeric = Number(rate);

@@ -236,6 +236,160 @@ function draft(overrides: Record<string, unknown> = {}) {
     official_form: {
       form_code: "104",
       resolution: "NAC-DGERCGC16-00000210",
+      layout: [
+        {
+          key: "ventas",
+          title: "VENTAS",
+          note: null,
+          visibility: null,
+          blocks: [
+            {
+              key: "resumen",
+              title: "RESUMEN DE VENTAS Y OTRAS OPERACIONES DEL PERÍODO QUE DECLARA",
+              kind: "table",
+              columns: [
+                { key: "bruto", label: "VALOR BRUTO", subtitle: null },
+                { key: "neto", label: "VALOR NETO", subtitle: "(VALOR BRUTO - N/C)" },
+                { key: "impuesto", label: "IMPUESTO GENERADO", subtitle: null },
+              ],
+              rows: [
+                {
+                  key: "ventas_locales_gravadas",
+                  label: "Ventas locales (excluye activos fijos) gravadas tarifa diferente de cero",
+                  cells: ["401", null, null],
+                  style: "normal",
+                  hint: null,
+                  bold: false,
+                  suggested: false,
+                  indent: false,
+                  muted: false,
+                  hidden_unless_visible: false,
+                },
+                {
+                  key: "ventas_activos_gravadas",
+                  label: "Ventas de activos fijos gravadas tarifa diferente de cero",
+                  cells: ["402", null, null],
+                  style: "normal",
+                  hint: null,
+                  bold: false,
+                  suggested: false,
+                  indent: false,
+                  muted: true,
+                  hidden_unless_visible: false,
+                },
+                {
+                  key: "total_ventas",
+                  label: "TOTAL VENTAS Y OTRAS OPERACIONES",
+                  cells: [null, null, "429"],
+                  style: "total",
+                  hint: "(401+409)",
+                  bold: true,
+                  suggested: false,
+                  indent: false,
+                  muted: false,
+                  hidden_unless_visible: false,
+                },
+              ],
+            },
+          ],
+        },
+        {
+          key: "compras",
+          title: "COMPRAS",
+          note: null,
+          visibility: null,
+          blocks: [
+            {
+              key: "adquisiciones",
+              title: "RESUMEN DE ADQUISICIONES Y PAGOS",
+              kind: "single",
+              columns: [{ key: "value", label: "", subtitle: null }],
+              rows: [
+                {
+                  key: "iva_compras",
+                  label: "IVA generado en adquisiciones y pagos",
+                  cells: ["529"],
+                  style: "normal",
+                  hint: null,
+                  bold: false,
+                  suggested: false,
+                  indent: false,
+                  muted: false,
+                  hidden_unless_visible: false,
+                },
+                {
+                  key: "credito_tributario",
+                  label: "Crédito tributario aplicable en este período",
+                  cells: ["564"],
+                  style: "normal",
+                  hint: null,
+                  bold: false,
+                  suggested: false,
+                  indent: false,
+                  muted: false,
+                  hidden_unless_visible: false,
+                },
+              ],
+            },
+          ],
+        },
+        {
+          key: "retenciones",
+          title: "RETENCIONES",
+          note: null,
+          visibility: null,
+          blocks: [
+            {
+              key: "agente_retencion",
+              title: "AGENTE DE RETENCIÓN DEL IMPUESTO AL VALOR AGREGADO",
+              kind: "single",
+              columns: [{ key: "value", label: "", subtitle: null }],
+              rows: [
+                {
+                  key: "total_retenido",
+                  label: "TOTAL IMPUESTO RETENIDO",
+                  cells: ["799"],
+                  style: "subtotal",
+                  hint: "(721+723)",
+                  bold: true,
+                  suggested: false,
+                  indent: false,
+                  muted: false,
+                  hidden_unless_visible: false,
+                },
+              ],
+            },
+          ],
+        },
+        {
+          key: "pago",
+          title: "TOTAL CONSOLIDADO Y PAGO",
+          note: null,
+          visibility: null,
+          blocks: [
+            {
+              key: "pago",
+              title: null,
+              kind: "single",
+              columns: [{ key: "value", label: "", subtitle: null }],
+              rows: [
+                {
+                  key: "pago_previo",
+                  label: "Pago previo",
+                  cells: ["890"],
+                  style: "normal",
+                  hint: null,
+                  bold: false,
+                  suggested: false,
+                  indent: false,
+                  muted: false,
+                  hidden_unless_visible: false,
+                },
+              ],
+            },
+          ],
+        },
+      ],
       sections: [
         {
           key: "ventas",
@@ -296,15 +450,18 @@ describe("Form104Page", () => {
     expect(wrapper.text()).toContain("ACME C.A.");
     expect(wrapper.text()).toContain("NAC-DGERCGC16-00000210");
     expect(wrapper.text()).toContain(
-      "Resumen de ventas y otras operaciones del período",
+      "RESUMEN DE VENTAS Y OTRAS OPERACIONES DEL PERÍODO QUE DECLARA",
     );
-    expect(wrapper.text()).toContain("Total consolidado y pago");
+    expect(wrapper.text()).toContain("TOTAL CONSOLIDADO Y PAGO");
     expect(wrapper.text()).toContain("Borrador, no una declaración");
-    expect(wrapper.text()).toContain("$10,000.00");
-    expect(wrapper.text()).toContain("$1,500.00");
-    // Los casilleros sin cifra derivada se muestran pendientes, no en cero.
-    expect(wrapper.text()).toContain("Entrada manual");
-    expect(wrapper.text()).toContain("Ver comprobantes");
+    // La grilla replica el SRI: cifras con dos decimales y códigos de casillero.
+    expect(wrapper.text()).toContain("10,000.00");
+    expect(wrapper.text()).toContain("1,500.00");
+    expect(wrapper.text()).toContain("TOTAL VENTAS Y OTRAS OPERACIONES");
+    expect(wrapper.text()).toContain("401");
+    expect(wrapper.text()).toContain("429");
+    // Las filas grises del SRI (casilleros bloqueados) se mantienen visibles.
+    expect(wrapper.find(".bg-\\[\\#eaeaea\\]").exists()).toBe(true);
   });
 
   it("muestra la versión guardada del borrador (F5-02)", async () => {

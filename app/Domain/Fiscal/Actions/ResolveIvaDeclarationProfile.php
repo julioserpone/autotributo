@@ -148,6 +148,7 @@ final readonly class ResolveIvaDeclarationProfile
             'construction' => $answered(IvaQuestion::ConstructionMaterials),
             'retentions' => $answered(IvaQuestion::Withholdings),
             'credit_notes' => $answered(IvaQuestion::CreditNotes),
+            'substitute' => $answered(IvaQuestion::SubstituteDeclaration),
             // Bloques que el SRI solo muestra con casilleros opcionales
             // (zonas afectadas, preasignaciones) o cuando hay diferimiento.
             'conditional' => false,

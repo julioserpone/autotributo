@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
+import type { DropdownMenuItem } from '@nuxt/ui';
 
 import AppShell from '@/layouts/AppShell.vue';
 import AppPage from '@/components/layout/AppPage.vue';
 import CompanyRequiredEmptyState from '@/components/companies/CompanyRequiredEmptyState.vue';
 import DashboardPeriodPicker from '@/components/dashboard/DashboardPeriodPicker.vue';
-import Form104SectionTable from '@/components/form104/Form104SectionTable.vue';
+import Form104OfficialGrid from '@/components/form104/Form104OfficialGrid.vue';
 import { useCompanyStore } from '@/stores/company';
 import { useForm104Store, type DeclarationTransition, type Form104Line } from '@/stores/form104';
 import { formatCents, periodLabel, periodStatusColor, periodStatusLabel } from '@/lib/dashboard';
-import { declarationStatusLabel, form104Kpis, groupForm104Lines } from '@/lib/form104';
+import { declarationStatusLabel, form104Kpis } from '@/lib/form104';
 
 /**
  * Vista del Formulario 104 (F4-09).
@@ -24,18 +25,48 @@ import { declarationStatusLabel, form104Kpis, groupForm104Lines } from '@/lib/fo
 const companyStore = useCompanyStore();
 const store = useForm104Store();
 const route = useRoute();
+const router = useRouter();
 
 const emptyStateReady = computed(
     () => companyStore.loaded && !companyStore.loading && !companyStore.hasCompany,
 );
 
 const draft = computed(() => store.draft);
+const currentDate = new Date();
+const currentYear = currentDate.getFullYear();
+const currentMonth = currentDate.getMonth() + 1;
 const periodTitle = computed(() => periodLabel(store.year, store.month));
 const statusLabel = computed(() => periodStatusLabel(draft.value?.period.status ?? null));
 const statusColor = computed(() => periodStatusColor(draft.value?.period.status ?? null));
 const kpis = computed(() => (draft.value === null ? null : form104Kpis(draft.value)));
-const groups = computed(() => groupForm104Lines(store.lines, store.sections));
 const aggregationFailed = computed(() => draft.value?.period.aggregation_status === 'failed');
+
+/**
+ * Acciones secundarias del formulario.
+ *
+ * La barra solo deja a la vista lo que se usa a diario («Declaraciones» y
+ * «Guardar borrador»); recalcular y revisar hallazgos viven en este menú para
+ * que la barra no se desborde en móvil.
+ */
+const secondaryActions = computed<DropdownMenuItem[][]>(() => [
+    [
+        {
+            label: 'Recalcular agregados',
+            icon: 'i-lucide-refresh-cw',
+            loading: store.loading || store.recomputing,
+            disabled: !companyStore.hasCompany,
+            onSelect: () => {
+                void recompute();
+            },
+        },
+        {
+            label: 'Revisar hallazgos',
+            icon: 'i-lucide-shield-alert',
+            disabled: !companyStore.hasCompany,
+            to: { name: 'fiscal-findings' },
+        },
+    ],
+]);
 
 const declaration = computed(() => store.declaration);
 /** Una declaración fuera de borrador no se regenera sin motivo (F5-05). */
@@ -143,6 +174,18 @@ async function recompute(): Promise<void> {
 
 function changePeriod(payload: { year: number; month: number }): void {
     store.setPeriod(payload.year, payload.month);
+
+    // La periodicidad del período cambia si el usuario salta de un período
+    // mensual a un semestral/anual: se conserva la del store para que el
+    // siguiente fetch use el mismo tipo de período.
+    void router.replace({
+        name: route.name,
+        query: {
+            ...route.query,
+            year: String(payload.year),
+            month: String(payload.month),
+        },
+    });
 }
 
 /**
@@ -150,6 +193,8 @@ function changePeriod(payload: { year: number; month: number }): void {
  *
  * El valor se escribe en dólares y se envía en centavos. El motivo es
  * obligatorio en el backend; aquí se valida antes para no viajar en vano.
+ * El grid ya entrega la cifra numérica aprobada en `value_cents`; solo se pide
+ * el motivo para dejarla auditada.
  */
 const overrideLine = ref<Form104Line | null>(null);
 const overrideValue = ref('');
@@ -318,26 +363,35 @@ onBeforeUnmount(() => {
 });
 
 watch(
-    () => [companyStore.activeCompany?.id, store.year, store.month],
+    () => [companyStore.activeCompany?.id, store.year, store.month, store.periodKind],
     () => {
         void refresh();
     },
 );
 
-onMounted(async () => {
+function applyQueryPeriod(): void {
     // La vista de datos también se abre desde el asistente con el período y la
     // periodicidad ya elegidos; sin query conserva el período actual.
     const queryYear = Number(route.query.year);
     const queryMonth = Number(route.query.month);
     const queryKind = route.query.period_kind;
 
-    if (Number.isInteger(queryYear) && Number.isInteger(queryMonth) && queryMonth >= 1) {
+    if (Number.isInteger(queryYear) && queryYear > 0
+        && Number.isInteger(queryMonth) && queryMonth >= 1 && queryMonth <= 12) {
         store.setPeriod(
             queryYear,
             queryMonth,
             queryKind === 'semestral' || queryKind === 'annual' ? queryKind : 'monthly',
         );
     }
+}
+
+watch(() => route.query, () => {
+    applyQueryPeriod();
+});
+
+onMounted(async () => {
+    applyQueryPeriod();
 
     if (!companyStore.loaded) {
         await companyStore.fetchCompanies();
@@ -375,27 +429,21 @@ onMounted(async () => {
           :disabled="!companyStore.hasCompany || !draft?.period.has_period || draft?.period.aggregation_status !== 'completed'"
           @click="saveDraft"
         />
-        <UButton
-          color="neutral"
-          variant="outline"
-          size="sm"
-          icon="i-lucide-refresh-cw"
-          label="Recalcular"
-          class="h-8 shrink-0"
-          :loading="store.loading || store.recomputing"
-          :disabled="!companyStore.hasCompany"
-          @click="recompute"
-        />
-        <UButton
-          color="neutral"
-          variant="outline"
-          size="sm"
-          icon="i-lucide-shield-alert"
-          label="Hallazgos"
-          class="h-8 shrink-0"
-          :disabled="!companyStore.hasCompany"
-          :to="{ name: 'fiscal-findings' }"
-        />
+        <UDropdownMenu
+          :items="secondaryActions"
+          :content="{ align: 'end', collisionPadding: 12 }"
+        >
+          <UButton
+            color="neutral"
+            variant="outline"
+            size="sm"
+            icon="i-lucide-ellipsis"
+            label="Acciones"
+            class="h-8 shrink-0"
+            :loading="store.loading || store.recomputing"
+            :disabled="!companyStore.hasCompany"
+          />
+        </UDropdownMenu>
       </template>
 
       <CompanyRequiredEmptyState
@@ -437,6 +485,8 @@ onMounted(async () => {
               :year="draft.period.year"
               :month="draft.period.month"
               :loading="store.loading"
+              :max-year="currentYear"
+              :max-month="currentMonth"
               @change-period="changePeriod"
             />
             <UBadge
@@ -839,13 +889,12 @@ onMounted(async () => {
           Cargando el formulario…
         </div>
 
-        <Form104SectionTable
-          v-for="group in groups"
-          v-else
-          :key="group.key"
-          :section="group"
+        <Form104OfficialGrid
+          v-if="draft"
+          :layout="store.layout"
+          :lines="store.lines"
           :loading="store.loading"
-          :editable="draft?.status.editable === true"
+          :editable="draft.status.editable === true"
           @override="openOverride"
           @clear-override="clearOverride"
         />

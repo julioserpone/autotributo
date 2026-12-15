@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router';
 
+import { setUnauthorizedHandler } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth';
 import { useCompanyStore } from '@/stores/company';
 
@@ -179,7 +180,10 @@ router.beforeEach(async (to) => {
 
     const auth = useAuthStore();
 
-    if (auth.user === null && !auth.loading) {
+    // La sesión pudo caducar por inactividad mientras el usuario estaba en una
+    // página: se revalida en cada navegación aunque el store conserve un
+    // usuario en memoria. Si ya hay una comprobación en vuelo se espera a ella.
+    if (!auth.loading) {
         await auth.fetchMe();
     }
 
@@ -204,6 +208,23 @@ router.beforeEach(async (to) => {
     }
 
     return true;
+});
+
+/**
+ * Sesión caducada por inactividad: cualquier petición que responda 401 lleva
+ * al login y guarda la ruta donde estaba el usuario para volver tras ingresar.
+ */
+setUnauthorizedHandler(() => {
+    const current = router.currentRoute.value;
+
+    if (current.meta.public === true && current.name === 'login') {
+        return;
+    }
+
+    void router.replace({
+        name: 'login',
+        query: { redirect: current.fullPath, expired: '1' },
+    });
 });
 
 export default router;
