@@ -258,23 +258,23 @@ compras (531/541 no objeto y 532/542 exentas), fórmula y calendario del 499
 (483 + 484), condición del 560 (`full_credit_560`), decisión sobre 406/416 (se
 mantienen) y vigencia de las tarifas 12/14/15/13/8.
 
-La discrepancia `531/541` vs `532/542` queda cerrada técnicamente a favor del
+La discrepancia `531/541` vs `532/542` queda cerrada a favor del
 XLS: `531`/`541` son la fila de **adquisiciones no objeto de IVA** (bruto/neto)
 y `532`/`542` la de **adquisiciones exentas del pago de IVA**. El catálogo, el
-layout y el cálculo usan ese mapeo; **falta la firma del contador** para darlo
-por definitivo (`docs/fiscal-signoff.md`).
+layout y el cálculo usan ese mapeo; **firmado por el contador el 2026-12-15**
+(`docs/fiscal-signoff.md`, etapa `form104-official-lines` v4).
 
 Queda abierto:
 
-- Fórmula exacta del 617 ("remanente de impuesto debido"): depende del orden de absorción del 601 en el 605.
-- Alcance del total 409/419 con el bloque 5 % y con 431/441: la v4 suma 425/435 y deja 431/441 informativos, a falta de validación formal contra el XLS.
+- Fórmula exacta del 617 ("remanente de impuesto debido"): cerrada por la Directiva D7 (`617 = max(0, 606 + 609 − max(0, 601 − 605))`).
+- Alcance del total 409/419 con el bloque 5 % y con 431/441: cerrado por la Directiva D4 (425/435 dentro, 431/441 informativos) y confirmado por el contador el 2026-12-15.
 - 423/424 (ajustes por NC con tarifa distinta) y su entrada en 429.
-- Denominación y fórmula exacta de 410/420/430 y 534 (tarifa variable); si 420 entra en el 563.
+- Denominación y fórmula exacta de 410/420/430 y 534 (tarifa variable): el 420 entra en el numerador del 563 (D3), confirmado el 2026-12-15.
 - 434/442/443/444/453/454 (reembolsos y NC por compensar).
 - 486/487, 527, 622-625, 700-702, 802.
 - Calendario de decretos del 8 % turismo por período declarado.
 - Mapa de casilleros de `LEGACY_PRE_2016` (607/619) si se soportan declaraciones anteriores a 2016.
-- Corregir en `tax_rates` las etiquetas de los códigos 6 (no objeto), 7 (exento) y 10 (13 % base legal) contra la ficha técnica del SRI; hoy el catálogo las rotula como 0 % especiales.
+- Etiquetas de los códigos 6 (no objeto), 7 (exento) y 10 (13 % base legal) en `tax_rates`: rectificadas el 2026-12-09 y confirmadas contra la ficha técnica del SRI el 2026-12-15.
 - Periodicidad semestral y habilitación de bloques por perfil (RIMPE Emprendedor / Negocio Popular): implementadas en F5-09b/F5-09g (ver más abajo); queda la firma del contador sobre el detalle de habilitación por perfil.
 
 ## Perfil del período y visibilidad de bloques (F5-09b)

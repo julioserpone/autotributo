@@ -30,6 +30,32 @@ const approvedCount = computed(() => store.stages.filter((stage) => stage.status
 const pendingCount = computed(() => store.stages.filter((stage) => stage.status === 'pending').length);
 const changesCount = computed(() => store.stages.filter((stage) => stage.status === 'changes_requested').length);
 
+const statusFilter = ref<FiscalSignoffStage['status'] | null>(null);
+
+const visibleStages = computed(() => {
+    if (statusFilter.value === null) {
+        return store.stages;
+    }
+
+    return store.stages.filter((stage) => stage.status === statusFilter.value);
+});
+
+function toggleStatusFilter(status: FiscalSignoffStage['status']): void {
+    statusFilter.value = statusFilter.value === status ? null : status;
+}
+
+/**
+ * Una etapa ya aprobada en su versión vigente queda cerrada: no se vuelve a
+ * pedir OK ni solicitud de cambio hasta que cambie la versión/huella.
+ */
+function isClosed(stage: FiscalSignoffStage): boolean {
+    return stage.status === 'approved';
+}
+
+function canDecide(stage: FiscalSignoffStage): boolean {
+    return canReview.value && !isClosed(stage);
+}
+
 /**
  * Toda etapa fiscal exige que quien aprueba deje constancia de la evidencia
  * revisada (fuente y conciliación); el backend valida lo mismo con 422.
@@ -41,6 +67,12 @@ function pendingEvidence(stage: FiscalSignoffStage): string | null {
 
 function hasPendingEvidence(stage: FiscalSignoffStage): boolean {
     return pendingEvidence(stage) !== null;
+}
+
+function statusCardClass(status: FiscalSignoffStage['status']): string {
+    return statusFilter.value === status
+        ? 'cursor-pointer ring-2 ring-primary'
+        : 'cursor-pointer hover:bg-elevated/50';
 }
 
 function statusLabel(status: FiscalSignoffStage['status']): string {
@@ -116,30 +148,54 @@ onMounted(() => {
       </UCard>
 
       <div class="grid gap-3 sm:grid-cols-3">
-        <UCard>
-          <p class="text-sm text-muted">
-            Pendientes
-          </p>
-          <p class="mt-1 text-2xl font-semibold">
-            {{ pendingCount }}
-          </p>
-        </UCard>
-        <UCard>
-          <p class="text-sm text-muted">
-            Aprobadas
-          </p>
-          <p class="mt-1 text-2xl font-semibold">
-            {{ approvedCount }}
-          </p>
-        </UCard>
-        <UCard>
-          <p class="text-sm text-muted">
-            Requieren cambios
-          </p>
-          <p class="mt-1 text-2xl font-semibold">
-            {{ changesCount }}
-          </p>
-        </UCard>
+        <button
+          type="button"
+          class="text-left"
+          :aria-pressed="statusFilter === 'pending'"
+          :data-filter="'pending'"
+          @click="toggleStatusFilter('pending')"
+        >
+          <UCard :class="statusCardClass('pending')">
+            <p class="text-sm text-muted">
+              Pendientes
+            </p>
+            <p class="mt-1 text-2xl font-semibold">
+              {{ pendingCount }}
+            </p>
+          </UCard>
+        </button>
+        <button
+          type="button"
+          class="text-left"
+          :aria-pressed="statusFilter === 'approved'"
+          :data-filter="'approved'"
+          @click="toggleStatusFilter('approved')"
+        >
+          <UCard :class="statusCardClass('approved')">
+            <p class="text-sm text-muted">
+              Aprobadas
+            </p>
+            <p class="mt-1 text-2xl font-semibold">
+              {{ approvedCount }}
+            </p>
+          </UCard>
+        </button>
+        <button
+          type="button"
+          class="text-left"
+          :aria-pressed="statusFilter === 'changes_requested'"
+          :data-filter="'changes_requested'"
+          @click="toggleStatusFilter('changes_requested')"
+        >
+          <UCard :class="statusCardClass('changes_requested')">
+            <p class="text-sm text-muted">
+              Requieren cambios
+            </p>
+            <p class="mt-1 text-2xl font-semibold">
+              {{ changesCount }}
+            </p>
+          </UCard>
+        </button>
       </div>
 
       <div
@@ -175,11 +231,18 @@ onMounted(() => {
       </div>
 
       <div
+        v-else-if="visibleStages.length === 0"
+        class="py-12 text-center text-sm text-muted"
+      >
+        No hay etapas {{ statusFilter === 'pending' ? 'pendientes' : statusFilter === 'approved' ? 'aprobadas' : 'que requieren cambios' }}.
+      </div>
+
+      <div
         v-else
         class="space-y-4"
       >
         <UCard
-          v-for="stage in store.stages"
+          v-for="stage in visibleStages"
           :key="stage.key"
         >
           <div class="flex flex-wrap items-start justify-between gap-3">
@@ -278,7 +341,7 @@ onMounted(() => {
           </details>
 
           <div
-            v-if="canReview"
+            v-if="canDecide(stage)"
             class="mt-4 space-y-3 border-t border-default pt-4"
           >
             <div class="w-full min-w-0 overflow-x-auto">
@@ -316,6 +379,12 @@ onMounted(() => {
               />
             </div>
           </div>
+          <p
+            v-else-if="canReview"
+            class="mt-4 border-t border-default pt-4 text-sm text-muted"
+          >
+            Esta etapa ya está aprobada en su versión vigente. Si cambia la versión o la huella, volverá a quedar pendiente de revisión.
+          </p>
           <p
             v-else
             class="mt-4 border-t border-default pt-4 text-sm text-muted"
