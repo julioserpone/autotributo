@@ -93,12 +93,53 @@ it('responde el cuestionario del paso 2 con las preguntas derivadas bloqueadas',
     expect($questions)->toHaveCount(11)
         ->and($questions['requires_values']['answer'])->toBeTrue()
         ->and($questions['requires_values']['editable'])->toBeFalse()
+        ->and($questions['requires_values']['number'])->toBe('1')
         ->and($questions['has_sales']['answer'])->toBeTrue()
+        ->and($questions['has_sales']['editable'])->toBeFalse()
+        ->and($questions['has_sales']['number'])->toBe('1.4')
+        ->and($questions['zero_rate_sales']['number'])->toBe('1.4.1')
+        ->and($questions['zero_rate_sales']['parent'])->toBe('has_sales')
+        ->and($questions['taxed_sales']['number'])->toBe('1.4.2')
+        ->and($questions['taxed_sales']['parent'])->toBe('has_sales')
         ->and($questions['has_purchases']['answer'])->toBeFalse()
+        ->and($questions['has_purchases']['editable'])->toBeFalse()
         ->and($questions['taxed_sales']['answer'])->toBeTrue()
-        ->and($questions['construction_materials']['answer'])->toBeNull()
-        ->and($questions['construction_materials']['mandatory'])->toBeTrue()
-        ->and($response->json('data.requires_answers'))->toBeTrue();
+        ->and($questions['construction_materials']['answer'])->toBeFalse()
+        ->and($questions['construction_materials']['editable'])->toBeTrue()
+        ->and($questions['construction_materials']['number'])->toBe('1.7')
+        ->and($questions['substitute_declaration']['answer'])->toBeFalse()
+        ->and($questions['substitute_declaration']['editable'])->toBeTrue()
+        ->and($questions['substitute_declaration']['number'])->toBe('1.8')
+        ->and($response->json('data.requires_answers'))->toBeFalse();
+});
+
+it('determina automáticamente notas de crédito, retenciones y turismo', function (): void {
+    wizardAggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'direction' => 'purchases',
+        'document_type' => SriDocumentType::CreditNote->value,
+        'base_cents' => 20_000,
+        'tax_cents' => 3_000,
+    ]);
+    wizardAggregate($this->tenant->id, $this->company->id, $this->period->id, [
+        'direction' => 'purchases',
+        'document_type' => SriDocumentType::Withholding->value,
+        'base_cents' => 0,
+        'tax_cents' => 0,
+        'retention_cents' => 1_500,
+    ]);
+
+    $response = $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104/profile?year=2026&month=9');
+
+    $questions = collect($response->json('data.questions'))->keyBy('key');
+
+    expect($questions['credit_notes']['answer'])->toBeTrue()
+        ->and($questions['credit_notes']['number'])->toBe('1.2')
+        ->and($questions['credit_notes']['editable'])->toBeTrue()
+        ->and($questions['credit_notes']['suggested'])->toBeTrue()
+        ->and($questions['withholdings']['answer'])->toBeTrue()
+        ->and($questions['withholdings']['number'])->toBe('1.6')
+        ->and($questions['withholdings']['editable'])->toBeTrue();
 });
 
 it('guarda el perfil y recalcula la visibilidad de los bloques', function (): void {
@@ -137,20 +178,25 @@ it('guarda el perfil y recalcula la visibilidad de los bloques', function (): vo
         ->and($profile->confirmed_by)->toBe($this->owner->id);
 });
 
-it('exige la respuesta de materiales de construcción antes de guardar', function (): void {
+it('guarda 1.7 y 1.8 en «No» por defecto y acepta el cambio del usuario', function (): void {
     $response = $this->actingAs($this->owner)
         ->putJson('/api/v1/companies/'.$this->company->public_id.'/form-104/profile', [
             'year' => 2026,
             'month' => 9,
             'answers' => [
                 'tourism' => false,
+                'construction_materials' => false,
+                'substitute_declaration' => true,
             ],
         ]);
 
-    $response->assertUnprocessable()
-        ->assertJsonValidationErrors(['answers.construction_materials']);
+    $response->assertOk()
+        ->assertJsonPath('data.profile.source', 'confirmed')
+        ->assertJsonPath('data.profile.answers.construction_materials', false)
+        ->assertJsonPath('data.profile.answers.substitute_declaration', true)
+        ->assertJsonPath('data.profile.answers.credit_notes', false);
 
-    expect(IvaDeclarationProfile::query()->count())->toBe(0);
+    expect(IvaDeclarationProfile::query()->count())->toBe(1);
 });
 
 it('muestra los casilleros de pago solo cuando la declaración es sustitutiva', function (): void {

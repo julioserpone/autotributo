@@ -5,6 +5,12 @@ Todos los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
+### Changed — Formulario 104: cuestionario del período autodeterminado y botón de recálculo en el paso 3 (2026-12-15)
+- **Preguntas del paso 2:** numeración y orden oficial del portal (1, 1.1, 1.2, 1.3, 1.4, 1.4.1, 1.4.2, 1.5, 1.6, 1.7, 1.8) con las subpreguntas 1.4.1 y 1.4.2 colgando de 1.4 y visibles solo cuando 1.4 = Sí. Las preguntas 1, 1.4, 1.4.1, 1.4.2 y 1.5 se derivan de los agregados y el usuario no puede cambiarlas; 1.1 (comercio exterior/activos fijos), 1.2 (notas de crédito), 1.3 (turismo) y 1.6 (retenciones) se determinan automáticamente pero son editables; 1.7 y 1.8 nacen en «No» y son editables.
+- **Detección automática:** `ResolveIvaDeclarationProfile` determina `credit_notes` cuando el período tiene notas de crédito (04) o débito (05) en los agregados y `foreign_trade_or_fixed_assets` también cuando hay ítems clasificados en la rama `activo_fijo`; la respuesta guardada prevalece sobre el cálculo.
+- **Asistente, paso 3:** botón «Recalcular agregados» junto al título del formulario; recalcula el período sin abandonar el paso.
+- **Pruebas:** `Form104WizardApiTest` (autodetección de notas de crédito y retenciones, numeración y edición), `Form104WizardPage.spec.ts` (etiquetas «automática», switch único, botón de recálculo).
+- **Documentación:** `docs/fiscal/form-104/matriz-reglas-104.md` § Perfil del período y visibilidad de bloques.
 ### Changed — Formulario 104: cálculo automático de totales netos y menú «Declaraciones» (2026-12-15)
 - **Totales netos del 104:** `BuildForm104Draft` calcula `419` y `429` netos de las notas de crédito/débito relacionadas por tarifa (`relatedAdjustmentBase`) y los casilleros `411/423/435/441/526/532/542/550` como `bruto − notas relacionadas` de su tarifa; sin notas relacionadas el neto coincide con el bruto del período y se documenta en la nota. El bruto (`409/431/531/532`) nunca resta la nota. `412`/`413-418`/`422`/`424`/`443`/`453`/`527`/`543`/`554`/`563`/`564`/`700-702` siguen sin fuente cuando depende de clasificación o cierre.
 - **Menú «Declaraciones»:** la navegación lateral agrupa los formularios 104, 103 y 102/101 en un menú «Declaraciones» con subentradas; la paleta de comandos mantiene las tres entradas. Nuevo `navigation.spec.ts`.

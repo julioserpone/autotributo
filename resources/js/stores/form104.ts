@@ -80,6 +80,10 @@ export interface Form104PeriodOption {
 /** Pregunta del cuestionario del paso 2 (F5-09b). */
 export interface Form104ProfileQuestion {
     key: string;
+    /** Numeración visible del portal (`1`, `1.1`, `1.4.1`…). */
+    number?: string;
+    /** Pregunta padre cuando es una subpregunta (1.4.1 y 1.4.2 cuelgan de 1.4). */
+    parent?: string | null;
     label: string;
     help: string;
     position: number;

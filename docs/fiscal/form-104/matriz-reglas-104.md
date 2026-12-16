@@ -279,27 +279,30 @@ Queda abierto:
 
 ## Perfil del período y visibilidad de bloques (F5-09b)
 
-El asistente del SRI pregunta por el perfil de la operación antes de mostrar el formulario. `IvaDeclarationProfile` guarda una fila por empresa y período (`year` + mes de inicio + `period_kind`) con el mapa `pregunta → bool`. Las preguntas derivadas se recalculan en cada lectura desde los agregados y no se editan; las de criterio las confirma el contribuyente. Comercio exterior/activos fijos, turismo y retenciones se **sugieren** desde los comprobantes y el usuario puede corregirlas: la respuesta guardada prevalece sobre la sugerencia.
+El asistente del SRI pregunta por el perfil de la operación antes de mostrar el formulario. `IvaDeclarationProfile` guarda una fila por empresa y período (`year` + mes de inicio + `period_kind`) con el mapa `pregunta → bool`. Las preguntas 1 a 1.6 se **determinan automáticamente** desde los agregados y los comprobantes del período; 1 (valores), 1.4 (ventas), 1.4.1 (ventas 0 %), 1.4.2 (ventas gravadas) y 1.5 (compras) se bloquean y no se editan. Comercio exterior/activos fijos (1.1), notas de crédito (1.2), turismo (1.3) y retenciones (1.6) se determinan también automáticamente pero el usuario puede corregirlas: la respuesta guardada prevalece. Las preguntas 1.7 (materiales de construcción) y 1.8 (sustitutiva) nacen en «No» y el usuario puede cambiarlas.
+
+La numeración visible es la del portal: 1, 1.1 … 1.8; las subpreguntas 1.4.1 y 1.4.2 cuelgan de 1.4 y se muestran solo cuando 1.4 = Sí.
 
 | Pregunta | Derivada / sugerida | Bloque que habilita |
 | :-- | :-- | :-- |
-| `requires_values` | Derivada (hay ventas o compras) | — (control) |
-| `foreign_trade_or_fixed_assets` | Sugerida: contraparte con identificación no ecuatoriana; editable | Comercio exterior y activos fijos: `402/412/422`, `501/511/521`, `503-506/513-516/523-526` |
-| `credit_notes` | No | Ajustes por NC/ND: `424`, `443/453`, `544/554` |
-| `tourism` | Sugerida: tarifa 8 % en ventas o compras; editable | Tarifa variable turística: `203`, `410/420/430`, `530/533/534/565` |
-| `has_sales` | Derivada | — (control) |
-| `zero_rate_sales` | Derivada | — (control) |
-| `taxed_sales` | Derivada | — (control) |
-| `has_purchases` | Derivada | — (control) |
-| `withholdings` | Sugerida: comprobante de retención emitido con monto; editable | Agente de retención: `721-731`, `799-802` |
-| `construction_materials` | No (obligatoria) | 5 % materiales de construcción: `425/435/445` y `540/550/560` |
+| `requires_values` | Derivada bloqueada (hay ventas o compras) | — (control) |
+| `foreign_trade_or_fixed_assets` | Determinada automáticamente, editable: contraparte no ecuatoriana o ítem clasificado en `activo_fijo` | Comercio exterior y activos fijos: `402/412/422`, `501/511/521`, `503-506/513-516/523-526` |
+| `credit_notes` | Determinada automáticamente, editable: agregados de notas de crédito (04) o débito (05) en el período | Ajustes por NC/ND: `424`, `443/453`, `544/554` |
+| `tourism` | Determinada automáticamente, editable: tarifa 8 % en ventas o compras | Tarifa variable turística: `203`, `410/420/430`, `530/533/534/565` |
+| `has_sales` | Derivada bloqueada | — (control) |
+| `zero_rate_sales` | Derivada bloqueada (subpregunta de 1.4) | — (control) |
+| `taxed_sales` | Derivada bloqueada (subpregunta de 1.4) | — (control) |
+| `has_purchases` | Derivada bloqueada | — (control) |
+| `withholdings` | Determinada automáticamente, editable: comprobante de retención emitido con monto | Agente de retención: `721-731`, `799-802` |
+| `construction_materials` | No; nace en «No» y es editable | 5 % materiales de construcción: `425/435/445` y `540/550/560` |
+| `substitute_declaration` | No; nace en «No» y es editable | Pago previo, imputaciones, intereses, multas y notas de crédito: `890`, `897-899`, `903/904/907`, `999` |
 
 Reglas:
 
 1. La visibilidad **no oculta la cifra**: el casillero viaja con `visible = false` y la vista plana (`/declarations/104/datos`) lo muestra.
 2. Las respuestas derivadas se recalculan aunque el cliente las envíe.
-3. Las preguntas con sugerencia parten del dato del período, pero aceptan la corrección del usuario; el perfil guardado conserva la respuesta confirmada y expone la sugerencia en paralelo (`suggestion`).
-4. La pregunta 10 es obligatoria: el backend exige un booleano. En la UI se muestra con `USwitch` y parte en «No»; el contribuyente lo activa si aplica.
+3. Las preguntas determinadas automáticamente parten del dato del período, pero aceptan la corrección del usuario; el perfil guardado conserva la respuesta confirmada y expone el cálculo en paralelo (`suggestion`).
+4. Las 1.7 y 1.8 nacen en «No» y se muestran con `USwitch`; el contribuyente las activa si aplica.
 5. Un perfil confirmado se conserva; una declaración aprobada o presentada bloquea el cambio de perfil (`409 profile-locked`) y exige versión nueva.
 
 ## Tabla de declaraciones previas (F5-09b)

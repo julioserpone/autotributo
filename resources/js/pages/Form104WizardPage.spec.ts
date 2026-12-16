@@ -455,11 +455,12 @@ describe("Form104WizardPage", () => {
     await buttonWithText(wrapper, "Continuar").trigger("click");
     await flushPromises();
 
-    // Paso 2: las preguntas derivadas no se editan; las de criterio usan switch.
+    // Paso 2: las preguntas derivadas se muestran como automáticas y no se editan;
+    // las de criterio usan switch.
     expect(wrapper.text()).toContain("¿Requiere informar valores?");
-    expect(wrapper.text()).toContain("calculada");
+    expect(wrapper.text()).toContain("automática");
     expect(wrapper.text()).toContain("¿Opera con materiales de construcción?");
-    expect(wrapper.text()).toContain("Sugerida: No");
+    expect(wrapper.text()).toContain("Automática: No");
 
     const switches = wrapper.findAll('[role="switch"]');
     expect(switches).toHaveLength(2);
@@ -477,10 +478,11 @@ describe("Form104WizardPage", () => {
       construction_materials: true,
     });
 
-    // Paso 3: acordeones con los casilleros visibles.
+    // Paso 3: acordeones con los casilleros visibles y botón de recálculo.
     expect(wrapper.text()).toContain("Formulario del 104");
     expect(wrapper.text()).toContain("Ventas");
     expect(wrapper.text()).toContain("Ventas locales gravadas");
+    expect(buttonWithText(wrapper, "Recalcular agregados")).toBeTruthy();
 
     await buttonWithText(wrapper, "Continuar al resumen").trigger("click");
     await flushPromises();
