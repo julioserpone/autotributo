@@ -5,6 +5,9 @@ Todos los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
+### Fixed — CI: actualización de seguridad de Symfony 8.2.1 a 8.2.2 (2026-12-16)
+- **Causa:** el 2026-12-16 Packagist publicó 27 avisos para Symfony 8.2.x (`symfony/http-foundation`, `symfony/http-kernel`, `symfony/mime`, `symfony/routing`, `symfony/mailer` y `symfony/error-handler`), todos corregidos en 8.2.2 (y 8.1.15 / 7.4.27 / 6.4.53 / 5.4.59 en sus ramas). El job «Backend (Pint, PHPStan, Pest)» fallaba en el paso «Dependency audit» (`composer audit`) tanto en `main` como en el PR #152 de Dependabot.
+- **Fix:** `composer update "symfony/*" --with-dependencies` sube los 12 paquetes `symfony/*` de 8.2.1 a 8.2.2 en `composer.lock`; sin cambios en `composer.json`. `composer audit --no-interaction` queda sin avisos.
 ### Fixed — Formulario 104: retenciones IVA por tasa, conteos y compras al 0 % (2026-12-15)
 - **Retenciones de IVA (721-731):** `BuildForm104Draft::withholdings()` mapea la retención de IVA por la tasa efectiva (10 → 721, 20 → 723, 30 → 725, 50 → 727, 70 → 729, 100 → 731) en lugar de asumir el código ATS del comprobante (1, 2, 3…). 609 suma las retenciones recibidas y 799 las practicadas; las de IR quedan fuera del 104.
 - **Conteos del período (F5-09h):** `111`, `113`, `115`, `117` y `119` se calculan desde `fiscal_documents` (emitidos, anulados emitidos, recibidos, anulados recibidos y retenciones recibidas) con `data_type = count`.
