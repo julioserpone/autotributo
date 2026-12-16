@@ -91,13 +91,18 @@ final readonly class SriRobotObjectPath
         return "{$this->directory()}/{$type->slug()}-emitidas-{$this->period}-{$status->slug()}-claves.json";
     }
 
+    public function rideDirectory(SriDocumentType $type, SriIssuedStatus $status): string
+    {
+        return "{$this->directory()}/{$type->slug()}-emitidas-{$this->period}-ride/{$status->slug()}";
+    }
+
     public function ride(SriDocumentType $type, SriIssuedStatus $status, string $accessKey): string
     {
         if (preg_match('/^\d{49}$/', $accessKey) !== 1) {
             throw new InvalidArgumentException('Clave de acceso inválida.');
         }
 
-        return "{$this->directory()}/{$type->slug()}-emitidas-{$this->period}-ride/{$status->slug()}/{$accessKey}.pdf";
+        return "{$this->rideDirectory($type, $status)}/{$accessKey}.pdf";
     }
 
     /**

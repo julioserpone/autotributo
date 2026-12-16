@@ -354,7 +354,10 @@ it('reconcilia RIDEs sin descargarlos para calcular checksum y reutiliza los ya 
     $store->shouldReceive('read')->once()->with($path->manifest())->andReturn($manifest);
     $store->shouldReceive('read')->once()->with($reportPath)->andReturn($report);
     $store->shouldReceive('read')->once()->with($keysPath)->andReturn($keysJson);
-    $store->shouldReceive('exists')->once()->with($ridePaths[1])->andReturnTrue();
+    $store->shouldReceive('keys')
+        ->once()
+        ->with($path->rideDirectory($type, $status).'/')
+        ->andReturn($ridePaths);
     $store->shouldNotReceive('sha256');
     app()->instance(SriRobotObjectStore::class, $store);
 
@@ -406,6 +409,145 @@ it('conserva el resumen sin consultar el SRI cuando el comprobante supera 15 dí
         ->and($gateway->queries)->toBeEmpty()
         ->and($document->source)->toBe(FiscalDocument::SOURCE_SRI_REPORT)
         ->and($document->xml_sha256)->toBeNull();
+});
+
+it('reutiliza el XML ya importado sin volver a consultar el SRI', function (): void {
+    $key = AccessKeyFactory::make(date: '15092026', sequential: '000000133');
+    $xml = str_replace(
+        '{{CLAVE}}',
+        $key,
+        (string) file_get_contents(__DIR__.'/../../Fixtures/xml/fiscal_document/factura.xml'),
+    );
+    $gateway = new FakeSriAuthorizationGateway([
+        $key => new AuthorizationResult(
+            accessKey: $key,
+            status: AuthorizationStatus::Authorized,
+            xml: $xml,
+        ),
+    ]);
+    app()->instance(SriAuthorizationGateway::class, $gateway);
+
+    $row = new SriIssuedReportRow(
+        accessKey: $key,
+        documentType: SriDocumentType::FiscalDocument,
+        status: SriIssuedStatus::Authorized,
+        issueDate: '2026-09-15',
+        authorizationDate: null,
+        environment: '2',
+        establishment: '001',
+        emissionPoint: '001',
+        sequential: '000000133',
+        subtotalCents: 1_000,
+        taxCents: 150,
+        totalCents: 1_150,
+        ridePath: null,
+        reportData: [],
+    );
+    $run = SriSyncRun::create([
+        'company_id' => $this->company->id,
+        'status' => SriSyncRunStatus::Parsing,
+        'flow' => SriSyncFlow::Issued,
+        'periods' => ['2026-09'],
+        'document_types' => ['01'],
+        'issued_states' => ['AUT'],
+        'date_from' => '2026-09-01',
+        'date_to' => '2026-09-30',
+        'idempotency_key' => (string) Str::uuid(),
+    ]);
+
+    $first = app(ImportSriIssuedRows::class)->handle($run, '2026-09', [$row]);
+    $document = FiscalDocument::query()->sole();
+
+    $retry = SriSyncRun::create([
+        'company_id' => $this->company->id,
+        'status' => SriSyncRunStatus::Parsing,
+        'flow' => SriSyncFlow::Issued,
+        'periods' => ['2026-09'],
+        'document_types' => ['01'],
+        'issued_states' => ['AUT'],
+        'date_from' => '2026-09-01',
+        'date_to' => '2026-09-30',
+        'idempotency_key' => (string) Str::uuid(),
+    ]);
+
+    $second = app(ImportSriIssuedRows::class)->handle($retry, '2026-09', [$row]);
+
+    expect($first->fromSri)->toBe(1)
+        ->and($second->failed)->toBe(0)
+        ->and($second->updated + $second->skipped)->toBe(1)
+        ->and($gateway->queries)->toHaveCount(1)
+        ->and($document->xml_sha256)->not->toBeNull()
+        ->and(FiscalDocument::query()->count())->toBe(1);
+});
+
+it('vuelve a consultar el SRI y repara un documento almacenado corrupto', function (): void {
+    $key = AccessKeyFactory::make(date: '15092026', sequential: '000000134');
+    $xml = str_replace(
+        '{{CLAVE}}',
+        $key,
+        (string) file_get_contents(__DIR__.'/../../Fixtures/xml/fiscal_document/factura.xml'),
+    );
+    $gateway = new FakeSriAuthorizationGateway([
+        $key => new AuthorizationResult(
+            accessKey: $key,
+            status: AuthorizationStatus::Authorized,
+            xml: $xml,
+        ),
+    ]);
+    app()->instance(SriAuthorizationGateway::class, $gateway);
+
+    $row = new SriIssuedReportRow(
+        accessKey: $key,
+        documentType: SriDocumentType::FiscalDocument,
+        status: SriIssuedStatus::Authorized,
+        issueDate: '2026-09-15',
+        authorizationDate: null,
+        environment: '2',
+        establishment: '001',
+        emissionPoint: '001',
+        sequential: '000000134',
+        subtotalCents: 1_000,
+        taxCents: 150,
+        totalCents: 1_150,
+        ridePath: null,
+        reportData: [],
+    );
+    $run = SriSyncRun::create([
+        'company_id' => $this->company->id,
+        'status' => SriSyncRunStatus::Parsing,
+        'flow' => SriSyncFlow::Issued,
+        'periods' => ['2026-09'],
+        'document_types' => ['01'],
+        'issued_states' => ['AUT'],
+        'date_from' => '2026-09-01',
+        'date_to' => '2026-09-30',
+        'idempotency_key' => (string) Str::uuid(),
+    ]);
+
+    app(ImportSriIssuedRows::class)->handle($run, '2026-09', [$row]);
+
+    $document = FiscalDocument::query()->sole();
+    $document->xml_size = 0;
+    $document->save();
+
+    $retry = SriSyncRun::create([
+        'company_id' => $this->company->id,
+        'status' => SriSyncRunStatus::Parsing,
+        'flow' => SriSyncFlow::Issued,
+        'periods' => ['2026-09'],
+        'document_types' => ['01'],
+        'issued_states' => ['AUT'],
+        'date_from' => '2026-09-01',
+        'date_to' => '2026-09-30',
+        'idempotency_key' => (string) Str::uuid(),
+    ]);
+
+    $result = app(ImportSriIssuedRows::class)->handle($retry, '2026-09', [$row]);
+
+    expect($result->failed)->toBe(0)
+        ->and($result->fromSri)->toBe(1)
+        ->and($gateway->queries)->toHaveCount(2)
+        ->and($document->refresh()->xml_size)->toBe(strlen($xml));
 });
 
 it('prioriza el XML del SRI para retenciones cuando está disponible', function (): void {
@@ -476,6 +618,25 @@ it('prioriza el XML del SRI para retenciones cuando está disponible', function 
         ->and($document->source)->toBe(FiscalDocument::SOURCE_SRI_ROBOT)
         ->and($document->retentions()->whereNull('retention_code')->count())->toBe(0)
         ->and($run->files()->where('source', 'sri')->exists())->toBeTrue();
+
+    $retry = SriSyncRun::create([
+        'company_id' => $this->company->id,
+        'status' => SriSyncRunStatus::Parsing,
+        'flow' => SriSyncFlow::Issued,
+        'periods' => ['2026-09'],
+        'document_types' => [SriDocumentType::Withholding->value],
+        'issued_states' => [SriIssuedStatus::Authorized->value],
+        'date_from' => '2026-09-01',
+        'date_to' => '2026-09-30',
+        'idempotency_key' => (string) Str::uuid(),
+    ]);
+
+    $repeat = app(ImportSriIssuedRows::class)->handle($retry, '2026-09', [$row]);
+
+    expect($repeat->failed)->toBe(0)
+        ->and($repeat->updated + $repeat->skipped)->toBe(1)
+        ->and($gateway->queries)->toHaveCount(1)
+        ->and($document->retentions()->count())->toBeGreaterThan(0);
 });
 
 it('extrae las retenciones del RIDE si no consulta el XML y conserva la clasificación manual', function (): void {

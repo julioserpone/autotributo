@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Sri\Jobs;
 
 use App\Domain\Sri\Actions\ImportSriKeys;
+use App\Domain\Sri\Actions\RefreshSriRunProgress;
 use App\Domain\Sri\Enums\SriDocumentType;
 use App\Domain\Sri\Enums\SriSyncRunStatus;
 use App\Domain\Sri\Models\SriSyncRun;
@@ -86,6 +87,7 @@ final class ImportSriChunkJob implements ShouldQueue
         }
 
         $result = app(ImportSriKeys::class)->handle($run, $type, $this->period, $this->keys);
+        $run = app(RefreshSriRunProgress::class)->handle($run);
 
         Log::info('lote de importación procesado', [
             'run_id' => $run->id,

@@ -22,6 +22,8 @@ use Throwable;
  */
 final readonly class FinalizeSriRun
 {
+    public function __construct(private AggregateSriRunFiles $aggregate) {}
+
     public function handle(
         SriSyncRun $run,
         ?SriChunkImportResult $result = null,
@@ -60,7 +62,7 @@ final readonly class FinalizeSriRun
         }
 
         if ($result === null) {
-            $result = $this->aggregateFromFiles($run);
+            $result = $this->aggregate->handle($run);
         }
 
         $expected = (int) ($run->totals['found'] ?? 0);
@@ -138,7 +140,7 @@ final readonly class FinalizeSriRun
             return $run;
         }
 
-        $result = $this->aggregateFromFiles($run);
+        $result = $this->aggregate->handle($run);
         $expected = (int) ($run->totals['found'] ?? 0);
 
         $run->totals = [
@@ -256,43 +258,5 @@ final readonly class FinalizeSriRun
             .'[a-z-]+-recibidas-\d{4}-(?:0[1-9]|1[0-2])-xml\/\d{49}\.xml$/';
 
         return preg_match($pattern, $s3Key, $matches) === 1 ? $matches[1] : null;
-    }
-
-    private function aggregateFromFiles(SriSyncRun $run): SriChunkImportResult
-    {
-        // Solo cuentan los archivos del flujo del run. Un run de emitidos no
-        // importa los `*-xml/` de recibidos: contarlos aquí inflaba `found`
-        // con comprobantes que el run nunca iba a procesar y el cierre daba
-        // `completed` con todo en cero.
-        $row = $run->files()
-            ->withoutGlobalScopes()
-            ->where(function ($query) use ($run): void {
-                if ($run->flow === SriSyncFlow::Issued) {
-                    $query->where('s3_key', 'like', '%/emitidas-importadas/%');
-
-                    return;
-                }
-
-                $query->where('s3_key', 'like', '%-xml/%')
-                    ->orWhere('s3_key', 'like', '%/emitidas-importadas/%');
-            })
-            ->selectRaw('COUNT(*) AS found')
-            ->selectRaw("SUM(CASE WHEN import_outcome = 'created' THEN 1 ELSE 0 END) AS imported")
-            ->selectRaw("SUM(CASE WHEN import_outcome = 'updated' THEN 1 ELSE 0 END) AS updated")
-            ->selectRaw("SUM(CASE WHEN import_outcome = 'skipped' THEN 1 ELSE 0 END) AS skipped")
-            ->selectRaw('SUM(CASE WHEN error_code IS NOT NULL THEN 1 ELSE 0 END) AS failed')
-            ->selectRaw("SUM(CASE WHEN source = 's3' THEN 1 ELSE 0 END) AS from_s3")
-            ->selectRaw("SUM(CASE WHEN source = 'sri' THEN 1 ELSE 0 END) AS from_sri")
-            ->first();
-
-        return new SriChunkImportResult(
-            found: (int) ($row->found ?? 0),
-            imported: (int) ($row->imported ?? 0),
-            updated: (int) ($row->updated ?? 0),
-            skipped: (int) ($row->skipped ?? 0),
-            failed: (int) ($row->failed ?? 0),
-            fromS3: (int) ($row->from_s3 ?? 0),
-            fromSri: (int) ($row->from_sri ?? 0),
-        );
     }
 }

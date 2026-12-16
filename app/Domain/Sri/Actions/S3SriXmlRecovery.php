@@ -273,7 +273,7 @@ final readonly class S3SriXmlRecovery implements SriXmlRecovery
         $known = $run->files()->pluck('s3_key')->all();
 
         // XML que el robot bajó y que el lote no lista: se registran para que
-        // la importación los use como respaldo de la consulta al SRI.
+        // la importación los reutilice sin volver a consultar el SRI.
         foreach ($this->keysIn($path, $type) as $key) {
             if (in_array($key, $known, true)) {
                 continue;

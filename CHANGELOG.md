@@ -25,6 +25,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - **Menú «Declaraciones»:** la navegación lateral agrupa los formularios 104, 103 y 102/101 en un menú «Declaraciones» con subentradas; la paleta de comandos mantiene las tres entradas. Nuevo `navigation.spec.ts`.
 - **Validación NEWHOMEDESIGN (RUC 1793212211001):** borrador 2026-11 y semestral 2026-07/12 generados desde comprobantes recibidos (facturas, notas de crédito y retenciones) con los casilleros con fuente poblados y el resto `unavailable`.
 - **Pruebas:** `Form104AdjustmentsTest` (5), `Form104DraftApiTest` (18) y `navigation.spec.ts`; suite de backend en verde.
+### Fixed — Sincronización SRI: progreso incremental y reutilización de XML/RIDE (2026-12-15)
+- **Progreso en vivo:** al cerrar cada lote de importación (recibidos y emitidos) se recalculan los `totals` del run desde `sri_sync_run_files` con bloqueo de fila y se guarda el run, emitiendo `SriSyncProgressUpdated`; la barra ya no queda congelada hasta `FinalizeSriRun`.
+- **XML recibido:** `ImportSriKeys` reutiliza el XML válido del bucket del robot y solo consulta `autorizacionComprobante` como respaldo si falta o está corrupto, dentro de `SRI_AUTHORIZATION_WINDOW_DAYS` y con `SRI_AUTHORIZATION_FALLBACK_TO_SRI`.
+- **XML emitido:** `ImportSriIssuedRows` reutiliza el `FiscalDocument` con `xml_sha256` y tamaño válidos (y retenciones en tipo `07`) sin consultar el SRI; un documento corrupto o incompleto se repara consultando el portal dentro de la ventana.
+- **RIDEs:** `ReconcileSriRun` verifica los RIDEs pendientes listando una vez el prefijo `-ride/{estado}/` en lugar de un `exists()` por PDF, evitando agotar el timeout en lotes extensos.
+- **Pruebas:** `ImportSriRunFromS3Test`, `ImportSriIssuedRunTest`, `ImportSriChunksTest` y `SriBackgroundJobsTest` cubren reutilización, fallback, corrupción y progreso por lote.
 ### Added — Sign-off del contador: proporcionalidad, riesgos y resolución de tarifas (2026-12-15)
 - **Proporcionalidad y crédito tributario (`form104-proportionality` v4):** aprobada y registrada; fórmula del 563 con el 420 en el numerador, 6 decimales HALF_UP y 564 = (520+521+523+524+525+526+560) × 563.
 - **Reglas y severidades de hallazgos fiscales (`fiscal-risk-rules` v1):** aprobada y registrada como criterio interno; códigos, severidades y auto-resolución solo de riesgos técnicos objetivos; tres códigos reservados para F5.

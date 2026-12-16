@@ -121,14 +121,13 @@ it('importa los XML desde S3 sin consultar el SRI', function (): void {
         ->and($files->every(static fn ($file): bool => $file->checksum !== null))->toBeTrue();
 });
 
-it('completa desde S3 solo las claves que el robot no guardó y consulta el SRI por el resto', function (): void {
-    // Claves dentro de la ventana del SRI: primero se consulta al SRI y, si una
-    // clave no tiene XML allí, se usa el de S3.
+it('reutiliza el XML de S3 y solo consulta el SRI por las claves que faltan', function (): void {
+    // Claves dentro de la ventana del SRI: si el robot ya descargó el XML en
+    // S3 se reutiliza; el portal solo se consulta por la clave faltante.
     $this->travelTo(CarbonImmutable::parse('2026-09-17 12:00:00'));
     [$first, $second] = $this->keys;
     publishRobotPackage($this->company, '2026-09', $this->keys, [$first], $this->template);
 
-    // El SRI solo entrega la segunda clave; la primera cae a S3.
     $gateway = new FakeSriAuthorizationGateway([
         $second => new AuthorizationResult(
             accessKey: $second,
@@ -143,7 +142,8 @@ it('completa desde S3 solo las claves que el robot no guardó y consulta el SRI 
 
     expect($result['report']->imported)->toBe(2)
         ->and($result['run']->totals['from_s3'])->toBe(1)
-        ->and(array_map(static fn ($query): string => $query->accessKey, $gateway->queries))->toBe([$first, $second]);
+        ->and($result['run']->totals['from_sri'])->toBe(1)
+        ->and(array_map(static fn ($query): string => $query->accessKey, $gateway->queries))->toBe([$second]);
 });
 
 it('no consulta el SRI cuando el respaldo está desactivado', function (): void {
@@ -354,7 +354,7 @@ it('expone la recuperación como contrato del dominio', function (): void {
     expect(app(SriXmlRecovery::class))->toBeInstanceOf(S3SriXmlRecovery::class);
 });
 
-it('consulta primero al SRI cuando el comprobante está dentro de la ventana de días', function (): void {
+it('no consulta al SRI dentro de la ventana cuando el XML ya está en S3', function (): void {
     $this->travelTo(CarbonImmutable::parse('2026-09-30 12:00:00'));
     publishRobotPackage($this->company, '2026-09', $this->keys, $this->keys, $this->template);
 
@@ -362,12 +362,38 @@ it('consulta primero al SRI cuando el comprobante está dentro de la ventana de 
 
     $result = app(ImportSriRun::class)->handle(sriRun($this->company));
 
-    // El SRI falla y el flujo cae a S3: dentro de la ventana se intenta SRI
-    // primero, pero el XML igual se importa.
-    expect($gateway->calls)->toBe(2)
+    expect($gateway->calls)->toBe(0)
         ->and($result['report']->imported)->toBe(2)
         ->and($result['run']->totals['from_sri'])->toBe(0)
         ->and($result['run']->totals['from_s3'])->toBe(2);
+});
+
+it('consulta el SRI como respaldo cuando el XML en S3 está corrupto', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-09-30 12:00:00'));
+    [$first, $second] = $this->keys;
+    publishRobotPackage($this->company, '2026-09', $this->keys, [$second], $this->template);
+    Storage::disk('sri')->put(
+        ReconcileFixtures::path($this->company, '2026-09')
+            ->xml(SriDocumentType::FiscalDocument, $first),
+        '<factura><infoTributaria>',
+    );
+
+    $gateway = new FakeSriAuthorizationGateway([
+        $first => new AuthorizationResult(
+            accessKey: $first,
+            status: AuthorizationStatus::Authorized,
+            xml: str_replace('{{CLAVE}}', $first, $this->template),
+        ),
+    ]);
+    app()->instance(SriAuthorizationGateway::class, $gateway);
+
+    $run = app(RecoverSriRunFromS3::class)->handle(sriRun($this->company));
+    $result = app(ImportSriRun::class)->handle($run);
+
+    expect($result['report']->imported)->toBe(2)
+        ->and($result['run']->totals['from_s3'])->toBe(1)
+        ->and($result['run']->totals['from_sri'])->toBe(1)
+        ->and(array_map(static fn ($query): string => $query->accessKey, $gateway->queries))->toBe([$first]);
 });
 
 it('no consulta al SRI cuando el comprobante está fuera de la ventana', function (): void {
@@ -382,14 +408,33 @@ it('no consulta al SRI cuando el comprobante está fuera de la ventana', functio
         ->and($result['report']->imported)->toBe(2);
 });
 
-it('la ventana se controla con SRI_AUTHORIZATION_WINDOW_DAYS', function (): void {
+it('la ventana se controla con SRI_AUTHORIZATION_WINDOW_DAYS cuando falta el XML en S3', function (): void {
     config(['sri.authorization.window_days' => 120]);
     $this->travelTo(CarbonImmutable::parse('2026-12-01 12:00:00'));
-    publishRobotPackage($this->company, '2026-09', $this->keys, $this->keys, $this->template);
+    ReconcileFixtures::putPeriod(
+        $this->company,
+        '2026-09',
+        SriDocumentType::FiscalDocument,
+        implode("\n", $this->keys)."\n",
+        $this->keys,
+    );
 
-    $gateway = gatewayQueNoDebeUsarse();
+    $resultados = [];
 
-    app(ImportSriRun::class)->handle(sriRun($this->company));
+    foreach ($this->keys as $key) {
+        $resultados[$key] = new AuthorizationResult(
+            accessKey: $key,
+            status: AuthorizationStatus::Authorized,
+            xml: str_replace('{{CLAVE}}', $key, $this->template),
+        );
+    }
 
-    expect($gateway->calls)->toBe(2);
+    $gateway = new FakeSriAuthorizationGateway($resultados);
+    app()->instance(SriAuthorizationGateway::class, $gateway);
+
+    $result = app(ImportSriRun::class)->handle(sriRun($this->company));
+
+    expect($gateway->queries)->toHaveCount(2)
+        ->and($result['report']->imported)->toBe(2)
+        ->and($result['run']->totals['from_sri'])->toBe(2);
 });

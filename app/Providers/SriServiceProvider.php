@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Domain\Classification\Actions\ClassifyFiscalDocumentItems;
+use App\Domain\Sri\Actions\AggregateSriRunFiles;
 use App\Domain\Sri\Actions\FinalizeSriRun;
 use App\Domain\Sri\Actions\ImportSriIssuedRows;
 use App\Domain\Sri\Actions\ImportSriKeys;
@@ -204,7 +205,9 @@ final class SriServiceProvider extends ServiceProvider
             );
         });
 
-        $this->app->singleton(FinalizeSriRun::class, fn (): FinalizeSriRun => new FinalizeSriRun);
+        $this->app->singleton(FinalizeSriRun::class, fn (Application $app): FinalizeSriRun => new FinalizeSriRun(
+            $app->make(AggregateSriRunFiles::class),
+        ));
 
         $this->app->singleton(ImportSriRun::class, function (Application $app): ImportSriRun {
             return new ImportSriRun(
