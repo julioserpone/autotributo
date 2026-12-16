@@ -29,7 +29,7 @@ use Tests\Support\Sri\ReconcileFixtures;
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
-    // Dentro de la ventana de 45 días: el flujo consulta primero al SRI.
+    // Dentro de la ventana de 45 días: si falta el XML en S3 se consulta el SRI.
     $this->travelTo(CarbonImmutable::parse('2026-10-01 12:00:00'));
     Storage::fake('sri');
     config(['sri.robot.environment' => 'dev']);
@@ -216,6 +216,61 @@ it('el job de bloque omite un run que ya no está en parsing', function (): void
     ))->handle();
 
     expect(FiscalDocument::query()->count())->toBe(0);
+});
+
+it('actualiza los totales y el progreso del run después de cada bloque', function (): void {
+    bindChunkGateway($this->keys);
+    $run = parsingRun($this->company);
+    $run->totals = [
+        'found' => 3,
+        'imported' => 0,
+        'updated' => 0,
+        'skipped' => 0,
+        'failed' => 0,
+        'from_s3' => 0,
+        'from_sri' => 0,
+    ];
+    $run->save();
+
+    (new ImportSriChunkJob(
+        $run->id,
+        SriDocumentType::FiscalDocument->value,
+        '2026-09',
+        [$this->keys[0]],
+    ))->handle();
+
+    $afterFirst = $run->fresh();
+
+    expect($afterFirst->totals)->toMatchArray([
+        'found' => 3,
+        'imported' => 1,
+        'updated' => 0,
+        'skipped' => 0,
+        'failed' => 0,
+        'from_sri' => 1,
+        'from_s3' => 0,
+    ])->and($afterFirst->progressPercentage())->toBe(33.3);
+
+    (new ImportSriChunkJob(
+        $run->id,
+        SriDocumentType::FiscalDocument->value,
+        '2026-09',
+        [$this->keys[1]],
+    ))->handle();
+
+    expect($run->fresh()->progressPercentage())->toBe(66.7);
+
+    (new ImportSriChunkJob(
+        $run->id,
+        SriDocumentType::FiscalDocument->value,
+        '2026-09',
+        [$this->keys[2]],
+    ))->handle();
+
+    $afterLast = $run->fresh();
+
+    expect($afterLast->totals['imported'])->toBe(3)
+        ->and($afterLast->progressPercentage())->toBe(99.0);
 });
 
 /**

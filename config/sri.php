@@ -40,12 +40,12 @@ return [
             'max_delay_ms' => (int) env('SRI_RETRY_MAX_DELAY_MS', 5000),
         ],
         // Los XML se leen primero del bucket del robot. La consulta al SRI
-        // queda como respaldo; si la respuesta del SRI no es fiable en un
-        // entorno, se puede desactivar con false.
+        // queda como respaldo si el XML falta o está corrupto; si la respuesta
+        // del SRI no es fiable en un entorno, se puede desactivar con false.
         'fallback_to_sri' => (bool) env('SRI_AUTHORIZATION_FALLBACK_TO_SRI', true),
         // Ventana (días desde la emisión) en la que el endpoint de
-        // autorizaciones devuelve el XML de forma fiable. Dentro de ella se
-        // consulta primero al SRI; fuera, o si falla, se lee del S3 del robot.
+        // autorizaciones devuelve el XML de forma fiable. Solo se consulta al
+        // SRI como respaldo dentro de esta ventana; fuera de ella, solo S3.
         'window_days' => (int) env('SRI_AUTHORIZATION_WINDOW_DAYS', 45),
         'issued_window_days' => (int) env('SRI_ISSUED_AUTHORIZATION_WINDOW_DAYS', 45),
     ],

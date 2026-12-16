@@ -137,7 +137,7 @@ it('ImportSriIssuedChunkJob importa las filas emitidas del lote', function (): v
         status: SriIssuedStatus::Authorized,
         issueDate: '2026-09-15',
         authorizationDate: null,
-        environment: 'dev',
+        environment: '2',
         establishment: '001',
         emissionPoint: '001',
         sequential: '000000001',
@@ -155,7 +155,18 @@ it('ImportSriIssuedChunkJob importa las filas emitidas del lote', function (): v
 
     $job->handle();
 
-    expect($run->fresh()->files()->count())->toBeGreaterThanOrEqual(1);
+    $fresh = $run->fresh();
+
+    expect($fresh->files()->count())->toBeGreaterThanOrEqual(1)
+        ->and($fresh->totals)->toMatchArray([
+            'found' => 1,
+            'imported' => 1,
+            'updated' => 0,
+            'skipped' => 0,
+            'failed' => 0,
+            'from_s3' => 1,
+            'from_sri' => 0,
+        ]);
 });
 
 it('ImportSriIssuedChunkJob registra el fallo cuando agota reintentos', function (): void {

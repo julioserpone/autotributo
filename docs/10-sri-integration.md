@@ -234,9 +234,9 @@ decimales.
 del bucket lo aplica el disco `sri` de Laravel (`SRI_ROBOT_OUTPUT_PREFIX`). El
 robot **no** publica checksums en el manifiesto actual: la app calcula SHA-256
 para el manifiesto, TXT, índice de claves y XML al leerlos. Para los RIDEs solo
-verifica la existencia del objeto, sin descargar el PDF para calcularle
-checksum; además, los RIDEs ya verificados no se consultan de nuevo en cada
-sondeo del run.
+verifica la existencia de los objetos listando una vez el directorio
+`-ride/{estado}/`, sin descargar los PDF para calcular checksums; además, los
+RIDEs ya verificados no se consultan de nuevo en cada sondeo del run.
 
 ### Lectura desde Laravel
 
@@ -513,31 +513,40 @@ período/tipo que quedaron sin lote.
 
 ### XML del comprobante
 
-#### Ventana del endpoint de autorizaciones
+#### Reutilización del XML y ventana del endpoint de autorizaciones
 
-Pruebas directas contra el portal muestran que el endpoint
-`autorizacionComprobante` devuelve el XML de forma fiable solo para
-comprobantes recientes (observado: hasta 50 días). Por eso `ImportSriRun`
-decide el origen **por clave**, con la fecha de emisión decodificada de la
-propia clave de acceso:
+El XML que el robot ya descargó del SRI no cambia y no debe volver a pedirse
+al portal. Por eso `ImportSriRun` reutiliza primero el XML del bucket del robot
+y solo consulta `autorizacionComprobante` como respaldo si el archivo falta o
+está corrupto. Pruebas directas contra el portal muestran que ese endpoint
+devuelve el XML de forma fiable solo para comprobantes recientes (observado:
+hasta 50 días); por eso el respaldo se decide **por clave**, con la fecha de
+emisión decodificada de la propia clave de acceso:
 
-| Fecha del comprobante | Origen del XML |
+| Situación del XML | Origen del XML |
 |---|---|
-| Dentro de `SRI_AUTHORIZATION_WINDOW_DAYS` (45 por defecto) | SRI (`SriAuthorizationGateway`) |
-| Fuera de la ventana, fecha inválida o futura | S3 del robot (`SriXmlRecovery`) |
-| Dentro de la ventana pero el SRI falla, no responde o no tiene el XML | S3 del robot |
-| Dentro de la ventana y el SRI devuelve el XML | SRI |
+| Existe en S3 del robot (`*-xml/`) y es legible | S3 del robot (`SriXmlRecovery`) |
+| Falta en S3 o está corrupto, dentro de `SRI_AUTHORIZATION_WINDOW_DAYS` (45 por defecto) | SRI (`SriAuthorizationGateway`) |
+| Falta en S3 o está corrupto, fuera de la ventana, con fecha inválida o futura | Sin origen: la clave queda fallida |
+| Falta en S3 o está corrupto con `SRI_AUTHORIZATION_FALLBACK_TO_SRI=false` | Sin origen: la clave queda fallida |
 
 Reglas:
 
+- El XML válido de S3 se importa sin consultar el SRI aunque el comprobante
+  esté dentro de la ventana.
 - La ventana se mide en días calendario entre la emisión y hoy; se ajusta en
   caliente con `SRI_AUTHORIZATION_WINDOW_DAYS`.
-- El respaldo a S3 ocurre ante `SriGatewayException` o XML inutilizable, sin
-  abortar el run.
+- El respaldo al SRI ocurre solo si el XML de S3 falta o no se puede
+  interpretar (`SriXmlException`), sin abortar el run.
 - Con `SRI_AUTHORIZATION_FALLBACK_TO_SRI=false` el SRI no se consulta nunca:
   todo XML se lee de S3.
-- El orden es **SRI primero y S3 como respaldo dentro de la ventana**; fuera de
+- El orden es **S3 primero y SRI como respaldo dentro de la ventana**; fuera de
   ella, o con el respaldo desactivado, **S3 es la única fuente**.
+- En emitidos, si el `FiscalDocument` ya tiene `xml_sha256` y tamaño válidos
+  (y líneas de retención en comprobantes tipo `07`), la reimportación usa la
+  fila persistida sin consultar el SRI. Si el documento está corrupto o
+  incompleto se consulta el portal dentro de `SRI_AUTHORIZATION_WINDOW_DAYS`
+  (emitidos) y se reemplazan sus hijos al repararlo.
 - `ImportSriRun` guarda `totals.from_sri` y `totals.from_s3` para auditar el
   origen de cada corrida.
 
@@ -587,12 +596,12 @@ El adaptador `PackageSriFiscalDocumentParser` traduce al modelo de la app y apor
 `ImportSriRun` recorre los lotes de `ParseSriRun` y, por cada clave, obtiene el
 XML en este orden:
 
-1. **SRI** (`SriAuthorizationGateway`), solo si la fecha de emisión está dentro
-   de `SRI_AUTHORIZATION_WINDOW_DAYS` y `SRI_AUTHORIZATION_FALLBACK_TO_SRI`
-   está activo.
-2. **S3 del robot** (`SriXmlRecovery`): fuente única fuera de la ventana o con
-   el respaldo desactivado, y respaldo cuando el SRI falla o no entrega el XML.
-   Solo usa el archivo registrado si el período está verificado.
+1. **S3 del robot** (`SriXmlRecovery`): se reutiliza el XML que el robot ya
+   descargó si el archivo está registrado y el período está verificado.
+2. **SRI** (`SriAuthorizationGateway`): respaldo si el XML falta en S3 o está
+   corrupto, la fecha de emisión está dentro de `SRI_AUTHORIZATION_WINDOW_DAYS`
+   y `SRI_AUTHORIZATION_FALLBACK_TO_SRI` está activo. Fuera de la ventana o
+   con el respaldo desactivado no se consulta.
 
 Luego lo interpreta y lo guarda con `PersistSriFiscalDocument`. El run guarda
 `totals.from_s3` y `totals.from_sri` para auditar el origen de cada corrida:
@@ -624,9 +633,10 @@ Reglas:
 - **Reimportar corrige datos derivados.** Si el XML no cambia pero el parser
   ahora obtiene un campo que antes no leía, la reimportación lo completa sin
   reescribir hijos. Es el caso del receptor de una retención
-  (`identificacionSujetoRetenido` en el esquema 2.0.0): para filas históricas
-  basta `sri:retry-issued-import {run} --refresh`; no hay que volver a
-  descargar del portal.
+  (`identificacionSujetoRetenido` en el esquema 2.0.0). La reimportación
+  reutiliza el XML ya descargado (S3 en recibidos o el `xml_sha256` persistido
+  en emitidos) sin volver a pedirlo al portal; solo un documento corrupto se
+  vuelve a consultar dentro de la ventana.
 
 ## 5. Ejecución en cola y lotes (F2-10)
 
@@ -656,6 +666,10 @@ concentra un período completo.
   (`sri_unavailable`, `invalid_xml`, `unexpected_error`), `import_outcome`
   (`created`, `updated`, `skipped`) y `source` (`s3`, `sri`). Reintentar un
   bloque es seguro porque la escritura es idempotente.
+- Al terminar cada bloque se recalculan los `totals` del run desde las filas
+  persistidas y se guarda el run (bloqueando la fila para no perder avance si
+  dos bloques coinciden), de modo que la barra de progreso avanza bloque a
+  bloque y el evento `SriSyncProgressUpdated` se emite durante la importación.
 - `FinalizeSriRunJob` cierra el run desde las filas persistidas, no desde la
   memoria del proceso: `completed` si todo se guardó, `partial` con
   `error_code=partial_import` si hubo fallos y algo se guardó, y `failed` con
@@ -719,8 +733,8 @@ Reglas:
 
 ```dotenv
 SRI_AUTHORIZATION_DRIVER=package   # package | fake
-SRI_AUTHORIZATION_FALLBACK_TO_SRI=true   # dentro de la ventana: SRI primero y S3 como respaldo
-SRI_AUTHORIZATION_WINDOW_DAYS=45         # días desde la emisión en que el SRI responde bien
+SRI_AUTHORIZATION_FALLBACK_TO_SRI=true   # S3 primero; SRI como respaldo si el XML falta o está corrupto
+SRI_AUTHORIZATION_WINDOW_DAYS=45         # días desde la emisión en que el SRI responde bien como respaldo
 SRI_ISSUED_AUTHORIZATION_WINDOW_DAYS=45  # días para consultar XML de emitidos AUT
 SRI_CONNECTION_TIMEOUT=10
 SRI_TIMEOUT=30
@@ -792,7 +806,7 @@ En local, `SRI_AUTHORIZATION_DRIVER=fake` evita golpear el SRI y
 | `tests/Feature/Sri/ResolveStaleSriRunTest.php` | Run sin avanzar, `robot_timeout` en `invoking`/`downloading`, reanudación desde S3, `import_timeout` en `parsing`, respeto del bloqueo de importación, alerta de huérfanos e integración con la reconciliación periódica |
 | `tests/Feature/Sri/SriRunMetricsTest.php` | Cálculo de duración y volumen desde filas persistidas, niveles de log por resultado y ausencia de duplicados al re-guardar un run cerrado |
 | `tests/Feature/Sri/SriMetricsCommandTest.php` | Agregación de runs por ventana, duración media/p95, volumen y tasa de fallo; salida vacía |
-| `tests/Feature/Sri/ImportSriRunFromS3Test.php` | XML desde S3 sin consultar el SRI, respaldo por clave, `fallback_to_sri=false`, período ajeno, RUC ajeno, `missing`, período vacío, ventana de 45 días y `sri:recover-run` |
+| `tests/Feature/Sri/ImportSriRunFromS3Test.php` | Reutilización del XML de S3 sin consultar el SRI dentro y fuera de la ventana, respaldo al SRI solo por claves faltantes o corruptas, `fallback_to_sri=false`, período ajeno, RUC ajeno, `missing`, período vacío y `sri:recover-run` |
 
 No hay red en la suite: el transporte SOAP y el cliente Lambda se sustituyen
 por dobles.

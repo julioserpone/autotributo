@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Sri\Jobs;
 
 use App\Domain\Sri\Actions\ImportSriIssuedRows;
+use App\Domain\Sri\Actions\RefreshSriRunProgress;
 use App\Domain\Sri\Data\SriIssuedReportRow;
 use App\Domain\Sri\Enums\SriSyncRunStatus;
 use App\Domain\Sri\Models\SriSyncRun;
@@ -63,6 +64,7 @@ final class ImportSriIssuedChunkJob implements ShouldQueue
         }
 
         $result = app(ImportSriIssuedRows::class)->handle($run, $this->period, $this->rows);
+        $run = app(RefreshSriRunProgress::class)->handle($run);
 
         Log::info('lote emitido procesado', [
             'run_id' => $run->id,

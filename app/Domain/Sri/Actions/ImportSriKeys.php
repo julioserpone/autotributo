@@ -11,6 +11,7 @@ use App\Domain\Sri\Contracts\SriXmlRecovery;
 use App\Domain\Sri\Data\AuthorizationQuery;
 use App\Domain\Sri\Data\SriAccessKey;
 use App\Domain\Sri\Data\SriChunkImportResult;
+use App\Domain\Sri\Data\SriFiscalDocumentData;
 use App\Domain\Sri\Data\SriImportResult;
 use App\Domain\Sri\Data\SriRobotObjectPath;
 use App\Domain\Sri\Data\SriXmlLocation;
@@ -111,37 +112,58 @@ final readonly class ImportSriKeys
     ): array {
         $file = $this->fileFor($run, $type, $accessKey);
         $location = null;
+        $s3Failure = null;
 
-        if ($this->fallbackToSri && $this->insideSriWindow($accessKey)) {
-            try {
-                $xml = $this->querySri($accessKey);
-                $source = 'sri';
-            } catch (SriGatewayException $exception) {
-                report($exception);
-
-                try {
-                    [$xml, $location] = $this->fromS3($run, $file, $accessKey);
-                } catch (SriXmlException $fallback) {
-                    // Fallaron las dos fuentes: el motivo principal es que el
-                    // SRI no respondió, no que el XML esté malformado.
-                    throw SriGatewayException::authorizationUnavailable($fallback);
-                }
-
-                $source = 's3';
-            } catch (SriXmlException $exception) {
-                report($exception);
-                [$xml, $location] = $this->fromS3($run, $file, $accessKey);
-                $source = 's3';
-            }
-        } else {
+        // El XML que el robot ya descargó del SRI no cambia: si está en S3 y
+        // se puede interpretar, se reutiliza sin volver a consultar el portal.
+        try {
             [$xml, $location] = $this->fromS3($run, $file, $accessKey);
-            $source = 's3';
+            $data = $this->parser->parse($xml);
+        } catch (SriXmlException $exception) {
+            $s3Failure = $exception;
+            $xml = null;
+            $data = null;
+            $location = null;
         }
 
-        $data = $this->parser->parse($xml);
+        if ($xml !== null && $data !== null) {
+            return $this->persistImported($run, $company, $data, $xml, 's3', $file, $location);
+        }
+
+        if (! $this->fallbackToSri || ! $this->insideSriWindow($accessKey)) {
+            throw $s3Failure ?? SriXmlException::unreadable();
+        }
+
+        // Solo se vuelve al SRI cuando el XML falta o el copiado en S3 está
+        // corrupto; un fallo del gateway conserva el error `sri_unavailable`.
+        try {
+            $xml = $this->querySri($accessKey);
+            $data = $this->parser->parse($xml);
+        } catch (SriGatewayException|SriXmlException $exception) {
+            report($exception);
+
+            throw $exception;
+        }
+
+        return $this->persistImported($run, $company, $data, $xml, 'sri', $file, null);
+    }
+
+    /**
+     * @param  's3'|'sri'  $source
+     * @return array{SriImportResult, 's3'|'sri'}
+     */
+    private function persistImported(
+        SriSyncRun $run,
+        Company $company,
+        SriFiscalDocumentData $data,
+        string $xml,
+        string $source,
+        ?SriSyncRunFile $file,
+        ?SriXmlLocation $location,
+    ): array {
         $result = $this->persist->handle($company, $data, $xml, $run);
 
-        if ($location !== null && $file !== null) {
+        if ($source === 's3' && $location !== null && $file !== null) {
             $this->recovery->mark($run, $file, $location, $run->totals ?? []);
         }
 

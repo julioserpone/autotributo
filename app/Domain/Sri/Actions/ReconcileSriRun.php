@@ -499,14 +499,25 @@ final readonly class ReconcileSriRun
             ->get(['s3_key', 'status'])
             ->keyBy('s3_key');
 
+        $pending = array_values(array_filter(
+            array_keys($expected),
+            static fn (string $key): bool => $existingFiles->get($key)?->status !== SriSyncRunFileStatus::Available,
+        ));
+
+        if ($pending === []) {
+            return true;
+        }
+
+        // Un LIST por directorio reemplaza cientos de HEAD por PDF. En un mes
+        // con ~600 RIDEs los `exists()` en serie superaban el timeout del job
+        // y el run quedaba estancado en `downloading` hasta el siguiente
+        // reintento.
+        $listed = $this->store->keys($path->rideDirectory($type, $status).'/');
+        $available = array_fill_keys($listed, true);
         $complete = true;
 
-        foreach (array_keys($expected) as $key) {
-            if ($existingFiles->get($key)?->status === SriSyncRunFileStatus::Available) {
-                continue;
-            }
-
-            $exists = $this->store->exists($key);
+        foreach ($pending as $key) {
+            $exists = isset($available[$key]);
             $this->recordFile(
                 $run,
                 $key,

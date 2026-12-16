@@ -574,3 +574,11 @@ recibidos queda intacto.
 - **Pendiente:** firma del contador sobre el criterio de neto por tarifa y los casilleros sin fuente; `563`/`564` siguen sin estimarse y la naturaleza IVA por ítem (F5-09c) sigue pendiente de captura.
 - **Cuestionario del paso 2 (2026-12-15):** orden y numeración oficiales del portal (1, 1.1 … 1.8), subpreguntas 1.4.1/1.4.2 visibles solo si 1.4 = Sí; 1/1.4/1.4.1/1.4.2/1.5 derivadas bloqueadas; 1.1/1.2/1.3/1.6 autodeterminadas editables (con `credit_notes` y activos fijos detectados desde agregados y clasificaciones); 1.7/1.8 nacen en «No» y son editables. Paso 3 del asistente con botón «Recalcular agregados».
 - **Correcciones de autocalculo y cuestionario (2026-12-15):** retención de IVA mapeada por tasa a 721-731 (códigos ATS 1/2/3 → 725/729/731), 609/799 con retenciones recibidas/practicadas; conteos 111/113/115/117/119 desde comprobantes; compras al 0 % en 507/517; árbol del cuestionario sin duplicados (1 → 1.1-1.8, 1.4 → 1.4.1/1.4.2) y `has_sales`/`has_purchases` sin contar retenciones.
+
+## Corrección 2026-12-15 — sincronización SRI: progreso incremental y reutilización
+
+- **Progreso incremental:** `RefreshSriRunProgress` recalcula `totals` desde `sri_sync_run_files` al terminar cada lote (con bloqueo de la fila del run) y `AggregateSriRunFiles` comparte la agregación con `FinalizeSriRun`. La UI recibe `SriSyncProgressUpdated` durante la importación.
+- **Reutilización de XML recibido:** S3 del robot primero; el SRI queda como respaldo solo si el XML falta o está corrupto, dentro de la ventana y con el fallback activo.
+- **Reutilización de XML emitido:** un `FiscalDocument` autorizado con `xml_sha256`/`xml_size` válidos (y retenciones si es tipo `07`) se reutiliza sin consultar el SRI; los corruptos se reparan.
+- **RIDEs:** reconciliación con un solo listado del prefijo por estado en lugar de `exists()` por PDF.
+- **Pruebas:** suite `tests/Feature/Sri` en verde (260 pruebas); Pint y PHPStan 8 en verde.

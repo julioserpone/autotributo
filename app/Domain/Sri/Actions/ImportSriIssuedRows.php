@@ -51,13 +51,21 @@ final readonly class ImportSriIssuedRows
             $source = 's3';
 
             try {
+                $existing = $this->storedDocument($company, $row->accessKey);
+                $reuseStored = $this->canReuseStoredXml($existing, $row);
+                $repairStored = $existing instanceof FiscalDocument
+                    && $existing->xml_sha256 !== null
+                    && ! $reuseStored;
+
                 if ($row->documentType === SriDocumentType::Withholding
                     && $row->status === SriIssuedStatus::Authorized) {
-                    $import = $this->importFromSri($company, $row, $run);
+                    $import = $reuseStored
+                        ? $this->persistReport->handle($company, $row, $run)
+                        : $this->importFromSri($company, $row, $run, $repairStored);
 
-                    if ($import !== null) {
+                    if (! $reuseStored && $import !== null) {
                         $source = 'sri';
-                    } else {
+                    } elseif ($import === null) {
                         if ($row->ridePath === null) {
                             throw new SriRideRetentionParsingException(
                                 'No se encontró un RIDE para completar los datos de retención.',
@@ -80,11 +88,13 @@ final readonly class ImportSriIssuedRows
                 } else {
                     $import = $this->persistReport->handle($company, $row, $run);
 
-                    $xmlImport = $this->importFromSri($company, $row, $run);
+                    if (! $reuseStored) {
+                        $xmlImport = $this->importFromSri($company, $row, $run, $repairStored);
 
-                    if ($xmlImport !== null) {
-                        $import = $xmlImport;
-                        $source = 'sri';
+                        if ($xmlImport !== null) {
+                            $import = $xmlImport;
+                            $source = 'sri';
+                        }
                     }
                 }
 
@@ -121,6 +131,7 @@ final readonly class ImportSriIssuedRows
         Company $company,
         SriIssuedReportRow $row,
         SriSyncRun $run,
+        bool $force = false,
     ): ?SriImportResult {
         if (! $this->shouldQuerySri($row)) {
             return null;
@@ -152,6 +163,7 @@ final readonly class ImportSriIssuedRows
                 data: $data,
                 xml: $xml,
                 run: $run,
+                force: $force,
                 ridePath: $row->ridePath,
             );
         } catch (Throwable $exception) {
@@ -159,6 +171,41 @@ final readonly class ImportSriIssuedRows
 
             return null;
         }
+    }
+
+    private function storedDocument(Company $company, string $accessKey): ?FiscalDocument
+    {
+        return FiscalDocument::query()
+            ->where('company_id', $company->id)
+            ->where('access_key', $accessKey)
+            ->first();
+    }
+
+    /**
+     * Un comprobante autorizado ya descargado del SRI no cambia. Se reutiliza
+     * la copia persistida mientras conserve el XML íntegro; si falta o está
+     * incompleto (p. ej. una retención sin líneas) se vuelve a consultar.
+     */
+    private function canReuseStoredXml(?FiscalDocument $document, SriIssuedReportRow $row): bool
+    {
+        if (! $document instanceof FiscalDocument) {
+            return false;
+        }
+
+        if ($row->status !== SriIssuedStatus::Authorized
+            || $document->status !== FiscalDocument::STATUS_AUTHORIZED
+            || $document->direction !== FiscalDocument::DIRECTION_ISSUED) {
+            return false;
+        }
+
+        if (! is_string($document->xml_sha256)
+            || preg_match('/^[0-9a-f]{64}$/', $document->xml_sha256) !== 1
+            || (int) $document->xml_size <= 0) {
+            return false;
+        }
+
+        return $row->documentType !== SriDocumentType::Withholding
+            || $document->retentions()->exists();
     }
 
     private function shouldQuerySri(SriIssuedReportRow $row): bool
