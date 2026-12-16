@@ -6,6 +6,7 @@ namespace App\Domain\Fiscal\Models;
 
 use App\Domain\Companies\Models\Company;
 use App\Domain\Fiscal\Enums\DeclarationStatus;
+use App\Domain\Fiscal\Enums\PeriodKind;
 use App\Domain\Fiscal\Exceptions\DeclarationLifecycleViolation;
 use App\Domain\Tenancy\Models\Concerns\BelongsToTenant;
 use App\Models\User;
@@ -28,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property string $form_code
  * @property int $year
  * @property int $month
+ * @property PeriodKind $period_kind
  * @property int $version
  * @property DeclarationStatus $status
  * @property array<string, mixed> $payload
@@ -55,6 +57,7 @@ final class TaxDeclaration extends Model
     protected $casts = [
         'year' => 'integer',
         'month' => 'integer',
+        'period_kind' => PeriodKind::class,
         'version' => 'integer',
         'status' => DeclarationStatus::class,
         'payload' => 'array',
@@ -62,6 +65,18 @@ final class TaxDeclaration extends Model
         'filed_at' => 'datetime',
         'locked_at' => 'datetime',
     ];
+
+    public function kind(): PeriodKind
+    {
+        return $this->period_kind instanceof PeriodKind
+            ? $this->period_kind
+            : PeriodKind::fromValue((string) $this->getRawOriginal('period_kind'));
+    }
+
+    public function periodLabel(): string
+    {
+        return $this->kind()->labelFor((int) $this->year, (int) $this->month);
+    }
 
     /**
      * Una declaración aprobada o presentada solo puede cambiar de estado.

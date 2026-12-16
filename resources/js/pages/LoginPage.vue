@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { RouterLink, useRouter } from 'vue-router';
+import { computed, ref } from 'vue';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import { useAuthStore } from '@/stores/auth';
 
+const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
 
@@ -12,6 +13,19 @@ const email = ref('');
 const password = ref('');
 const remember = ref(false);
 const submitting = ref(false);
+
+/** Ruta interna a la que volver tras iniciar sesión (módulo previo). */
+const redirectTarget = computed<string | null>(() => {
+    const value = route.query.redirect;
+
+    if (typeof value !== 'string' || value === '' || ! value.startsWith('/')) {
+        return null;
+    }
+
+    return value;
+});
+
+const sessionExpired = computed(() => route.query.expired === '1');
 
 async function submit(): Promise<void> {
     if (submitting.value) {
@@ -29,11 +43,11 @@ async function submit(): Promise<void> {
         });
 
         if (result?.two_factor_required) {
-            await router.push({ name: 'two-factor-challenge' });
+            await router.push({ name: 'two-factor-challenge', query: route.query });
         } else if (result?.two_factor_setup_required) {
             await router.push({ name: 'two-factor-setup' });
         } else {
-            await router.push({ name: 'dashboard' });
+            await router.push(redirectTarget.value ?? { name: 'dashboard' });
         }
     } catch {
         // El mensaje ya quedó en el store.
@@ -91,6 +105,15 @@ async function submit(): Promise<void> {
       <UCheckbox
         v-model="remember"
         label="Recordarme"
+      />
+
+      <UAlert
+        v-if="sessionExpired && !auth.error"
+        color="info"
+        variant="soft"
+        icon="i-lucide-clock"
+        title="Tu sesión expiró por inactividad"
+        description="Vuelve a iniciar sesión para continuar donde estabas."
       />
 
       <UAlert

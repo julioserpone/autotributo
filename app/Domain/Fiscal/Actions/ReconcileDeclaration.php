@@ -30,7 +30,7 @@ final readonly class ReconcileDeclaration
             throw new \RuntimeException('La declaración no tiene empresa asociada.');
         }
 
-        $draft = $this->build->handle($company, (int) $declaration->year, (int) $declaration->month);
+        $draft = $this->build->handle($company, (int) $declaration->year, (int) $declaration->month, $declaration->period_kind);
 
         $declaredLines = is_array($declaration->payload['lines'] ?? null)
             ? $declaration->payload['lines']
