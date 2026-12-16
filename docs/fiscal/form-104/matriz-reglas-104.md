@@ -56,7 +56,7 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 | 408 | C | Exportaciones de servicios | 0 (no exporta) | sí |
 | 409 | F | 401+402+403+404+405+406+407+408+425; 431/441 no se suman | — | no |
 | 410 | E | Ventas locales tarifa variable (temporal o reducida por decreto) | 0 (no aplica) | sí |
-| 411 | F | 401 − NC (04) tarifa ≠ 0 | — | no |
+| 411 | F | 401 − NC (04) tarifa ≠ 0; sin notas relacionadas coincide con el bruto del período | — | no |
 | 412 | F | 402 − NC (04) de activo fijo | — | no |
 | 413 | F | 403 − NC (04) 0 % sin derecho | — | no |
 | 414 | F | 404 − NC (04) activo fijo 0 % sin derecho | — | no |
@@ -64,13 +64,13 @@ El motor no debe aceptar un `codigoPorcentaje` fuera de la ventana de la declara
 | 416 | F | 406 − NC (04) transferencias 0 % con derecho | — | no |
 | 417 | F | 407 − NC (04) exportaciones de bienes | — | no |
 | 418 | F | 408 − NC (04) exportaciones de servicios | — | no |
-| 419 | F | 411+412+413+414+415+416+417+418+435 (denominador del 563) | — | no |
+| 419 | F | 411+412+413+414+415+416+417+418+435 (denominador del 563); calculado como bruto del período menos notas relacionadas por tarifa | — | no |
 | 421 | X/F | IVA de 01+05 − IVA de NC (04) tarifa ≠ 0 | — | no |
 | 422 | F | IVA de ventas de activo fijo (o 412 × tarifa) | — | no |
 | 423 | F | Ajuste a pagar por NC con tarifa menor | — | no |
 | 424 | F | Ajuste a favor por NC con tarifa mayor | — | no |
 | 425 | X | Base 5 % de ventas locales (materiales de construcción) | 0 (no 5 %) | sí |
-| 429 | F | 421+422+445 (423/424 pendientes de confirmar) | — | no |
+| 429 | F | 421+422+445 (423/424 pendientes de confirmar); neto de notas relacionadas | — | no |
 | 430 | F | 410 − NC (04) tarifa variable (neto) | — | sí |
 | 431 | X | Base de comprobantes emitidos con código 6/7 | — | no |
 | 434 | E | Ingresos por reembolso como intermediario (bruto) | 0 | sí |
@@ -279,28 +279,35 @@ Queda abierto:
 
 ## Perfil del período y visibilidad de bloques (F5-09b)
 
-El asistente del SRI pregunta por el perfil de la operación antes de mostrar el formulario. `IvaDeclarationProfile` guarda una fila por empresa y período (`year` + mes de inicio + `period_kind`) con el mapa `pregunta → bool`. Las preguntas derivadas se recalculan en cada lectura desde los agregados y no se editan; las de criterio las confirma el contribuyente. Comercio exterior/activos fijos, turismo y retenciones se **sugieren** desde los comprobantes y el usuario puede corregirlas: la respuesta guardada prevalece sobre la sugerencia.
+El asistente del SRI pregunta por el perfil de la operación antes de mostrar el formulario. `IvaDeclarationProfile` guarda una fila por empresa y período (`year` + mes de inicio + `period_kind`) con el mapa `pregunta → bool`. Las preguntas 1 a 1.6 se **determinan automáticamente** desde los agregados y los comprobantes del período; 1 (valores), 1.4 (ventas), 1.4.1 (ventas 0 %), 1.4.2 (ventas gravadas) y 1.5 (compras) se bloquean y no se editan. Comercio exterior/activos fijos (1.1), notas de crédito (1.2), turismo (1.3) y retenciones (1.6) se determinan también automáticamente pero el usuario puede corregirlas: la respuesta guardada prevalece. Las preguntas 1.7 (materiales de construcción) y 1.8 (sustitutiva) nacen en «No» y el usuario puede cambiarlas.
+
+La numeración visible es la del portal: 1, 1.1 … 1.8; las subpreguntas 1.4.1 y 1.4.2 cuelgan de 1.4 y se muestran solo cuando 1.4 = Sí.
 
 | Pregunta | Derivada / sugerida | Bloque que habilita |
 | :-- | :-- | :-- |
-| `requires_values` | Derivada (hay ventas o compras) | — (control) |
-| `foreign_trade_or_fixed_assets` | Sugerida: contraparte con identificación no ecuatoriana; editable | Comercio exterior y activos fijos: `402/412/422`, `501/511/521`, `503-506/513-516/523-526` |
-| `credit_notes` | No | Ajustes por NC/ND: `424`, `443/453`, `544/554` |
-| `tourism` | Sugerida: tarifa 8 % en ventas o compras; editable | Tarifa variable turística: `203`, `410/420/430`, `530/533/534/565` |
-| `has_sales` | Derivada | — (control) |
-| `zero_rate_sales` | Derivada | — (control) |
-| `taxed_sales` | Derivada | — (control) |
-| `has_purchases` | Derivada | — (control) |
-| `withholdings` | Sugerida: comprobante de retención emitido con monto; editable | Agente de retención: `721-731`, `799-802` |
-| `construction_materials` | No (obligatoria) | 5 % materiales de construcción: `425/435/445` y `540/550/560` |
+| `requires_values` | Derivada bloqueada (hay ventas o compras) | — (control) |
+| `foreign_trade_or_fixed_assets` | Determinada automáticamente, editable: contraparte no ecuatoriana o ítem clasificado en `activo_fijo` | Comercio exterior y activos fijos: `402/412/422`, `501/511/521`, `503-506/513-516/523-526` |
+| `credit_notes` | Determinada automáticamente, editable: agregados de notas de crédito (04) o débito (05) en el período | Ajustes por NC/ND: `424`, `443/453`, `544/554` |
+| `tourism` | Determinada automáticamente, editable: tarifa 8 % en ventas o compras | Tarifa variable turística: `203`, `410/420/430`, `530/533/534/565` |
+| `has_sales` | Derivada bloqueada | — (control) |
+| `zero_rate_sales` | Derivada bloqueada (subpregunta de 1.4) | — (control) |
+| `taxed_sales` | Derivada bloqueada (subpregunta de 1.4) | — (control) |
+| `has_purchases` | Derivada bloqueada | — (control) |
+| `withholdings` | Determinada automáticamente, editable: comprobante de retención emitido con monto | Agente de retención: `721-731`, `799-802` |
+| `construction_materials` | No; nace en «No» y es editable | 5 % materiales de construcción: `425/435/445` y `540/550/560` |
+| `substitute_declaration` | No; nace en «No» y es editable | Pago previo, imputaciones, intereses, multas y notas de crédito: `890`, `897-899`, `903/904/907`, `999` |
 
 Reglas:
 
 1. La visibilidad **no oculta la cifra**: el casillero viaja con `visible = false` y la vista plana (`/declarations/104/datos`) lo muestra.
 2. Las respuestas derivadas se recalculan aunque el cliente las envíe.
-3. Las preguntas con sugerencia parten del dato del período, pero aceptan la corrección del usuario; el perfil guardado conserva la respuesta confirmada y expone la sugerencia en paralelo (`suggestion`).
-4. La pregunta 10 es obligatoria: el backend exige un booleano. En la UI se muestra con `USwitch` y parte en «No»; el contribuyente lo activa si aplica.
+3. Las preguntas determinadas automáticamente parten del dato del período, pero aceptan la corrección del usuario; el perfil guardado conserva la respuesta confirmada y expone el cálculo en paralelo (`suggestion`).
+4. Las 1.7 y 1.8 nacen en «No» y se muestran con `USwitch`; el contribuyente las activa si aplica.
 5. Un perfil confirmado se conserva; una declaración aprobada o presentada bloquea el cambio de perfil (`409 profile-locked`) y exige versión nueva.
+
+Casilleros de retención de IVA (721-731): el casillero se identifica por la **tasa** efectiva de la retención (10 → 721, 20 → 723, 30 → 725, 50 → 727, 70 → 729, 100 → 731), no por el código ATS del comprobante (1, 2, 3…). 609 suma las retenciones de IVA recibidas y 799 las practicadas; las retenciones de IR no entran en el 104.
+
+Compras al 0 %: `507` (bruto) y `517` (neto) salen de los agregados de compras con tarifa 0 %, netos de notas de crédito/débito relacionadas. Las adquisiciones gravadas (`500/510/520`) siguen pendientes de la clasificación de naturaleza IVA (D9).
 
 ## Tabla de declaraciones previas (F5-09b)
 
@@ -325,7 +332,7 @@ Reglas:
 
 `Form104OfficialForm::groups()` organiza los casilleros en los acordeones del portal: `tarifa_variable` (condicional por turismo), `ventas` (incluye liquidación `480-499` y conteos), `compras` (incluye factor `563/564` y conteos), `resumen`, `devolucion_isd` (condicional por exportaciones), `retenciones` (condicional) y `pago`. Cada bloque declara columnas (`bruto`, `neto`, `impuesto`, `value` o `rate`) y cada campo `row`, `column` y `span` para reproducir las celdas fusionadas del XLS.
 
-Casilleros informativos que el borrador expone como `unavailable` hasta que exista la fuente: `444` y `454` (reembolsos como intermediario, dependen del dato de la operación) y los conteos `111`, `113`, `115`, `117` y `119` (comprobantes del período; requieren el conteo sin doble conteo por tarifa, F5-09h).
+Casilleros informativos que el borrador expone como `unavailable` hasta que exista la fuente: `444` y `454` (reembolsos como intermediario, dependen del dato de la operación). Los conteos `111`, `113`, `115`, `117` y `119` se calculan desde `fiscal_documents` (emitidos, emitidos anulados, recibidos, recibidos anulados y retenciones recibidas; `data_type = count`, F5-09h).
 
 La UI usa el `UStepper` de Nuxt UI: horizontal en escritorio y vertical en pantallas pequeñas. El avance y la selección directa de un paso quedan bloqueados mientras la etapa no cumpla su condición (período agregado, cuestionario obligatorio respondido y confirmado, formulario listo). Los botones «Atrás»/«Continuar» son los controles explícitos del asistente. Si el período elegido no existe o está pendiente de agregación, el paso 1 ofrece «Recalcular agregados», que crea el período y consolida sus comprobantes antes de habilitar el avance; el bloque «Período seleccionado» indica el rango y el estado del período.
 

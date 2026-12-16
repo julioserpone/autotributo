@@ -351,6 +351,33 @@ final readonly class BuildForm104Draft
 
         $comprasIva = $purchases['general']['tax_cents'] + $purchases['five']['tax_cents'];
 
+        $adjustments = $this->adjustments($company, $start, $end);
+
+        // Neto por tarifa de las notas de crédito/débito relacionadas con el
+        // documento modificado: una NC resta del neto y del IVA, nunca del
+        // bruto (matriz-reglas-104, regla transversal 3).
+        $relatedBase = $this->relatedAdjustmentBase($adjustments, $ruleset);
+
+        // Totales del período: 409 y 429 salen de los comprobantes; 419 y 411
+        // usan la base bruta menos las notas relacionadas de la misma tarifa
+        // cuando existen. Sin notas relacionadas se cae al bruto del período.
+        $gravadasNet = $gravadasBase - $relatedBase['general'];
+        $fiveNet = $fiveBase - $relatedBase['five'];
+        $zeroNet = $zeroBase - $relatedBase['zero'];
+        $comprasFiveNet = $purchases['five']['base_cents'] - $relatedBase['five'];
+        $salesNotObjectNet = $salesNotObjectBase - ($relatedBase['no_object'] ?? 0) - ($relatedBase['exempt'] ?? 0);
+        $purchasesZeroNet = $purchases['zero']['base_cents'] - ($relatedBase['zero'] ?? 0);
+        $notObjectNet = $purchasesNoObjectBase - ($relatedBase['no_object'] ?? 0);
+        $exemptNet = $purchasesExemptBase - ($relatedBase['exempt'] ?? 0);
+
+        $totalSalesNet = $gravadasNet + $fiveNet + $zeroNet;
+        $totalSalesTaxNet = $gravadasIva + $fiveIva - ($relatedBase['tax_general'] + $relatedBase['tax_five']);
+
+        // ISD exportadores (700-702): los agregados no identifican si el
+        // contribuyente es exportador habitual ni el ISD pagado; no se asume
+        // cero y el contador lo confirma por override.
+        $isdIsExporter = false;
+
         // Regla general del IVA devengado: si no se difiere el impuesto de las
         // ventas a crédito (Art. 67 LRTI), la porción exigible del mes es el
         // total generado y no hay arrastre. El arrastre real solo se conoce al
@@ -373,22 +400,38 @@ final readonly class BuildForm104Draft
         // marca incompleto para revisión.
         $paymentSplit = $this->salesPaymentSplit($aggregates);
 
+        // Conteos de comprobantes del período (F5-09h).
+        $counts = $this->documentCounts($company, $start, $end);
+
         return [
             'sales' => $sales,
             'purchases' => $purchases,
             'withholdings' => $this->withholdings($aggregates),
+            'counts' => $counts,
             'gravadas_base' => $gravadasBase,
             'gravadas_iva' => $gravadasIva,
             'five_base' => $fiveBase,
             'five_iva' => $fiveIva,
             'compras_iva' => $comprasIva,
             'compras_five_base' => $purchases['five']['base_cents'],
+            'compras_five_net' => $comprasFiveNet,
             'compras_five_iva' => $purchases['five']['tax_cents'],
+            'purchases_zero_net' => $purchasesZeroNet,
             'total_sales_base' => $gravadasBase + $fiveBase + $zeroBase,
             'total_sales_tax' => $totalSalesTax,
             'sales_not_object_base' => $salesNotObjectBase,
             'purchases_no_object_base' => $purchasesNoObjectBase,
             'purchases_exempt_base' => $purchasesExemptBase,
+            'related_base' => $relatedBase,
+            'total_sales_net' => $totalSalesNet,
+            'total_sales_tax_net' => $totalSalesTaxNet,
+            'gravadas_net' => $gravadasNet,
+            'five_net' => $fiveNet,
+            'zero_net' => $zeroNet,
+            'not_object_net' => $notObjectNet,
+            'exempt_net' => $exemptNet,
+            'sales_not_object_net' => $salesNotObjectNet,
+            'isd_is_exporter' => $isdIsExporter,
             'carry_forward' => $carryForward,
             'carried_forward_known' => $carriedForwardKnown,
             'carried_forward_483' => $carriedForward,
@@ -399,7 +442,7 @@ final readonly class BuildForm104Draft
             'credit_sales_base' => $paymentSplit['credit_base'],
             'unclassified_sales_base' => $paymentSplit['unclassified_base'],
             'zero_with_credit' => $zeroBase,
-            'adjustments' => $this->adjustments($company, $start, $end),
+            'adjustments' => $adjustments,
             'proportionality' => [
                 'sales_zero' => $zeroBase,
                 'sales_general' => $gravadasBase + $fiveBase,
@@ -472,30 +515,33 @@ final readonly class BuildForm104Draft
                 ? 'Provisional: base gravada a tarifa general. Excluye el 5 % (425) y el 0 % (403-406). El agregado no separa activos fijos.'
                 : 'Provisional: base gravada. El ruleset del período no separa el 5 %, así que incluye esa tarifa. El agregado no separa activos fijos.', requiresSignoff: true),
             '402' => $this->unavailable($base, 'No se identifica qué ventas gravadas corresponden a activos fijos; requiere clasificación por comprobante.'),
-            '411', '412' => $this->adjustmentNet($base, $values['adjustments'], $field['field'], $values['gravadas_base'],
+            '411' => $this->adjustmentNetByRate($base, $values['adjustments'], 'general', $values['gravadas_net'],
                 'Ventas locales netas gravadas tarifa diferente de cero'),
+            '412' => $this->unavailable($base, 'No se identifica qué ventas netas corresponden a activos fijos; requiere clasificación por comprobante.'),
             '413', '414' => $this->unavailable($base, 'El valor neto 0 % sin derecho requiere clasificar la operación y aplicar notas de crédito (F5-02/F5-09).'),
-            '421' => $this->amount($base, $values['gravadas_iva'], 'ventas', $periodFilter, 'Provisional: IVA de ventas a tarifa general. No incluye el 5 % (445) ni separa activos fijos; requiere revisión contable.', requiresSignoff: true),
+            '421' => $this->adjustmentTaxByRate($base, $values['adjustments'], 'general', $values['gravadas_iva'],
+                'IVA generado en ventas locales gravadas tarifa diferente de cero'),
             '422' => $this->unavailable($base, 'No se identifica el IVA de ventas de activos fijos por separado.'),
-            '423' => $this->adjustmentTax($base, $values['adjustments'], $field['field'], $values['gravadas_iva'],
+            '423' => $this->adjustmentTaxByRate($base, $values['adjustments'], 'general', $values['gravadas_iva'],
                 'IVA de la diferencia entre ventas y notas de crédito con distinta tarifa'),
             '425' => $ruleset->hasFivePercentSales()
                 ? $this->amount($base, $values['five_base'], 'ventas', $periodFilter, 'Base de ventas al 5 % del período; el neto (435) queda pendiente de notas de crédito.', requiresSignoff: true)
                 : $this->notApplicable($base, 'El ruleset del período no tiene casillero propio para el 5 %; esas ventas se agrupan en 401/421.'),
-            '429' => $this->amount($base, $values['total_sales_tax'], 'ventas', $periodFilter, 'Total de IVA generado en ventas (421 + 445). El 422 de activos fijos y los ajustes de NC siguen pendientes.', requiresSignoff: true),
+            '429' => $this->amount($base, $values['total_sales_tax_net'], 'ventas', $periodFilter, 'Total de IVA generado en ventas (421 + 445), neto de notas de crédito relacionadas. El 422 de activos fijos sigue pendiente.', requiresSignoff: true),
             '435' => $ruleset->hasFivePercentSales()
-                ? $this->adjustmentNet($base, $values['adjustments'], $field['field'], $values['five_base'],
+                ? $this->adjustmentNetByRate($base, $values['adjustments'], 'five', $values['five_net'],
                     'Ventas locales netas gravadas tarifa 5 % de materiales de construcción')
                 : $this->notApplicable($base, 'El ruleset del período no tiene casillero propio para el 5 %; esas ventas se agrupan en 411.'),
             '445' => $ruleset->hasFivePercentSales()
-                ? $this->amount($base, $values['five_iva'], 'ventas', $periodFilter, 'IVA de ventas al 5 %; el neto de notas de crédito queda pendiente.', requiresSignoff: true)
+                ? $this->adjustmentTaxByRate($base, $values['adjustments'], 'five', $values['five_iva'],
+                    'IVA generado en ventas locales gravadas tarifa 5 %')
                 : $this->notApplicable($base, 'El ruleset del período no tiene casillero propio para el 5 %; ese IVA se agrupa en 421.'),
             '403', '404', '405', '406', '415', '416' => $this->unavailable($base, 'El comprobante no determina la naturaleza IVA, el derecho a crédito ni si se trata de un activo fijo; requiere clasificación.'),
             '407', '417', '408', '418' => $this->unavailable($base, 'El comprobante no identifica exportaciones de bienes o servicios; requiere perfil/dato de la operación.'),
-            '409' => $this->amount($base, $values['total_sales_base'], 'ventas', $periodFilter, 'Total bruto de ventas: general + 5 % + 0 %. No incluye 431/441 (no objeto o exentas). Verificar exportaciones antes de declarar.', requiresSignoff: true),
-            '419' => $this->unavailable($base, 'El valor neto requiere clasificar todas las operaciones y aplicar notas de crédito/débito.'),
+            '409' => $this->amount($base, $values['total_sales_base'], 'ventas', $periodFilter, 'Total bruto de ventas: general + 5 % + 0 %. No incluye 431/441 (no objeto o exentas); las exportaciones se clasifican por perfil antes de declarar.', requiresSignoff: true),
+            '419' => $this->amount($base, $values['total_sales_net'], 'ventas', $periodFilter, 'Total neto de ventas: 411 + 413 + 415 + 416 + 417 + 418 + 435. Se calcula con las notas de crédito/débito relacionadas por tarifa; los 0 % sin derecho y las exportaciones pendientes de clasificar se confirmarán en la siguiente revisión.', requiresSignoff: true),
             '431' => $this->amount($base, $values['sales_not_object_base'], 'ventas', $periodFilter, 'Transferencias no objeto (6) o exentas (7), valor bruto. El neto (441) requiere aplicar notas de crédito.'),
-            '441' => $this->adjustmentNet($base, $values['adjustments'], $field['field'], $values['sales_not_object_base'],
+            '441' => $this->adjustmentNetByRate($base, $values['adjustments'], 'not_object', $values['sales_not_object_net'],
                 'Transferencias no objeto o exentas de IVA'),
 
             // Liquidación del IVA en el mes.
@@ -509,21 +555,26 @@ final readonly class BuildForm104Draft
 
             // Adquisiciones.
             '500', '501', '502' => $this->unavailable($base, 'Los agregados no distinguen activos fijos ni el derecho a crédito de cada adquisición; requiere clasificar la naturaleza IVA del ítem (F5-09).'),
-            '506', '507' => $this->unavailable($base, 'El comprobante no distingue importaciones ni el valor neto; se ajusta en F5-02.'),
+            '506' => $this->unavailable($base, 'El comprobante no distingue importaciones; se ajusta en F5-02.'),
+            '507' => $this->adjustmentNetByRate($base, $values['adjustments'], 'zero', $values['purchases_zero_net'],
+                'Adquisiciones y pagos (incluye activos fijos) gravados tarifa 0 %'),
             '531' => $this->amount($base, $values['purchases_no_object_base'], 'compras', $periodFilter, 'Adquisiciones no objeto de IVA (código 6), valor bruto; el neto (541) requiere notas de crédito.'),
             '532' => $this->amount($base, $values['purchases_exempt_base'], 'compras', $periodFilter, 'Adquisiciones exentas de IVA (código 7), valor bruto; el neto (542) requiere notas de crédito.'),
-            '541' => $this->adjustmentNet($base, $values['adjustments'], $field['field'], $values['purchases_no_object_base'],
+            '541' => $this->adjustmentNetByRate($base, $values['adjustments'], 'no_object', $values['not_object_net'],
                 'Adquisiciones no objeto de IVA'),
-            '542' => $this->adjustmentNet($base, $values['adjustments'], $field['field'], $values['purchases_exempt_base'],
+            '542' => $this->adjustmentNetByRate($base, $values['adjustments'], 'exempt', $values['exempt_net'],
                 'Adquisiciones exentas de IVA'),
             '508' => $this->unavailable($base, 'Adquisiciones a RIMPE Negocio Popular: requiere identificar el comprobante (nota de venta, codDoc 02) del proveedor (F5-09c).'),
             '509' => $this->unavailable($base, 'El total depende de adquisiciones que aún no se pueden clasificar por naturaleza IVA ni separar entre locales e importadas.'),
             '510', '511' => $this->unavailable($base, 'El valor neto requiere clasificar el derecho a crédito y los activos fijos, y ajustar notas de crédito (F5-02/F5-09).'),
-            '517' => $this->unavailable($base, 'El valor neto de adquisiciones al 0 % requiere ajustar notas de crédito (F5-02).'),
+            '512' => $this->unavailable($base, 'El valor neto de compras sin derecho a crédito requiere clasificar el derecho a crédito (F5-09).'),
+            '513', '514', '515', '516' => $this->unavailable($base, 'El valor neto de importaciones requiere identificar la importación y la naturaleza IVA (F5-02/F5-09).'),
+            '517' => $this->adjustmentNetByRate($base, $values['adjustments'], 'zero', $values['purchases_zero_net'],
+                'Adquisiciones y pagos netos gravados tarifa 0 %'),
             '518' => $this->unavailable($base, 'El neto de adquisiciones a RIMPE Negocio Popular requiere aplicar notas de crédito (F5-02).'),
             '520', '521' => $this->unavailable($base, 'Los agregados no distinguen activos fijos ni el derecho a crédito de cada adquisición; requiere clasificar la naturaleza IVA del ítem (F5-09).'),
             '522' => $this->unavailable($base, 'Los agregados no identifican adquisiciones gravadas sin derecho a crédito; requiere clasificar la naturaleza IVA del ítem (F5-09).'),
-            '526' => $this->adjustmentTax($base, $values['adjustments'], $field['field'], $values['compras_iva'],
+            '526' => $this->adjustmentTaxByRate($base, $values['adjustments'], 'general', $values['compras_iva'],
                 'IVA de la diferencia entre adquisiciones y notas de crédito con distinta tarifa'),
             '519' => $this->unavailable($base, 'El total neto depende de clasificar las adquisiciones y ajustar notas de crédito (F5-02/F5-09).'),
             '529' => $this->amount($base, $values['compras_iva'], 'compras', $periodFilter, 'Total IVA generado en adquisiciones y pagos, incluido el 5 %.'),
@@ -531,7 +582,7 @@ final readonly class BuildForm104Draft
                 ? $this->amount($base, $values['compras_five_base'], 'compras', $periodFilter, 'Base de compras al 5 % del período; el neto (550) queda pendiente de notas de crédito.', requiresSignoff: true)
                 : $this->notApplicable($base, 'El ruleset del período no tiene casillero propio para compras al 5 %; esas compras se agrupan en 500/520.'),
             '550' => $ruleset->hasFivePercentPurchases()
-                ? $this->adjustmentNet($base, $values['adjustments'], $field['field'], $values['compras_five_base'],
+                ? $this->adjustmentNetByRate($base, $values['adjustments'], 'five', $values['compras_five_net'],
                     'Adquisiciones locales netas gravadas tarifa 5 % de materiales de construcción')
                 : $this->notApplicable($base, 'El ruleset del período no tiene casillero propio para compras al 5 %; se agrupan en 510.'),
             '560' => $ruleset->hasFivePercentPurchases()
@@ -575,7 +626,11 @@ final readonly class BuildForm104Draft
             '424' => $this->unavailable($base, 'Ajuste a favor por notas de crédito con tarifa mayor: requiere la relación NC/documento y la regla de compensación (F5-09d/F5-09c).'),
             '434' => $this->unavailable($base, 'Reembolsos como intermediario: requiere el dato de la operación (F5-02).'),
             '444', '454' => $this->unavailable($base, 'Reembolsos como intermediario (neto e IVA): requiere el dato de la operación (F5-02).'),
-            '111', '113', '115', '117', '119' => $this->unavailable($base, 'Conteo de comprobantes del período: el SRI lo muestra como dato informativo y autotributo lo habilitará cuando los agregados expongan el conteo sin doble conteo por tarifa (F5-09h).'),
+            '111' => $this->countLine($base, $values['counts']['issued'], 'ventas', $periodFilter, 'Comprobantes de venta emitidos en el período (facturas, liquidaciones y notas).'),
+            '113' => $this->countLine($base, $values['counts']['issued_cancelled'], 'ventas', $periodFilter, 'Comprobantes de venta anulados en el período.'),
+            '115' => $this->countLine($base, $values['counts']['received'], 'compras', $periodFilter, 'Comprobantes de compra recibidos en el período (facturas, liquidaciones y notas).'),
+            '117' => $this->countLine($base, $values['counts']['received_cancelled'], 'compras', $periodFilter, 'Comprobantes de compra anulados en el período.'),
+            '119' => $this->countLine($base, $values['counts']['withholdings_received'], 'compras', $periodFilter, 'Comprobantes de retención recibidos en el período.'),
             '442', '443', '453' => $this->unavailable($base, 'Notas de crédito por compensar al próximo mes: requiere la relación NC/documento y la regla de compensación (F5-09d).'),
             '486', '487' => $this->unavailable($base, 'Diferimiento o ajuste de ventas a crédito: requiere captura del contador y el cierre de la liquidación (F5-02/F5-05).'),
             '527', '530', '533', '534', '565' => $this->unavailable($base, 'Tarifa variable o 5 % en adquisiciones: requiere clasificación de naturaleza IVA por ítem (F5-09c).'),
@@ -667,14 +722,19 @@ final readonly class BuildForm104Draft
     {
         $cents = $byRate[$field] ?? 0;
 
+        // Una retención de IVA practicada con esa tarifa existe en el período:
+        // el casillero refleja la cifra; si no hubo, se informa como cero
+        // calculado en lugar de quedar sin fuente.
         return [
             ...$this->amount(
                 $base,
                 $cents,
                 'compras',
                 $periodFilter,
-                'Retenciones de IVA practicadas con esta tarifa; revisar comprobantes antes de declarar.',
-                requiresSignoff: true,
+                $cents > 0
+                    ? 'Retenciones de IVA practicadas con esta tarifa; revisar comprobantes antes de declarar.'
+                    : 'El período no tiene retenciones practicadas con esta tarifa.',
+                requiresSignoff: $cents > 0,
             ),
         ];
     }
@@ -785,13 +845,143 @@ final readonly class BuildForm104Draft
      */
     private function isdLine(array $base, string $field, array $values): array
     {
-        $line = $this->unavailable($base, 'ISD exportadores: requiere el perfil de exportador habitual (F5-09b) y el dato de importaciones de materias primas (700).');
+        if (($values['isd_is_exporter'] ?? false) !== true) {
+            $line = $this->unavailable($base, 'ISD exportadores: no hay en el período una venta de exportación que identifique al contribuyente como exportador habitual; no se asume cero.');
 
-        if ($field === '702') {
-            $line['note'] = 'Proporción del ingreso neto de divisas: solo aplica si 700 > 0.';
+            if ($field === '702') {
+                $line['note'] = 'Proporción del ingreso neto de divisas: solo aplica si 700 > 0.';
+            }
+
+            return $line;
         }
 
-        return $line;
+        return $this->unavailable($base, 'ISD exportadores: la venta de exportación existe, pero el ISD pagado y su proporción deben capturarse en el período (F5-02).');
+    }
+
+    /**
+     * Base de las notas de crédito/débito relacionadas, agrupada por la tasa
+     * de porcentaje del IVA para que cada casillero neto salga de su propia
+     * tarifa.
+     *
+     * @param  array<string, mixed>  $adjustments
+     * @return array{general: int, five: int, zero: int, no_object: int, exempt: int, tax_general: int, tax_five: int}
+     */
+    private function relatedAdjustmentBase(array $adjustments, Form104Ruleset $ruleset): array
+    {
+        $result = [
+            'general' => 0,
+            'five' => 0,
+            'zero' => 0,
+            'no_object' => 0,
+            'exempt' => 0,
+            'tax_general' => 0,
+            'tax_five' => 0,
+        ];
+
+        $related = is_array($adjustments['related'] ?? null) ? $adjustments['related'] : [];
+        $baseByCode = is_array($related['base_cents'] ?? null) ? $related['base_cents'] : [];
+        $taxByCode = is_array($related['tax_cents'] ?? null) ? $related['tax_cents'] : [];
+
+        foreach ($baseByCode as $code => $cents) {
+            $code = (string) $code;
+
+            if ($code === '5' && $ruleset->hasFivePercentSales()) {
+                $result['five'] += (int) $cents;
+
+                continue;
+            }
+
+            if ($code === '5') {
+                $result['general'] += (int) $cents;
+
+                continue;
+            }
+
+            if (in_array($code, self::ZERO_PERCENTAGE_CODES, true)) {
+                $result['zero'] += (int) $cents;
+
+                continue;
+            }
+
+            if ($code === self::NOT_OBJECT_PERCENTAGE_CODE) {
+                $result['no_object'] += (int) $cents;
+
+                continue;
+            }
+
+            if ($code === self::EXEMPT_PERCENTAGE_CODE) {
+                $result['exempt'] += (int) $cents;
+
+                continue;
+            }
+
+            $result['general'] += (int) $cents;
+        }
+
+        foreach ($taxByCode as $code => $cents) {
+            $code = (string) $code;
+
+            if ($code === '5' && $ruleset->hasFivePercentSales()) {
+                $result['tax_five'] += (int) $cents;
+
+                continue;
+            }
+
+            if (in_array($code, self::ZERO_PERCENTAGE_CODES, true) || in_array($code, [self::NOT_OBJECT_PERCENTAGE_CODE, self::EXEMPT_PERCENTAGE_CODE], true)) {
+                continue;
+            }
+
+            $result['tax_general'] += (int) $cents;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Neto de un casillero de ventas/compras: el bruto del período menos las
+     * notas relacionadas de la misma tarifa. Si no hay notas relacionadas, el
+     * neto coincide con el bruto y se informa con su nota.
+     *
+     * @param  array<string, mixed>  $base
+     * @param  array<string, mixed>  $adjustments
+     * @return array<string, mixed>
+     */
+    private function adjustmentNetByRate(array $base, array $adjustments, string $rateKey, int $netCents, string $label): array
+    {
+        $hasRelated = is_array($adjustments['related'] ?? null)
+            && is_array($adjustments['related']['base_cents'] ?? null)
+            && $adjustments['related']['base_cents'] !== [];
+
+        $note = $hasRelated
+            ? sprintf('Valor neto: bruto del período menos notas de crédito/débito relacionadas de la tarifa %s (%s). Revisar la conciliación por comprobante antes de presentar.', $rateKey, $label)
+            : sprintf('Valor neto: el período no tiene notas de crédito/débito relacionadas; coincide con el bruto de %s.', $label);
+
+        return $this->amount($base, max(0, $netCents), (int) ($base['field'] ?? 0) >= 500 ? 'compras' : 'ventas', [], $note, requiresSignoff: true);
+    }
+
+    /**
+     * IVA neto de un casillero de ventas/compras: el IVA bruto del período
+     * menos el IVA de las notas relacionadas.
+     *
+     * @param  array<string, mixed>  $base
+     * @param  array<string, mixed>  $adjustments
+     * @return array<string, mixed>
+     */
+    private function adjustmentTaxByRate(array $base, array $adjustments, string $rateKey, int $grossTaxCents, string $label): array
+    {
+        $hasRelated = is_array($adjustments['related'] ?? null)
+            && is_array($adjustments['related']['tax_cents'] ?? null)
+            && $adjustments['related']['tax_cents'] !== [];
+
+        $relatedTax = $hasRelated && is_array($adjustments['related']['tax_cents'] ?? null)
+            ? array_sum(array_map('intval', $adjustments['related']['tax_cents']))
+            : 0;
+
+        $note = $hasRelated
+            ? sprintf('IVA neto: IVA bruto del período menos el IVA de notas de crédito/débito relacionadas (%s). Revisar la conciliación de tarifas antes de presentar.', $label)
+            : sprintf('IVA neto: el período no tiene notas de crédito/débito relacionadas; coincide con el IVA bruto de %s.', $label);
+
+        return $this->amount($base, max(0, $grossTaxCents - $relatedTax), (int) ($base['field'] ?? 0) >= 500 ? 'compras' : 'ventas', [], $note, requiresSignoff: true);
     }
 
     /**
@@ -987,6 +1177,82 @@ final readonly class BuildForm104Draft
     }
 
     /**
+     * Conteos informativos de comprobantes del período (F5-09h).
+     *
+     * Emitidos: facturas, liquidaciones de compra y notas de crédito/débito
+     * emitidas; recibidos: facturas, liquidaciones de compra y notas recibidas;
+     * retenciones recibidas: comprobantes de retención que le practicaron.
+     * Los anulados se cuentan aparte cuando el comprobante está anulado.
+     *
+     * @return array{issued: int, issued_cancelled: int, received: int, received_cancelled: int, withholdings_received: int}
+     */
+    private function documentCounts(Company $company, Carbon $start, Carbon $end): array
+    {
+        $commercial = [
+            SriDocumentType::FiscalDocument->value,
+            SriDocumentType::PurchaseSettlement->value,
+            SriDocumentType::CreditNote->value,
+            SriDocumentType::DebitNote->value,
+        ];
+
+        $documents = FiscalDocument::query()
+            ->where('company_id', $company->id)
+            ->whereBetween('issue_date', [$start->toDateString(), $end->toDateString()])
+            ->whereIn('document_type', [...$commercial, SriDocumentType::Withholding->value])
+            ->get(['document_type', 'direction', 'status']);
+
+        $issued = 0;
+        $issuedCancelled = 0;
+        $received = 0;
+        $receivedCancelled = 0;
+        $withholdingsReceived = 0;
+
+        foreach ($documents as $document) {
+            $type = $document->document_type->value;
+            $cancelled = in_array((string) $document->status, ['cancelled', 'voided', 'anulada', 'anulado'], true);
+
+            if ($type === SriDocumentType::Withholding->value) {
+                if ($document->direction === FiscalDocument::DIRECTION_RECEIVED) {
+                    $withholdingsReceived++;
+                }
+
+                continue;
+            }
+
+            if ($document->direction === FiscalDocument::DIRECTION_ISSUED) {
+                $issued++;
+                $issuedCancelled += $cancelled ? 1 : 0;
+            } else {
+                $received++;
+                $receivedCancelled += $cancelled ? 1 : 0;
+            }
+        }
+
+        return [
+            'issued' => $issued,
+            'issued_cancelled' => $issuedCancelled,
+            'received' => $received,
+            'received_cancelled' => $receivedCancelled,
+            'withholdings_received' => $withholdingsReceived,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $base
+     * @param  array<string, string>  $periodFilter
+     * @return array<string, mixed>
+     */
+    private function countLine(array $base, int $value, string $direction, array $periodFilter, string $note): array
+    {
+        // Los conteos no son dinero: `value_cents` guarda el número entero de
+        // comprobantes y la grilla lo muestra tal cual (`data_type = count`).
+        return [
+            ...$this->amount($base, $value, $direction, $periodFilter, $note),
+            'data_type' => 'count',
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $base
      * @return array<string, mixed>
      */
@@ -1178,16 +1444,16 @@ final readonly class BuildForm104Draft
 
             $code = (string) $row['tax_code'];
             $amount = (int) $row['retention_cents'];
-            $isIva = str_starts_with($code, '7');
+            $field = $this->retentionFormField($code, (string) $row['rate']);
 
             if ($row['direction'] === 'purchases') {
-                if ($isIva) {
+                if ($field !== null) {
                     $result['iva_issued'] += $amount;
-                    $result['by_rate'][$code] = ($result['by_rate'][$code] ?? 0) + $amount;
+                    $result['by_rate'][$field] = ($result['by_rate'][$field] ?? 0) + $amount;
                 } else {
                     $result['ir_issued'] += $amount;
                 }
-            } elseif ($isIva) {
+            } elseif ($field !== null) {
                 $result['iva_received'] += $amount;
             } else {
                 $result['ir_received'] += $amount;
@@ -1195,6 +1461,44 @@ final readonly class BuildForm104Draft
         }
 
         return $result;
+    }
+
+    /**
+     * Casillero del 104 (721-731) de una retención de IVA a partir del código
+     * de la línea ATS y de la tarifa.
+     *
+     * El comprobante de retención trae el código de la tabla ATS (1, 2, 3…)
+     * y no el casillero del formulario; el porcentaje efectivo (10, 20, 30,
+     * 50, 70 o 100 %) es el que identifica el casillero. También se acepta el
+     * propio casillero cuando el agregado ya lo trae (721/723/…/731).
+     */
+    private function retentionFormField(string $code, string $rate): ?string
+    {
+        $boxesByRate = [
+            '10' => '721',
+            '20' => '723',
+            '30' => '725',
+            '50' => '727',
+            '70' => '729',
+            '100' => '731',
+        ];
+
+        if (isset($boxesByRate[$code])) {
+            return $boxesByRate[$code];
+        }
+
+        // El agregado puede traer ya el casillero del 104 (721, 723, 725…).
+        if (in_array($code, ['721', '723', '725', '727', '729', '731'], true)) {
+            return $code;
+        }
+
+        $numericRate = rtrim(rtrim(number_format((float) $rate, 4, '.', ''), '0'), '.');
+
+        if (isset($boxesByRate[$numericRate])) {
+            return $boxesByRate[$numericRate];
+        }
+
+        return null;
     }
 
     /**
@@ -1273,93 +1577,5 @@ final readonly class BuildForm104Draft
         })->values()->all();
 
         return $list;
-    }
-
-    /**
-     * Casillero neto ajustado por notas de crédito/débito (F5-09d).
-     *
-     * Solo las notas **con** relación al documento modificado entran al
-     * ajuste: sin la tarjeta del comprobante no se puede saber si la nota
-     * modifica la tarifa del casillero. Cuando no hay notas relacionadas
-     * el casillero queda sin fuente, no en cero.
-     *
-     * @param  array<string, mixed>  $base
-     * @param  array<string, mixed>  $adjustments
-     * @return array<string, mixed>
-     */
-    private function adjustmentNet(array $base, array $adjustments, string $field, ?int $grossCents, string $label): array
-    {
-        $byCode = $adjustments['related']['base_cents'];
-
-        if ($byCode === []) {
-            return $this->unavailable($base, sprintf(
-                'El valor neto de %s requiere notas de crédito o débito con la relación al documento modificado (F5-09d); el período no tiene notas relacionadas.',
-                $label,
-            ));
-        }
-
-        $relatedTotal = array_sum($byCode);
-
-        return $this->amount(
-            $base,
-            ($grossCents ?? 0) - $relatedTotal,
-            (int) $field >= 500 ? 'compras' : 'ventas',
-            [],
-            sprintf(
-                'Valor neto provisional: %s menos notas de crédito/débito relacionadas (%d código(s) de porcentaje). El ajuste por tarifa exacta requiere revisión contable.',
-                $label,
-                count($byCode),
-            ),
-            requiresSignoff: true,
-        );
-    }
-
-    /**
-     * Casillero de IVA de la diferencia entre el valor bruto y las notas
-     * relacionadas (423/526): la diferencia de tarifa entre el documento y
-     * su nota solo la cierra el contador; aquí se expone el ajuste con su
-     * desglose por código de porcentaje.
-     *
-     * @param  array<string, mixed>  $base
-     * @param  array<string, mixed>  $adjustments
-     * @return array<string, mixed>
-     */
-    private function adjustmentTax(array $base, array $adjustments, string $field, ?int $grossTaxCents, string $label): array
-    {
-        $byCode = $adjustments['related']['tax_cents'];
-
-        if ($byCode === []) {
-            return $this->unavailable($base, sprintf(
-                '%s requiere notas de crédito o débito con la relación al documento modificado (F5-09d).',
-                $label,
-            ));
-        }
-
-        return $this->amount(
-            $base,
-            ($grossTaxCents ?? 0) - array_sum($byCode),
-            (int) $field >= 500 ? 'compras' : 'ventas',
-            [],
-            sprintf(
-                'Provisional: %s menos IVA de notas relacionadas por código de porcentaje: %s. La diferencia de tarifa entre documento y nota requiere revisión contable.',
-                $label,
-                $this->adjustmentBreakdown($byCode),
-            ),
-            requiresSignoff: true,
-        );
-    }
-
-    /**
-     * @param  array<string, int>  $byCode
-     */
-    private function adjustmentBreakdown(array $byCode): string
-    {
-        $parts = [];
-
-        foreach ($byCode as $code => $cents) {
-            $parts[] = sprintf('%s: %s', $code, number_format($cents / 100, 2, '.', ''));
-        }
-
-        return implode(', ', $parts);
     }
 }

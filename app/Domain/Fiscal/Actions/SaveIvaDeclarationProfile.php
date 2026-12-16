@@ -20,11 +20,12 @@ use InvalidArgumentException;
  *
  * Las respuestas derivadas se recalculan y se persisten con el perfil: así la
  * declaración conserva la foto del perfil con el que se generó. Las preguntas
- * de criterio se guardan tal como las confirmó el contador; las que tienen
- * sugerencia (comercio exterior, turismo y retenciones) parten de la evidencia
- * del período pero aceptan la corrección del usuario. Si ya existe una
- * declaración aprobada o presentada para el período, el perfil queda bloqueado
- * y el cambio exige una versión nueva.
+ * determinadas automáticamente (1.1 comercio exterior/activos fijos, 1.2 notas
+ * de crédito, 1.3 turismo y 1.6 retenciones) parten de la evidencia del período
+ * pero aceptan la corrección del usuario; 1.7 (materiales de construcción) y
+ * 1.8 (sustitutiva) nacen en «No» y el usuario puede cambiarlas. Si ya existe
+ * una declaración aprobada o presentada para el período, el perfil queda
+ * bloqueado y el cambio exige una versión nueva.
  */
 final readonly class SaveIvaDeclarationProfile
 {
@@ -65,7 +66,7 @@ final readonly class SaveIvaDeclarationProfile
 
             if ($question->isMandatory() && ! is_bool($value)) {
                 throw new InvalidArgumentException(
-                    'La pregunta sobre materiales de construcción debe responderse antes de guardar el perfil.',
+                    'Hay una pregunta obligatoria sin respuesta antes de guardar el perfil.',
                 );
             }
 

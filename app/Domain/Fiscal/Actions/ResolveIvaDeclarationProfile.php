@@ -11,19 +11,21 @@ use App\Domain\Fiscal\Models\FiscalPeriod;
 use App\Domain\Fiscal\Models\IvaDeclarationProfile;
 use App\Domain\Fiscal\Models\PeriodAggregate;
 use App\Domain\FiscalDocuments\Models\FiscalDocument;
+use App\Domain\FiscalDocuments\Models\FiscalDocumentItem;
 use App\Domain\Sri\Enums\SriDocumentType;
 use Illuminate\Support\Collection;
 
 /**
  * Resuelve el cuestionario del paso 2 del 104 (F5-09b).
  *
- * Las preguntas derivadas (ventas, compras, ventas gravadas, ventas 0 % y
- * necesidad de informar valores) se calculan de los agregados del período y
- * no se pueden editar: el SRI las bloquea por la misma razón. Comercio
- * exterior/activos fijos, turismo y retenciones se **sugieren** desde los
- * comprobantes, pero el contribuyente puede cambiarlas. Las demás preguntas de
- * criterio se leen del perfil guardado y, si no existe, toman el valor por
- * defecto del portal (`No`, salvo la 10 que nace sin responder).
+ * Las preguntas derivadas (1 valores, 1.4 ventas, 1.4.1 ventas 0 %,
+ * 1.4.2 ventas gravadas y 1.5 compras) se calculan de los agregados del
+ * período y no se pueden editar: el SRI las bloquea por la misma razón.
+ * Comercio exterior/activos fijos (1.1), notas de crédito (1.2), turismo (1.3)
+ * y retenciones (1.6) se **determinan automáticamente** desde los comprobantes
+ * y agregados, pero el contribuyente puede corregirlas. Las preguntas de
+ * criterio 1.7 (materiales de construcción) y 1.8 (sustitutiva) nacen en «No» y
+ * el usuario puede cambiarlas.
  *
  * El resultado no persiste nada: es la vista que consumen el asistente y el
  * borrador. `requires_answers` indica si falta una respuesta obligatoria.
@@ -75,10 +77,12 @@ final readonly class ResolveIvaDeclarationProfile
             if ($isDerived) {
                 $answer = $derived[$question->value] ?? false;
             } elseif ($isSuggested) {
-                // La sugerencia es el valor inicial; una respuesta guardada
-                // (confirmada por el contribuyente) siempre manda.
+                // La determinación automática es el valor inicial; una respuesta
+                // guardada (confirmada por el contribuyente) siempre manda.
                 $answer = $this->storedAnswer($storedAnswers, $question) ?? $suggestion;
             } else {
+                // 1.7 (materiales de construcción) y 1.8 (sustitutiva) nacen en
+                // «No» si no hay respuesta guardada.
                 $answer = $this->storedAnswer($storedAnswers, $question)
                     ?? $question->defaultAnswer();
             }
@@ -95,6 +99,8 @@ final readonly class ResolveIvaDeclarationProfile
 
             $questions[] = [
                 'key' => $question->value,
+                'number' => $question->number(),
+                'parent' => $question->parentKey(),
                 'label' => $question->label(),
                 'help' => $question->help(),
                 'position' => $question->position(),
@@ -164,11 +170,23 @@ final readonly class ResolveIvaDeclarationProfile
      */
     private function derivedAnswers(Collection $aggregates): array
     {
+        // Solo facturas, liquidaciones de compra y notas de crédito/débito
+        // describen ventas o compras del período: las retenciones (07) usan
+        // `direction` para señalar quien retuvo, no la operación comercial.
+        $commercialTypes = [
+            SriDocumentType::FiscalDocument->value,
+            SriDocumentType::PurchaseSettlement->value,
+            SriDocumentType::CreditNote->value,
+            SriDocumentType::DebitNote->value,
+        ];
+
         $sales = $aggregates->filter(
-            static fn (PeriodAggregate $row): bool => (string) $row->direction === 'sales',
+            static fn (PeriodAggregate $row): bool => (string) $row->direction === 'sales'
+                && in_array((string) $row->document_type, $commercialTypes, true),
         );
         $purchases = $aggregates->filter(
-            static fn (PeriodAggregate $row): bool => (string) $row->direction === 'purchases',
+            static fn (PeriodAggregate $row): bool => (string) $row->direction === 'purchases'
+                && in_array((string) $row->document_type, $commercialTypes, true),
         );
 
         $hasSales = $sales->contains(static fn (PeriodAggregate $row): bool => (int) $row->base_cents > 0);
@@ -215,11 +233,21 @@ final readonly class ResolveIvaDeclarationProfile
                 && (int) $row->retention_cents > 0,
         );
 
+        // Notas de crédito o débito emitidas o recibidas en el período.
+        $creditNotes = $aggregates->contains(
+            static fn (PeriodAggregate $row): bool => in_array(
+                (string) $row->document_type,
+                [SriDocumentType::CreditNote->value, SriDocumentType::DebitNote->value],
+                true,
+            ),
+        );
+
         $foreignTrade = $period instanceof FiscalPeriod
-            && $this->hasForeignCounterparty($company, $period);
+            && ($this->hasForeignCounterparty($company, $period) || $this->hasFixedAssets($company));
 
         return [
             IvaQuestion::ForeignTradeOrFixedAssets->value => $foreignTrade,
+            IvaQuestion::CreditNotes->value => $creditNotes,
             IvaQuestion::Tourism->value => $tourism,
             IvaQuestion::Withholdings->value => $withholdings,
         ];
@@ -227,8 +255,7 @@ final readonly class ResolveIvaDeclarationProfile
 
     /**
      * Señal de comercio exterior: contraparte con identificación que no es un
-     * RUC ecuatoriano de 13 dígitos en un comprobante del período. Los activos
-     * fijos no se deducen del XML y requieren confirmación del contribuyente.
+     * RUC ecuatoriano de 13 dígitos en un comprobante del período.
      */
     private function hasForeignCounterparty(Company $company, FiscalPeriod $period): bool
     {
@@ -241,6 +268,28 @@ final readonly class ResolveIvaDeclarationProfile
             ->where(static function ($query): void {
                 $query->whereRaw("issuer_ruc !~ '^[0-9]{13}$'")
                     ->orWhereRaw("receiver_ruc !~ '^[0-9]{13}$'");
+            })
+            ->exists();
+    }
+
+    /**
+     * Señal de activos fijos: algún ítem de los comprobantes recibidos de la
+     * empresa está clasificado en la rama `activo_fijo` (propiedades, planta y
+     * equipo, incluidos sus hijos) o en una subcategoría de ella.
+     */
+    private function hasFixedAssets(Company $company): bool
+    {
+        return FiscalDocumentItem::query()
+            ->whereHas('fiscal_document', static function ($query) use ($company): void {
+                $query->where('company_id', $company->id);
+            })
+            ->whereHas('classification.expenseCategory', static function ($query): void {
+                $query->where(static function ($categories): void {
+                    $categories->where('code', 'activo_fijo')
+                        ->orWhereHas('parent', static function ($parent): void {
+                            $parent->where('code', 'activo_fijo');
+                        });
+                });
             })
             ->exists();
     }

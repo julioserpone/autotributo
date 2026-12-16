@@ -5,6 +5,23 @@ Todos los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
+### Fixed — Formulario 104: retenciones IVA por tasa, conteos y compras al 0 % (2026-12-15)
+- **Retenciones de IVA (721-731):** `BuildForm104Draft::withholdings()` mapea la retención de IVA por la tasa efectiva (10 → 721, 20 → 723, 30 → 725, 50 → 727, 70 → 729, 100 → 731) en lugar de asumir el código ATS del comprobante (1, 2, 3…). 609 suma las retenciones recibidas y 799 las practicadas; las de IR quedan fuera del 104.
+- **Conteos del período (F5-09h):** `111`, `113`, `115`, `117` y `119` se calculan desde `fiscal_documents` (emitidos, anulados emitidos, recibidos, anulados recibidos y retenciones recibidas) con `data_type = count`.
+- **Compras al 0 %:** `507` (bruto) y `517` (neto) se calculan desde los agregados de compras con tarifa 0 %; las compras gravadas siguen pendientes de la naturaleza IVA (D9).
+- **Perfil del período:** las preguntas 1.1 a 1.8 ahora cuelgan de la pregunta 1 (raíz) y 1.4.1/1.4.2 de 1.4; el asistente las muestra como árbol sin duplicados. `has_sales`/`has_purchases` ya no cuentan las retenciones (07) como ventas o compras.
+- **Pruebas:** `Form104WizardApiTest` (jerarquía y autodetección), `Form104DraftApiTest` (retenciones por tasa, conteos, compras al 0 %), `Form104WizardPage.spec.ts` (árbol).
+### Changed — Formulario 104: cuestionario del período autodeterminado y botón de recálculo en el paso 3 (2026-12-15)
+- **Preguntas del paso 2:** numeración y orden oficial del portal (1, 1.1, 1.2, 1.3, 1.4, 1.4.1, 1.4.2, 1.5, 1.6, 1.7, 1.8) con las subpreguntas 1.4.1 y 1.4.2 colgando de 1.4 y visibles solo cuando 1.4 = Sí. Las preguntas 1, 1.4, 1.4.1, 1.4.2 y 1.5 se derivan de los agregados y el usuario no puede cambiarlas; 1.1 (comercio exterior/activos fijos), 1.2 (notas de crédito), 1.3 (turismo) y 1.6 (retenciones) se determinan automáticamente pero son editables; 1.7 y 1.8 nacen en «No» y son editables.
+- **Detección automática:** `ResolveIvaDeclarationProfile` determina `credit_notes` cuando el período tiene notas de crédito (04) o débito (05) en los agregados y `foreign_trade_or_fixed_assets` también cuando hay ítems clasificados en la rama `activo_fijo`; la respuesta guardada prevalece sobre el cálculo.
+- **Asistente, paso 3:** botón «Recalcular agregados» junto al título del formulario; recalcula el período sin abandonar el paso.
+- **Pruebas:** `Form104WizardApiTest` (autodetección de notas de crédito y retenciones, numeración y edición), `Form104WizardPage.spec.ts` (etiquetas «automática», switch único, botón de recálculo).
+- **Documentación:** `docs/fiscal/form-104/matriz-reglas-104.md` § Perfil del período y visibilidad de bloques.
+### Changed — Formulario 104: cálculo automático de totales netos y menú «Declaraciones» (2026-12-15)
+- **Totales netos del 104:** `BuildForm104Draft` calcula `419` y `429` netos de las notas de crédito/débito relacionadas por tarifa (`relatedAdjustmentBase`) y los casilleros `411/423/435/441/526/532/542/550` como `bruto − notas relacionadas` de su tarifa; sin notas relacionadas el neto coincide con el bruto del período y se documenta en la nota. El bruto (`409/431/531/532`) nunca resta la nota. `412`/`413-418`/`422`/`424`/`443`/`453`/`527`/`543`/`554`/`563`/`564`/`700-702` siguen sin fuente cuando depende de clasificación o cierre.
+- **Menú «Declaraciones»:** la navegación lateral agrupa los formularios 104, 103 y 102/101 en un menú «Declaraciones» con subentradas; la paleta de comandos mantiene las tres entradas. Nuevo `navigation.spec.ts`.
+- **Validación NEWHOMEDESIGN (RUC 1793212211001):** borrador 2026-11 y semestral 2026-07/12 generados desde comprobantes recibidos (facturas, notas de crédito y retenciones) con los casilleros con fuente poblados y el resto `unavailable`.
+- **Pruebas:** `Form104AdjustmentsTest` (5), `Form104DraftApiTest` (18) y `navigation.spec.ts`; suite de backend en verde.
 ### Added — Sign-off del contador: proporcionalidad, riesgos y resolución de tarifas (2026-12-15)
 - **Proporcionalidad y crédito tributario (`form104-proportionality` v4):** aprobada y registrada; fórmula del 563 con el 420 en el numerador, 6 decimales HALF_UP y 564 = (520+521+523+524+525+526+560) × 563.
 - **Reglas y severidades de hallazgos fiscales (`fiscal-risk-rules` v1):** aprobada y registrada como criterio interno; códigos, severidades y auto-resolución solo de riesgos técnicos objetivos; tres códigos reservados para F5.

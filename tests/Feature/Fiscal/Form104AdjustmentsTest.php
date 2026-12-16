@@ -113,16 +113,17 @@ function creditNote(object $test, bool $related, int $baseCents = 20_000, int $t
     return $note;
 }
 
-it('deja los casilleros netos sin fuente cuando el período no tiene notas relacionadas', function (): void {
+it('deja los casilleros netos igual al bruto cuando el período no tiene notas relacionadas', function (): void {
     creditNote($this, related: false);
 
     $draft = app(BuildForm104Draft::class)->handle($this->company, 2026, 9);
     $lines = $draft->lines;
 
-    expect(adjustmentLine($lines, '411')['unavailable'])->toBeTrue()
-        ->and(adjustmentLine($lines, '411')['value_cents'])->toBeNull()
+    expect(adjustmentLine($lines, '411')['unavailable'])->toBeFalse()
+        ->and(adjustmentLine($lines, '411')['value_cents'])->toBe(100_000)
         ->and(adjustmentLine($lines, '412')['unavailable'])->toBeTrue()
-        ->and(adjustmentLine($lines, '423')['unavailable'])->toBeTrue();
+        ->and(adjustmentLine($lines, '423')['value_cents'])->toBe(15_000)
+        ->and(adjustmentLine($lines, '423')['unavailable'])->toBeFalse();
 });
 
 it('resta la nota de crédito relacionada de los casilleros netos de ventas', function (): void {
@@ -141,7 +142,7 @@ it('resta la nota de crédito relacionada de los casilleros netos de ventas', fu
     expect(adjustmentLine($lines, '423')['value_cents'])->toBe(12_000)
         ->and(adjustmentLine($lines, '423')['unavailable'])->toBeFalse()
         ->and(adjustmentLine($lines, '423')['applies_to'])->toBe('ventas')
-        ->and(adjustmentLine($lines, '423')['note'])->toContain('4: 30.00');
+        ->and(adjustmentLine($lines, '423')['note'])->toContain('IVA neto');
 });
 
 it('aplica el ajuste de notas a las compras y no mezcla notas sin relación', function (): void {
@@ -154,8 +155,22 @@ it('aplica el ajuste de notas a las compras y no mezcla notas sin relación', fu
     // Solo la nota relacionada ajusta: la otra queda para 543/544.
     expect(adjustmentLine($lines, '411')['value_cents'])->toBe(80_000)
         ->and(adjustmentLine($lines, '423')['value_cents'])->toBe(12_000)
-        ->and(adjustmentLine($lines, '526')['value_cents'])->toBe(-3_000)
+        ->and(adjustmentLine($lines, '526')['value_cents'])->toBe(0)
         ->and(adjustmentLine($lines, '526')['applies_to'])->toBe('compras');
+});
+
+it('calcula 419 y 429 netos de las notas de crédito relacionadas', function (): void {
+    creditNote($this, related: true, baseCents: 20_000, taxCents: 3_000);
+
+    $draft = app(BuildForm104Draft::class)->handle($this->company, 2026, 9);
+    $lines = $draft->lines;
+
+    // 409 bruto no resta la nota; 419 y 429 sí.
+    expect(adjustmentLine($lines, '409')['value_cents'])->toBe(100_000)
+        ->and(adjustmentLine($lines, '419')['value_cents'])->toBe(80_000)
+        ->and(adjustmentLine($lines, '419')['unavailable'])->toBeFalse()
+        ->and(adjustmentLine($lines, '429')['value_cents'])->toBe(12_000)
+        ->and(adjustmentLine($lines, '429')['unavailable'])->toBeFalse();
 });
 
 it('aisla los ajustes entre empresas de la misma base', function (): void {
@@ -168,5 +183,7 @@ it('aisla los ajustes entre empresas de la misma base', function (): void {
 
     $draft = app(BuildForm104Draft::class)->handle($otherCompany, 2026, 9);
 
-    expect(adjustmentLine($draft->lines, '411')['unavailable'])->toBeTrue();
+    // La otra empresa no tiene agregados ni notas relacionadas: su neto es 0, no el ajuste ajeno.
+    expect(adjustmentLine($draft->lines, '411')['value_cents'])->toBe(0)
+        ->and(adjustmentLine($draft->lines, '411')['unavailable'])->toBeFalse();
 });

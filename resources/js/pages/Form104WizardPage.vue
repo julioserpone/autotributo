@@ -75,13 +75,59 @@ const overrideError = ref('');
 
 const answers = reactive<Record<string, boolean>>({});
 
-/** Preguntas que el SRI bloquea porque las deriva de los comprobantes. */
-const derivedQuestions = computed<Form104ProfileQuestion[]>(
-    () => profile.value?.questions.filter((question) => question.derived) ?? [],
-);
-const editableQuestions = computed<Form104ProfileQuestion[]>(
-    () => profile.value?.questions.filter((question) => !question.derived) ?? [],
-);
+type OrderedQuestion = Form104ProfileQuestion & { depth: number };
+
+/**
+ * Preguntas en el orden del portal como árbol en profundidad:
+ * 1 → 1.1 … 1.4 → 1.4.1 / 1.4.2 → 1.5 … 1.8. Cada pregunta aparece una sola
+ * vez; las hijas se ubican inmediatamente después de su padre.
+ */
+const orderedQuestions = computed<OrderedQuestion[]>(() => {
+    const questions = profile.value?.questions ?? [];
+    const byPosition = (left: Form104ProfileQuestion, right: Form104ProfileQuestion) => left.position - right.position;
+    const rootKey = questions.find((question) => !question.parent)?.key ?? null;
+    const childrenOf = (parent: string | null): Form104ProfileQuestion[] =>
+        questions
+            .filter((candidate) => (candidate.parent ?? null) === parent)
+            .sort(byPosition);
+
+    const walk = (parent: string | null, depth: number): OrderedQuestion[] =>
+        childrenOf(parent).flatMap((question) => [
+            { ...question, depth },
+            ...walk(question.key, depth + 1),
+        ]);
+
+    if (rootKey === null) {
+        return questions.map((question) => ({ ...question, depth: 0 }));
+    }
+
+    const root = questions.find((question) => question.key === rootKey)!;
+
+    return [
+        { ...root, depth: 0 },
+        ...walk(root.key, 1),
+    ];
+});
+
+/** Una subpregunta se muestra solo si su padre está en «Sí» (1.4.1/1.4.2 solo si 1.4 = Sí). */
+function isQuestionVisible(question: Form104ProfileQuestion): boolean {
+    if (question.parent === undefined || question.parent === null) {
+        return true;
+    }
+
+    // Las hijas directas de la raíz 1 siempre se muestran; las de 1.4.1/1.4.2
+    // dependen de la respuesta de su padre.
+    if (question.parent === 'requires_values') {
+        return true;
+    }
+
+    return answers[question.parent] === true;
+}
+
+/** Numeración visible (`1`, `1.1`, `1.4.1`…); cae a `position` si falta `number`. */
+function questionNumber(question: Form104ProfileQuestion): string {
+    return question.number ?? `${question.position}.`;
+}
 
 const missingMandatory = computed(
     () => profile.value?.questions.some(
@@ -307,9 +353,9 @@ function syncAnswers(): void {
             continue;
         }
 
-        // `USwitch` no tiene estado indeterminado: la pregunta obligatoria
-        // parte en «No» y el contribuyente la activa si aplica.
-        if (question.mandatory) {
+        // 1.7 (materiales de construcción) y 1.8 (sustitutiva) nacen en «No» y
+        // el usuario puede cambiarlas.
+        if (question.editable) {
             answers[question.key] = false;
         }
     }
@@ -457,6 +503,8 @@ async function recomputePeriod(): Promise<void> {
 
     await refresh();
 
+    const previousStep = step.value;
+
     if (!ok || !periodReady.value) {
         periodError.value = store.error
             ?? 'No se pudieron recalcular los agregados del período. Revisa la sincronización con el SRI.';
@@ -464,7 +512,10 @@ async function recomputePeriod(): Promise<void> {
         return;
     }
 
-    step.value = 'period';
+    // Si se recalculó desde el paso de período se vuelve allí (no hay cambio);
+    // si vino del formulario (paso 3), la estancia se conserva y se refresca
+    // el borrador con los agregados nuevos.
+    step.value = previousStep;
 }
 
 async function saveQuestionnaire(): Promise<boolean> {
@@ -899,48 +950,26 @@ watch(
               Preguntas del período
             </h2>
             <p class="mt-0.5 text-xs text-muted">
-              Las preguntas calculadas se derivan de los comprobantes y no se editan. Las de criterio
-              habilitan bloques completos del formulario.
+              Las preguntas 1 a 1.6 se determinan automáticamente con los comprobantes del período;
+              las de criterio (1.7 y 1.8) nacen en «No» y puedes cambiarlas.
             </p>
           </div>
 
           <div class="space-y-3">
             <article
-              v-for="question in derivedQuestions"
+              v-for="question in orderedQuestions"
+              v-show="isQuestionVisible(question)"
               :key="question.key"
               class="rounded-md border border-default bg-elevated/60 px-3 py-2"
+              :class="question.depth > 0 ? 'ml-6 border-l-2 border-l-primary/30' : ''"
+              :style="{ marginLeft: question.depth > 0 ? `${(question.depth - 1) * 1.5}rem` : undefined }"
+              :data-question="question.key"
+              :data-depth="question.depth"
             >
               <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                 <div class="min-w-0">
                   <p class="text-xs font-medium text-highlighted">
-                    {{ question.position }}. {{ question.label }}
-                  </p>
-                  <p class="mt-0.5 text-2xs text-muted">
-                    {{ question.help }}
-                  </p>
-                </div>
-                <div class="flex shrink-0 items-center justify-end gap-2 sm:w-56">
-                  <UBadge
-                    color="neutral"
-                    variant="subtle"
-                    size="sm"
-                    class="shrink-0"
-                  >
-                    {{ question.answer === true ? 'Sí' : 'No' }} · calculada
-                  </UBadge>
-                </div>
-              </div>
-            </article>
-
-            <article
-              v-for="question in editableQuestions"
-              :key="question.key"
-              class="rounded-md border border-default bg-elevated/60 px-3 py-2"
-            >
-              <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                <div class="min-w-0">
-                  <p class="text-xs font-medium text-highlighted">
-                    {{ question.position }}. {{ question.label }}
+                    {{ questionNumber(question) }}. {{ question.label }}
                     <span
                       v-if="question.mandatory"
                       class="text-error"
@@ -952,23 +981,34 @@ watch(
                 </div>
                 <div class="flex shrink-0 flex-wrap items-center justify-end gap-2 sm:w-56">
                   <UBadge
-                    v-if="question.suggested"
-                    color="info"
+                    v-if="!question.editable"
+                    color="neutral"
                     variant="subtle"
                     size="sm"
                     class="shrink-0"
                   >
-                    Sugerida: {{ question.suggestion ? 'Sí' : 'No' }}
+                    {{ question.answer === true ? 'Sí' : 'No' }} · automática
                   </UBadge>
-                  <USwitch
-                    :model-value="answers[question.key] === true"
-                    :disabled="readOnly"
-                    color="primary"
-                    size="md"
-                    class="shrink-0"
-                    :label="answerLabel(question.key)"
-                    @update:model-value="setAnswer(question.key, $event === true)"
-                  />
+                  <template v-else>
+                    <UBadge
+                      v-if="question.suggested"
+                      color="info"
+                      variant="subtle"
+                      size="sm"
+                      class="shrink-0"
+                    >
+                      Automática: {{ question.suggestion ? 'Sí' : 'No' }}
+                    </UBadge>
+                    <USwitch
+                      :model-value="answers[question.key] === true"
+                      :disabled="readOnly"
+                      color="primary"
+                      size="md"
+                      class="shrink-0"
+                      :label="answerLabel(question.key)"
+                      @update:model-value="setAnswer(question.key, $event === true)"
+                    />
+                  </template>
                 </div>
               </div>
             </article>
@@ -1012,13 +1052,25 @@ watch(
                 {{ period?.period_label }} · casilleros que aplican al perfil del período.
               </p>
             </div>
-            <UBadge
-              :color="profile?.confirmed ? 'success' : 'warning'"
-              variant="subtle"
-              size="sm"
-            >
-              {{ profile?.confirmed ? 'Cuestionario confirmado' : 'Cuestionario pendiente' }}
-            </UBadge>
+            <div class="flex flex-wrap items-center gap-2">
+              <UButton
+                v-if="!readOnly"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                icon="i-lucide-refresh-cw"
+                label="Recalcular agregados"
+                :loading="store.recomputing"
+                @click="recomputePeriod"
+              />
+              <UBadge
+                :color="profile?.confirmed ? 'success' : 'warning'"
+                variant="subtle"
+                size="sm"
+              >
+                {{ profile?.confirmed ? 'Cuestionario confirmado' : 'Cuestionario pendiente' }}
+              </UBadge>
+            </div>
           </div>
 
           <Form104OfficialGrid
