@@ -305,6 +305,10 @@ Reglas:
 4. Las 1.7 y 1.8 nacen en «No» y se muestran con `USwitch`; el contribuyente las activa si aplica.
 5. Un perfil confirmado se conserva; una declaración aprobada o presentada bloquea el cambio de perfil (`409 profile-locked`) y exige versión nueva.
 
+Casilleros de retención de IVA (721-731): el casillero se identifica por la **tasa** efectiva de la retención (10 → 721, 20 → 723, 30 → 725, 50 → 727, 70 → 729, 100 → 731), no por el código ATS del comprobante (1, 2, 3…). 609 suma las retenciones de IVA recibidas y 799 las practicadas; las retenciones de IR no entran en el 104.
+
+Compras al 0 %: `507` (bruto) y `517` (neto) salen de los agregados de compras con tarifa 0 %, netos de notas de crédito/débito relacionadas. Las adquisiciones gravadas (`500/510/520`) siguen pendientes de la clasificación de naturaleza IVA (D9).
+
 ## Tabla de declaraciones previas (F5-09b)
 
 `GET /companies/{company}/form-104/declarations` alimenta la pantalla de entrada del formulario. Devuelve una fila por declaración con `period_label`, `period_kind`, `version`, `status`, `status_label`, `editable`, `tax_caused_cents` (`601`) y `total_cents` (`902`), además de las fechas de creación, aprobación y presentación. Los totales salen de la **foto guardada** en `tax_declarations.payload`, no del recálculo actual, para que la tabla muestre lo que se declaró.
@@ -328,7 +332,7 @@ Reglas:
 
 `Form104OfficialForm::groups()` organiza los casilleros en los acordeones del portal: `tarifa_variable` (condicional por turismo), `ventas` (incluye liquidación `480-499` y conteos), `compras` (incluye factor `563/564` y conteos), `resumen`, `devolucion_isd` (condicional por exportaciones), `retenciones` (condicional) y `pago`. Cada bloque declara columnas (`bruto`, `neto`, `impuesto`, `value` o `rate`) y cada campo `row`, `column` y `span` para reproducir las celdas fusionadas del XLS.
 
-Casilleros informativos que el borrador expone como `unavailable` hasta que exista la fuente: `444` y `454` (reembolsos como intermediario, dependen del dato de la operación) y los conteos `111`, `113`, `115`, `117` y `119` (comprobantes del período; requieren el conteo sin doble conteo por tarifa, F5-09h).
+Casilleros informativos que el borrador expone como `unavailable` hasta que exista la fuente: `444` y `454` (reembolsos como intermediario, dependen del dato de la operación). Los conteos `111`, `113`, `115`, `117` y `119` se calculan desde `fiscal_documents` (emitidos, emitidos anulados, recibidos, recibidos anulados y retenciones recibidas; `data_type = count`, F5-09h).
 
 La UI usa el `UStepper` de Nuxt UI: horizontal en escritorio y vertical en pantallas pequeñas. El avance y la selección directa de un paso quedan bloqueados mientras la etapa no cumpla su condición (período agregado, cuestionario obligatorio respondido y confirmado, formulario listo). Los botones «Atrás»/«Continuar» son los controles explícitos del asistente. Si el período elegido no existe o está pendiente de agregación, el paso 1 ofrece «Recalcular agregados», que crea el período y consolida sus comprobantes antes de habilitar el avance; el bloque «Período seleccionado» indica el rango y el estado del período.
 

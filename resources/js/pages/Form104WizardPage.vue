@@ -75,29 +75,49 @@ const overrideError = ref('');
 
 const answers = reactive<Record<string, boolean>>({});
 
-/**
- * Preguntas en el orden del portal, con la numeración visible y las
- * subpreguntas (1.4.1 y 1.4.2) ubicadas justo después de su padre (1.4).
- */
-const orderedQuestions = computed<Form104ProfileQuestion[]>(() => {
-    const questions = profile.value?.questions ?? [];
-    const ordered = [...questions].sort((left, right) => left.position - right.position);
-    const result: Form104ProfileQuestion[] = [];
+type OrderedQuestion = Form104ProfileQuestion & { depth: number };
 
-    for (const question of ordered) {
-        result.push(question);
-        const children = ordered.filter((candidate) => candidate.parent === question.key);
-        if (children.length > 0) {
-            result.push(...children);
-        }
+/**
+ * Preguntas en el orden del portal como árbol en profundidad:
+ * 1 → 1.1 … 1.4 → 1.4.1 / 1.4.2 → 1.5 … 1.8. Cada pregunta aparece una sola
+ * vez; las hijas se ubican inmediatamente después de su padre.
+ */
+const orderedQuestions = computed<OrderedQuestion[]>(() => {
+    const questions = profile.value?.questions ?? [];
+    const byPosition = (left: Form104ProfileQuestion, right: Form104ProfileQuestion) => left.position - right.position;
+    const rootKey = questions.find((question) => !question.parent)?.key ?? null;
+    const childrenOf = (parent: string | null): Form104ProfileQuestion[] =>
+        questions
+            .filter((candidate) => (candidate.parent ?? null) === parent)
+            .sort(byPosition);
+
+    const walk = (parent: string | null, depth: number): OrderedQuestion[] =>
+        childrenOf(parent).flatMap((question) => [
+            { ...question, depth },
+            ...walk(question.key, depth + 1),
+        ]);
+
+    if (rootKey === null) {
+        return questions.map((question) => ({ ...question, depth: 0 }));
     }
 
-    return result;
+    const root = questions.find((question) => question.key === rootKey)!;
+
+    return [
+        { ...root, depth: 0 },
+        ...walk(root.key, 1),
+    ];
 });
 
-/** Una subpregunta 1.4.1/1.4.2 solo se muestra si su padre (1.4) está en «Sí». */
+/** Una subpregunta se muestra solo si su padre está en «Sí» (1.4.1/1.4.2 solo si 1.4 = Sí). */
 function isQuestionVisible(question: Form104ProfileQuestion): boolean {
     if (question.parent === undefined || question.parent === null) {
+        return true;
+    }
+
+    // Las hijas directas de la raíz 1 siempre se muestran; las de 1.4.1/1.4.2
+    // dependen de la respuesta de su padre.
+    if (question.parent === 'requires_values') {
         return true;
     }
 
@@ -941,8 +961,10 @@ watch(
               v-show="isQuestionVisible(question)"
               :key="question.key"
               class="rounded-md border border-default bg-elevated/60 px-3 py-2"
-              :class="question.parent ? 'ml-6 border-l-2 border-l-primary/30' : ''"
+              :class="question.depth > 0 ? 'ml-6 border-l-2 border-l-primary/30' : ''"
+              :style="{ marginLeft: question.depth > 0 ? `${(question.depth - 1) * 1.5}rem` : undefined }"
               :data-question="question.key"
+              :data-depth="question.depth"
             >
               <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                 <div class="min-w-0">

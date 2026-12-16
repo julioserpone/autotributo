@@ -151,6 +151,8 @@ function draft(overrides: Record<string, unknown> = {}) {
       questions: [
         {
           key: "requires_values",
+          number: "1",
+          parent: null,
           label: "¿Requiere informar valores?",
           help: "Se deduce del período.",
           position: 1,
@@ -164,6 +166,8 @@ function draft(overrides: Record<string, unknown> = {}) {
         },
         {
           key: "tourism",
+          number: "1.3",
+          parent: "requires_values",
           label: "¿Realizó ventas turísticas?",
           help: "Habilita la tarifa variable.",
           position: 4,
@@ -177,6 +181,8 @@ function draft(overrides: Record<string, unknown> = {}) {
         },
         {
           key: "construction_materials",
+          number: "1.7",
+          parent: "requires_values",
           label: "¿Opera con materiales de construcción?",
           help: "Habilita el bloque del 5 %.",
           position: 10,

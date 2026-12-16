@@ -9889,6 +9889,12 @@
                                                             "key": {
                                                                 "type": "string"
                                                             },
+                                                            "number": {
+                                                                "type": "string"
+                                                            },
+                                                            "parent": {
+                                                                "type": "string"
+                                                            },
                                                             "label": {
                                                                 "type": "string"
                                                             },
@@ -9929,6 +9935,8 @@
                                                         },
                                                         "required": [
                                                             "key",
+                                                            "number",
+                                                            "parent",
                                                             "label",
                                                             "help",
                                                             "position",
@@ -16415,7 +16423,10 @@
                                 ]
                             },
                             "construction_materials": {
-                                "type": "boolean"
+                                "type": [
+                                    "boolean",
+                                    "null"
+                                ]
                             },
                             "substitute_declaration": {
                                 "type": [
@@ -16423,10 +16434,7 @@
                                     "null"
                                 ]
                             }
-                        },
-                        "required": [
-                            "construction_materials"
-                        ]
+                        }
                     }
                 },
                 "required": [

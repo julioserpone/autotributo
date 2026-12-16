@@ -366,6 +366,7 @@ final readonly class BuildForm104Draft
         $zeroNet = $zeroBase - $relatedBase['zero'];
         $comprasFiveNet = $purchases['five']['base_cents'] - $relatedBase['five'];
         $salesNotObjectNet = $salesNotObjectBase - ($relatedBase['no_object'] ?? 0) - ($relatedBase['exempt'] ?? 0);
+        $purchasesZeroNet = $purchases['zero']['base_cents'] - ($relatedBase['zero'] ?? 0);
         $notObjectNet = $purchasesNoObjectBase - ($relatedBase['no_object'] ?? 0);
         $exemptNet = $purchasesExemptBase - ($relatedBase['exempt'] ?? 0);
 
@@ -399,10 +400,14 @@ final readonly class BuildForm104Draft
         // marca incompleto para revisión.
         $paymentSplit = $this->salesPaymentSplit($aggregates);
 
+        // Conteos de comprobantes del período (F5-09h).
+        $counts = $this->documentCounts($company, $start, $end);
+
         return [
             'sales' => $sales,
             'purchases' => $purchases,
             'withholdings' => $this->withholdings($aggregates),
+            'counts' => $counts,
             'gravadas_base' => $gravadasBase,
             'gravadas_iva' => $gravadasIva,
             'five_base' => $fiveBase,
@@ -411,6 +416,7 @@ final readonly class BuildForm104Draft
             'compras_five_base' => $purchases['five']['base_cents'],
             'compras_five_net' => $comprasFiveNet,
             'compras_five_iva' => $purchases['five']['tax_cents'],
+            'purchases_zero_net' => $purchasesZeroNet,
             'total_sales_base' => $gravadasBase + $fiveBase + $zeroBase,
             'total_sales_tax' => $totalSalesTax,
             'sales_not_object_base' => $salesNotObjectBase,
@@ -549,7 +555,9 @@ final readonly class BuildForm104Draft
 
             // Adquisiciones.
             '500', '501', '502' => $this->unavailable($base, 'Los agregados no distinguen activos fijos ni el derecho a crédito de cada adquisición; requiere clasificar la naturaleza IVA del ítem (F5-09).'),
-            '506', '507' => $this->unavailable($base, 'El comprobante no distingue importaciones ni el valor neto; se ajusta en F5-02.'),
+            '506' => $this->unavailable($base, 'El comprobante no distingue importaciones; se ajusta en F5-02.'),
+            '507' => $this->adjustmentNetByRate($base, $values['adjustments'], 'zero', $values['purchases_zero_net'],
+                'Adquisiciones y pagos (incluye activos fijos) gravados tarifa 0 %'),
             '531' => $this->amount($base, $values['purchases_no_object_base'], 'compras', $periodFilter, 'Adquisiciones no objeto de IVA (código 6), valor bruto; el neto (541) requiere notas de crédito.'),
             '532' => $this->amount($base, $values['purchases_exempt_base'], 'compras', $periodFilter, 'Adquisiciones exentas de IVA (código 7), valor bruto; el neto (542) requiere notas de crédito.'),
             '541' => $this->adjustmentNetByRate($base, $values['adjustments'], 'no_object', $values['not_object_net'],
@@ -559,7 +567,10 @@ final readonly class BuildForm104Draft
             '508' => $this->unavailable($base, 'Adquisiciones a RIMPE Negocio Popular: requiere identificar el comprobante (nota de venta, codDoc 02) del proveedor (F5-09c).'),
             '509' => $this->unavailable($base, 'El total depende de adquisiciones que aún no se pueden clasificar por naturaleza IVA ni separar entre locales e importadas.'),
             '510', '511' => $this->unavailable($base, 'El valor neto requiere clasificar el derecho a crédito y los activos fijos, y ajustar notas de crédito (F5-02/F5-09).'),
-            '517' => $this->unavailable($base, 'El valor neto de adquisiciones al 0 % requiere ajustar notas de crédito (F5-02).'),
+            '512' => $this->unavailable($base, 'El valor neto de compras sin derecho a crédito requiere clasificar el derecho a crédito (F5-09).'),
+            '513', '514', '515', '516' => $this->unavailable($base, 'El valor neto de importaciones requiere identificar la importación y la naturaleza IVA (F5-02/F5-09).'),
+            '517' => $this->adjustmentNetByRate($base, $values['adjustments'], 'zero', $values['purchases_zero_net'],
+                'Adquisiciones y pagos netos gravados tarifa 0 %'),
             '518' => $this->unavailable($base, 'El neto de adquisiciones a RIMPE Negocio Popular requiere aplicar notas de crédito (F5-02).'),
             '520', '521' => $this->unavailable($base, 'Los agregados no distinguen activos fijos ni el derecho a crédito de cada adquisición; requiere clasificar la naturaleza IVA del ítem (F5-09).'),
             '522' => $this->unavailable($base, 'Los agregados no identifican adquisiciones gravadas sin derecho a crédito; requiere clasificar la naturaleza IVA del ítem (F5-09).'),
@@ -615,7 +626,11 @@ final readonly class BuildForm104Draft
             '424' => $this->unavailable($base, 'Ajuste a favor por notas de crédito con tarifa mayor: requiere la relación NC/documento y la regla de compensación (F5-09d/F5-09c).'),
             '434' => $this->unavailable($base, 'Reembolsos como intermediario: requiere el dato de la operación (F5-02).'),
             '444', '454' => $this->unavailable($base, 'Reembolsos como intermediario (neto e IVA): requiere el dato de la operación (F5-02).'),
-            '111', '113', '115', '117', '119' => $this->unavailable($base, 'Conteo de comprobantes del período: el SRI lo muestra como dato informativo y autotributo lo habilitará cuando los agregados expongan el conteo sin doble conteo por tarifa (F5-09h).'),
+            '111' => $this->countLine($base, $values['counts']['issued'], 'ventas', $periodFilter, 'Comprobantes de venta emitidos en el período (facturas, liquidaciones y notas).'),
+            '113' => $this->countLine($base, $values['counts']['issued_cancelled'], 'ventas', $periodFilter, 'Comprobantes de venta anulados en el período.'),
+            '115' => $this->countLine($base, $values['counts']['received'], 'compras', $periodFilter, 'Comprobantes de compra recibidos en el período (facturas, liquidaciones y notas).'),
+            '117' => $this->countLine($base, $values['counts']['received_cancelled'], 'compras', $periodFilter, 'Comprobantes de compra anulados en el período.'),
+            '119' => $this->countLine($base, $values['counts']['withholdings_received'], 'compras', $periodFilter, 'Comprobantes de retención recibidos en el período.'),
             '442', '443', '453' => $this->unavailable($base, 'Notas de crédito por compensar al próximo mes: requiere la relación NC/documento y la regla de compensación (F5-09d).'),
             '486', '487' => $this->unavailable($base, 'Diferimiento o ajuste de ventas a crédito: requiere captura del contador y el cierre de la liquidación (F5-02/F5-05).'),
             '527', '530', '533', '534', '565' => $this->unavailable($base, 'Tarifa variable o 5 % en adquisiciones: requiere clasificación de naturaleza IVA por ítem (F5-09c).'),
@@ -707,14 +722,19 @@ final readonly class BuildForm104Draft
     {
         $cents = $byRate[$field] ?? 0;
 
+        // Una retención de IVA practicada con esa tarifa existe en el período:
+        // el casillero refleja la cifra; si no hubo, se informa como cero
+        // calculado en lugar de quedar sin fuente.
         return [
             ...$this->amount(
                 $base,
                 $cents,
                 'compras',
                 $periodFilter,
-                'Retenciones de IVA practicadas con esta tarifa; revisar comprobantes antes de declarar.',
-                requiresSignoff: true,
+                $cents > 0
+                    ? 'Retenciones de IVA practicadas con esta tarifa; revisar comprobantes antes de declarar.'
+                    : 'El período no tiene retenciones practicadas con esta tarifa.',
+                requiresSignoff: $cents > 0,
             ),
         ];
     }
@@ -1157,6 +1177,82 @@ final readonly class BuildForm104Draft
     }
 
     /**
+     * Conteos informativos de comprobantes del período (F5-09h).
+     *
+     * Emitidos: facturas, liquidaciones de compra y notas de crédito/débito
+     * emitidas; recibidos: facturas, liquidaciones de compra y notas recibidas;
+     * retenciones recibidas: comprobantes de retención que le practicaron.
+     * Los anulados se cuentan aparte cuando el comprobante está anulado.
+     *
+     * @return array{issued: int, issued_cancelled: int, received: int, received_cancelled: int, withholdings_received: int}
+     */
+    private function documentCounts(Company $company, Carbon $start, Carbon $end): array
+    {
+        $commercial = [
+            SriDocumentType::FiscalDocument->value,
+            SriDocumentType::PurchaseSettlement->value,
+            SriDocumentType::CreditNote->value,
+            SriDocumentType::DebitNote->value,
+        ];
+
+        $documents = FiscalDocument::query()
+            ->where('company_id', $company->id)
+            ->whereBetween('issue_date', [$start->toDateString(), $end->toDateString()])
+            ->whereIn('document_type', [...$commercial, SriDocumentType::Withholding->value])
+            ->get(['document_type', 'direction', 'status']);
+
+        $issued = 0;
+        $issuedCancelled = 0;
+        $received = 0;
+        $receivedCancelled = 0;
+        $withholdingsReceived = 0;
+
+        foreach ($documents as $document) {
+            $type = $document->document_type->value;
+            $cancelled = in_array((string) $document->status, ['cancelled', 'voided', 'anulada', 'anulado'], true);
+
+            if ($type === SriDocumentType::Withholding->value) {
+                if ($document->direction === FiscalDocument::DIRECTION_RECEIVED) {
+                    $withholdingsReceived++;
+                }
+
+                continue;
+            }
+
+            if ($document->direction === FiscalDocument::DIRECTION_ISSUED) {
+                $issued++;
+                $issuedCancelled += $cancelled ? 1 : 0;
+            } else {
+                $received++;
+                $receivedCancelled += $cancelled ? 1 : 0;
+            }
+        }
+
+        return [
+            'issued' => $issued,
+            'issued_cancelled' => $issuedCancelled,
+            'received' => $received,
+            'received_cancelled' => $receivedCancelled,
+            'withholdings_received' => $withholdingsReceived,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $base
+     * @param  array<string, string>  $periodFilter
+     * @return array<string, mixed>
+     */
+    private function countLine(array $base, int $value, string $direction, array $periodFilter, string $note): array
+    {
+        // Los conteos no son dinero: `value_cents` guarda el número entero de
+        // comprobantes y la grilla lo muestra tal cual (`data_type = count`).
+        return [
+            ...$this->amount($base, $value, $direction, $periodFilter, $note),
+            'data_type' => 'count',
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $base
      * @return array<string, mixed>
      */
@@ -1348,16 +1444,16 @@ final readonly class BuildForm104Draft
 
             $code = (string) $row['tax_code'];
             $amount = (int) $row['retention_cents'];
-            $isIva = str_starts_with($code, '7');
+            $field = $this->retentionFormField($code, (string) $row['rate']);
 
             if ($row['direction'] === 'purchases') {
-                if ($isIva) {
+                if ($field !== null) {
                     $result['iva_issued'] += $amount;
-                    $result['by_rate'][$code] = ($result['by_rate'][$code] ?? 0) + $amount;
+                    $result['by_rate'][$field] = ($result['by_rate'][$field] ?? 0) + $amount;
                 } else {
                     $result['ir_issued'] += $amount;
                 }
-            } elseif ($isIva) {
+            } elseif ($field !== null) {
                 $result['iva_received'] += $amount;
             } else {
                 $result['ir_received'] += $amount;
@@ -1365,6 +1461,44 @@ final readonly class BuildForm104Draft
         }
 
         return $result;
+    }
+
+    /**
+     * Casillero del 104 (721-731) de una retención de IVA a partir del código
+     * de la línea ATS y de la tarifa.
+     *
+     * El comprobante de retención trae el código de la tabla ATS (1, 2, 3…)
+     * y no el casillero del formulario; el porcentaje efectivo (10, 20, 30,
+     * 50, 70 o 100 %) es el que identifica el casillero. También se acepta el
+     * propio casillero cuando el agregado ya lo trae (721/723/…/731).
+     */
+    private function retentionFormField(string $code, string $rate): ?string
+    {
+        $boxesByRate = [
+            '10' => '721',
+            '20' => '723',
+            '30' => '725',
+            '50' => '727',
+            '70' => '729',
+            '100' => '731',
+        ];
+
+        if (isset($boxesByRate[$code])) {
+            return $boxesByRate[$code];
+        }
+
+        // El agregado puede traer ya el casillero del 104 (721, 723, 725…).
+        if (in_array($code, ['721', '723', '725', '727', '729', '731'], true)) {
+            return $code;
+        }
+
+        $numericRate = rtrim(rtrim(number_format((float) $rate, 4, '.', ''), '0'), '.');
+
+        if (isset($boxesByRate[$numericRate])) {
+            return $boxesByRate[$numericRate];
+        }
+
+        return null;
     }
 
     /**

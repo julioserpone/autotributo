@@ -70,13 +70,16 @@ enum IvaQuestion: string
     /**
      * Pregunta padre cuando el portal la muestra como subpregunta.
      *
-     * 1.4.1 y 1.4.2 dependen de 1.4 (ventas del período).
+     * La pregunta 1 es la raíz del cuestionario: 1.1 a 1.8 son sus hijas.
+     * 1.4.1 y 1.4.2 cuelgan de 1.4 (ventas del período), que a su vez cuelga
+     * de 1.
      */
     public function parentKey(): ?string
     {
         return match ($this) {
+            self::RequiresValues => null,
             self::ZeroRateSales, self::TaxedSales => self::HasSales->value,
-            default => null,
+            default => self::RequiresValues->value,
         };
     }
 

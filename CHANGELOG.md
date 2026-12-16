@@ -5,6 +5,12 @@ Todos los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
+### Fixed — Formulario 104: retenciones IVA por tasa, conteos y compras al 0 % (2026-12-15)
+- **Retenciones de IVA (721-731):** `BuildForm104Draft::withholdings()` mapea la retención de IVA por la tasa efectiva (10 → 721, 20 → 723, 30 → 725, 50 → 727, 70 → 729, 100 → 731) en lugar de asumir el código ATS del comprobante (1, 2, 3…). 609 suma las retenciones recibidas y 799 las practicadas; las de IR quedan fuera del 104.
+- **Conteos del período (F5-09h):** `111`, `113`, `115`, `117` y `119` se calculan desde `fiscal_documents` (emitidos, anulados emitidos, recibidos, anulados recibidos y retenciones recibidas) con `data_type = count`.
+- **Compras al 0 %:** `507` (bruto) y `517` (neto) se calculan desde los agregados de compras con tarifa 0 %; las compras gravadas siguen pendientes de la naturaleza IVA (D9).
+- **Perfil del período:** las preguntas 1.1 a 1.8 ahora cuelgan de la pregunta 1 (raíz) y 1.4.1/1.4.2 de 1.4; el asistente las muestra como árbol sin duplicados. `has_sales`/`has_purchases` ya no cuentan las retenciones (07) como ventas o compras.
+- **Pruebas:** `Form104WizardApiTest` (jerarquía y autodetección), `Form104DraftApiTest` (retenciones por tasa, conteos, compras al 0 %), `Form104WizardPage.spec.ts` (árbol).
 ### Changed — Formulario 104: cuestionario del período autodeterminado y botón de recálculo en el paso 3 (2026-12-15)
 - **Preguntas del paso 2:** numeración y orden oficial del portal (1, 1.1, 1.2, 1.3, 1.4, 1.4.1, 1.4.2, 1.5, 1.6, 1.7, 1.8) con las subpreguntas 1.4.1 y 1.4.2 colgando de 1.4 y visibles solo cuando 1.4 = Sí. Las preguntas 1, 1.4, 1.4.1, 1.4.2 y 1.5 se derivan de los agregados y el usuario no puede cambiarlas; 1.1 (comercio exterior/activos fijos), 1.2 (notas de crédito), 1.3 (turismo) y 1.6 (retenciones) se determinan automáticamente pero son editables; 1.7 y 1.8 nacen en «No» y son editables.
 - **Detección automática:** `ResolveIvaDeclarationProfile` determina `credit_notes` cuando el período tiene notas de crédito (04) o débito (05) en los agregados y `foreign_trade_or_fixed_assets` también cuando hay ítems clasificados en la rama `activo_fijo`; la respuesta guardada prevalece sobre el cálculo.

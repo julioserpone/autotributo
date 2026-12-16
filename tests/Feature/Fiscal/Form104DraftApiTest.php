@@ -257,10 +257,16 @@ it('calcula ventas, IVA de compras, retenciones y crédito con fuente para drill
         ->and(form104Line($lines, '529')['value_cents'])->toBe(6_000)
         ->and(form104Line($lines, '529')['sources'][0]['filter']['direction'])->toBe('compras');
 
-    foreach (['500', '501', '502', '509', '510', '511', '517', '519', '520', '521', '522'] as $field) {
+    foreach (['500', '501', '502', '509', '510', '511', '519', '520', '521', '522'] as $field) {
         expect(form104Line($lines, $field)['unavailable'])->toBeTrue()
             ->and(form104Line($lines, $field)['value_cents'])->toBeNull();
     }
+
+    // Las compras al 0 % se calculan desde los agregados (sin compras al 0 % en el período).
+    expect(form104Line($lines, '507')['value_cents'])->toBe(0)
+        ->and(form104Line($lines, '507')['unavailable'])->toBeFalse()
+        ->and(form104Line($lines, '517')['value_cents'])->toBe(0)
+        ->and(form104Line($lines, '517')['unavailable'])->toBeFalse();
 
     expect(form104Line($lines, '721')['value_cents'])->toBe(1_000)
         ->and(form104Line($lines, '609')['value_cents'])->toBe(0)
@@ -328,6 +334,70 @@ it('separa retenciones de IVA recibidas y practicadas', function (): void {
         ->and(form104Line($lines, '799')['value_cents'])->toBe(1_000)
         ->and(form104Line($lines, '801')['value_cents'])->toBeNull()
         ->and(form104Line($lines, '801')['unavailable'])->toBeTrue();
+});
+
+it('mapea retenciones de IVA por tasa ATS a los casilleros 725, 729 y 731', function (): void {
+    // Código ATS 1 = 30 % → 725; 2 = 70 % → 729; 3 = 100 % → 731.
+    foreach ([['1', 30, 7_000, 2_100], ['2', 70, 7_000, 4_900], ['3', 100, 7_000, 7_000]] as [$code, $rate, $base, $retained]) {
+        form104Aggregate($this->tenant->id, $this->company->id, $this->period->id, [
+            'direction' => 'purchases',
+            'document_type' => SriDocumentType::Withholding->value,
+            'tax_code' => $code,
+            'sri_percentage_code' => '',
+            'rate' => $rate,
+            'base_cents' => $base,
+            'tax_cents' => 0,
+            'retention_cents' => $retained,
+        ]);
+    }
+
+    $response = $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104?year=2026&month=9');
+
+    $response->assertOk();
+
+    $lines = $response->json('data.lines');
+
+    expect(form104Line($lines, '725')['value_cents'])->toBe(2_100)
+        ->and(form104Line($lines, '729')['value_cents'])->toBe(4_900)
+        ->and(form104Line($lines, '731')['value_cents'])->toBe(7_000)
+        ->and(form104Line($lines, '799')['value_cents'])->toBe(14_000)
+        ->and(form104Line($lines, '721')['value_cents'])->toBe(0);
+});
+
+it('cuenta los comprobantes del período en los casilleros informativos', function (): void {
+    FiscalDocument::factory()->create([
+        'tenant_id' => $this->tenant->id,
+        'company_id' => $this->company->id,
+        'document_type' => SriDocumentType::FiscalDocument,
+        'direction' => FiscalDocument::DIRECTION_RECEIVED,
+        'issuer_ruc' => '1790016919001',
+        'issue_date' => '2026-09-05',
+        'total_cents' => 1_000,
+    ]);
+
+    FiscalDocument::factory()->create([
+        'tenant_id' => $this->tenant->id,
+        'company_id' => $this->company->id,
+        'document_type' => SriDocumentType::Withholding,
+        'direction' => FiscalDocument::DIRECTION_RECEIVED,
+        'issuer_ruc' => '1790016919001',
+        'issue_date' => '2026-09-06',
+        'total_cents' => 500,
+    ]);
+
+    $response = $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104?year=2026&month=9');
+
+    $response->assertOk();
+
+    $lines = $response->json('data.lines');
+
+    expect(form104Line($lines, '111')['value_cents'])->toBe(1)
+        ->and(form104Line($lines, '111')['data_type'])->toBe('count')
+        ->and(form104Line($lines, '115')['value_cents'])->toBe(1)
+        ->and(form104Line($lines, '119')['value_cents'])->toBe(1)
+        ->and(form104Line($lines, '113')['value_cents'])->toBe(0);
 });
 
 it('marca los campos de pago como de entrada manual', function (): void {

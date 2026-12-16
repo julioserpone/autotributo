@@ -170,11 +170,23 @@ final readonly class ResolveIvaDeclarationProfile
      */
     private function derivedAnswers(Collection $aggregates): array
     {
+        // Solo facturas, liquidaciones de compra y notas de crédito/débito
+        // describen ventas o compras del período: las retenciones (07) usan
+        // `direction` para señalar quien retuvo, no la operación comercial.
+        $commercialTypes = [
+            SriDocumentType::FiscalDocument->value,
+            SriDocumentType::PurchaseSettlement->value,
+            SriDocumentType::CreditNote->value,
+            SriDocumentType::DebitNote->value,
+        ];
+
         $sales = $aggregates->filter(
-            static fn (PeriodAggregate $row): bool => (string) $row->direction === 'sales',
+            static fn (PeriodAggregate $row): bool => (string) $row->direction === 'sales'
+                && in_array((string) $row->document_type, $commercialTypes, true),
         );
         $purchases = $aggregates->filter(
-            static fn (PeriodAggregate $row): bool => (string) $row->direction === 'purchases',
+            static fn (PeriodAggregate $row): bool => (string) $row->direction === 'purchases'
+                && in_array((string) $row->document_type, $commercialTypes, true),
         );
 
         $hasSales = $sales->contains(static fn (PeriodAggregate $row): bool => (int) $row->base_cents > 0);
