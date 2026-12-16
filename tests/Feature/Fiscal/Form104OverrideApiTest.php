@@ -192,6 +192,34 @@ it('conserva un override en cero como decisión del contador', function (): void
         ->and($line['overridden'])->toBeTrue();
 });
 
+it('acepta confirmar un casillero gris y rechaza los totales en naranja', function (): void {
+    // 425 es una fila gris (casillero no obligatorio del SRI) pero editable.
+    $response = $this->actingAs($this->owner)
+        ->putJson('/api/v1/companies/'.$this->company->public_id.'/form-104/overrides/425', [
+            'year' => 2026,
+            'month' => 9,
+            'value_cents' => 4_200,
+            'reason' => 'Base del 5 % confirmada con el contribuyente.',
+        ]);
+
+    $response->assertOk();
+
+    $line = overrideLine($response->json('data.lines'), '425');
+
+    expect($line['overridden'])->toBeTrue()
+        ->and($line['value_cents'])->toBe(4_200);
+
+    // 902 es un total naranja: el SRI lo calcula y no se edita.
+    $this->actingAs($this->owner)
+        ->putJson('/api/v1/companies/'.$this->company->public_id.'/form-104/overrides/902', [
+            'year' => 2026,
+            'month' => 9,
+            'value_cents' => 4_200,
+            'reason' => 'No debe permitirse.',
+        ])
+        ->assertNotFound();
+});
+
 it('rechaza confirmar un casillero que no existe en el formulario', function (): void {
     $this->actingAs($this->owner)
         ->putJson('/api/v1/companies/'.$this->company->public_id.'/form-104/overrides/123', [

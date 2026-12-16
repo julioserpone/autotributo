@@ -188,11 +188,34 @@ describe('FiscalSignoffsPage', () => {
         expect(errorWrapper.text()).toContain('Reintentar');
     });
 
-    it('exige observaciones también cuando la etapa ya está aprobada', async () => {
+    it('oculta las acciones y el campo de observaciones en etapas ya aprobadas', async () => {
         const wrapper = await mountPage('approved');
 
-        expect(wrapper.text()).toContain('Dar OK');
-        expect(wrapper.text()).not.toContain('Comentario opcional');
-        expect(wrapper.find('textarea').exists()).toBe(true);
+        expect(wrapper.text()).toContain('Naturaleza IVA por código ATS');
+        expect(wrapper.text()).not.toContain('Dar OK');
+        expect(wrapper.text()).not.toContain('Solicitar cambios');
+        expect(wrapper.find('textarea').exists()).toBe(false);
+        expect(wrapper.text()).toContain('Esta etapa ya está aprobada en su versión vigente');
+    });
+
+    it('filtra las etapas al pulsar las tarjetas de estado y permite quitar el filtro', async () => {
+        const wrapper = await mountPage();
+
+        expect(wrapper.text()).toContain('Catálogos de tarifas y retenciones');
+        expect(wrapper.text()).toContain('Naturaleza IVA por código ATS');
+
+        await wrapper.find('[data-filter="approved"]').trigger('click');
+        expect(wrapper.text()).toContain('Naturaleza IVA por código ATS');
+        expect(wrapper.text()).not.toContain('Catálogos de tarifas y retenciones');
+
+        await wrapper.find('[data-filter="approved"]').trigger('click');
+        expect(wrapper.text()).toContain('Catálogos de tarifas y retenciones');
+
+        await wrapper.find('[data-filter="pending"]').trigger('click');
+        expect(wrapper.text()).toContain('Catálogos de tarifas y retenciones');
+        expect(wrapper.text()).not.toContain('Naturaleza IVA por código ATS');
+
+        await wrapper.find('[data-filter="changes_requested"]').trigger('click');
+        expect(wrapper.text()).toContain('No hay etapas que requieren cambios.');
     });
 });

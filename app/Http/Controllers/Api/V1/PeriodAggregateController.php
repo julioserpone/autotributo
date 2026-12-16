@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Companies\Models\Company;
 use App\Domain\Fiscal\Actions\ComputePeriodAggregates;
+use App\Domain\Fiscal\Enums\PeriodKind;
 use App\Domain\Fiscal\Models\FiscalPeriod;
 use App\Domain\Fiscal\Models\PeriodAggregate;
 use App\Domain\Tenancy\Permissions\RolePermissions;
@@ -13,6 +14,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Throwable;
 
 final class PeriodAggregateController extends Controller
@@ -24,12 +26,13 @@ final class PeriodAggregateController extends Controller
         abort_unless(RolePermissions::sameTenant($company), 404);
         Gate::authorize('view', $company);
 
-        [$year, $month] = $this->period($request);
+        [$year, $month, $kind] = $this->period($request);
 
         $period = FiscalPeriod::query()
             ->where('company_id', $company->id)
             ->where('year', $year)
             ->where('month', $month)
+            ->where('period_kind', $kind->value)
             ->first();
 
         if (! $period instanceof FiscalPeriod) {
@@ -52,10 +55,10 @@ final class PeriodAggregateController extends Controller
         abort_unless(RolePermissions::sameTenant($company), 404);
         Gate::authorize('update', $company);
 
-        [$year, $month] = $this->period($request);
+        [$year, $month, $kind] = $this->period($request);
 
         try {
-            $period = $this->compute->handle($company, $year, $month);
+            $period = $this->compute->handle($company, $year, $month, $kind);
         } catch (Throwable $exception) {
             return response()->json([
                 'data' => null,
@@ -63,6 +66,7 @@ final class PeriodAggregateController extends Controller
                     'period' => [
                         'year' => $year,
                         'month' => $month,
+                        'period_kind' => $kind->value,
                         'aggregation_status' => FiscalPeriod::AGGREGATION_FAILED,
                         'aggregation_error' => $exception->getMessage(),
                     ],
@@ -74,18 +78,22 @@ final class PeriodAggregateController extends Controller
     }
 
     /**
-     * @return array{0: int, 1: int}
+     * @return array{0: int, 1: int, 2: PeriodKind}
      */
     private function period(Request $request): array
     {
-        $request->validate([
+        $validated = $request->validate([
             'year' => ['nullable', 'integer', 'between:2000,2100'],
             'month' => ['nullable', 'integer', 'between:1,12'],
+            'period_kind' => ['nullable', 'string', Rule::in(PeriodKind::values())],
         ]);
 
+        $kind = PeriodKind::fromValue($validated['period_kind'] ?? null);
+
         return [
-            (int) $request->input('year', now()->year),
-            (int) $request->input('month', now()->month),
+            (int) ($validated['year'] ?? now()->year),
+            $kind->startMonth((int) ($validated['month'] ?? now()->month)),
+            $kind,
         ];
     }
 
@@ -107,6 +115,8 @@ final class PeriodAggregateController extends Controller
                 'period' => [
                     'year' => (int) $period->year,
                     'month' => (int) $period->month,
+                    'period_kind' => $period->kind()->value,
+                    'period_label' => $period->label(),
                     'status' => $period->status,
                     'aggregation_status' => $period->aggregation_status,
                     'aggregation_error' => $period->aggregation_error,

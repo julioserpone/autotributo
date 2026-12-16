@@ -56,6 +56,8 @@ final readonly class TransitionDeclaration
             }
 
             if ($target === DeclarationStatus::Approved && $locked->form_code === '104') {
+                $this->assertSatisfiesValidation($locked);
+
                 $differences = $this->reconcile->handle($locked);
 
                 if ($differences !== [] && $reason === null) {
@@ -89,6 +91,29 @@ final readonly class TransitionDeclaration
 
             return $locked->refresh();
         });
+    }
+
+    /**
+     * Validaciones del SRI (F5-09f): no se aprueba una declaración que
+     * incumpla `605 ≤ 615`, `606 ≤ 617`, `608 ≤ 619`, `802 ≤ 731` y `≤ 522`,
+     * `700 > 0 ⇒ 702 > 0`, `601`/`602` mutuamente excluyentes o
+     * `890 > 0 ⇒ 104`.
+     */
+    private function assertSatisfiesValidation(TaxDeclaration $declaration): void
+    {
+        $payload = is_array($declaration->payload) ? $declaration->payload : [];
+        $findings = is_array($payload['validation_findings'] ?? null) ? $payload['validation_findings'] : [];
+        $messages = [];
+
+        foreach ($findings as $finding) {
+            if (is_array($finding) && ($finding['severity'] ?? 'error') === 'error' && is_string($finding['message'] ?? null)) {
+                $messages[] = $finding['message'];
+            }
+        }
+
+        if ($messages !== []) {
+            throw DeclarationLifecycleViolation::validationFindings($messages);
+        }
     }
 
     private function normalizeText(?string $value): ?string

@@ -11,21 +11,25 @@ export interface AppNavItem {
     label: string;
     icon: string;
     route?: string;
+    /** Subentradas del menú (por ejemplo, «Declaraciones» agrupa 104, 103 y 102/101). */
+    children?: AppNavItem[];
     soon?: boolean;
 }
 
 export const primaryNav: AppNavItem[] = [
     { label: 'Panel', icon: 'i-lucide-layout-dashboard', route: 'dashboard' },
     { label: 'Comprobantes', icon: 'i-lucide-file-text', route: 'fiscal_documents' },
+    { label: 'Declaraciones', icon: 'i-lucide-file-stack', children: [
+        { label: 'Formulario 104', icon: 'i-lucide-chart-column', route: 'form-104' },
+        { label: 'Formulario 103', icon: 'i-lucide-receipt', route: 'form-103' },
+        { label: 'Formulario 102/101', icon: 'i-lucide-user', route: 'form-102' },
+    ] },
     { label: 'Hallazgos', icon: 'i-lucide-shield-alert', route: 'fiscal-findings' },
     { label: 'Validación contable', icon: 'i-lucide-clipboard-check', route: 'fiscal-signoffs' },
     { label: 'Tabla de porcentajes', icon: 'i-lucide-percent', route: 'retention-tables' },
     { label: 'Contribuyentes', icon: 'i-lucide-building-2', route: 'companies' },
     { label: 'Revisión de clasificación', icon: 'i-lucide-tags', route: 'classifications' },
     { label: 'Sincronización SRI', icon: 'i-lucide-refresh-cw', route: 'sync' },
-    { label: 'Formulario 104', icon: 'i-lucide-chart-column', route: 'form-104' },
-    { label: 'Formulario 103', icon: 'i-lucide-receipt', route: 'form-103' },
-    { label: 'Formulario 102/101', icon: 'i-lucide-user', route: 'form-102' },
 ];
 
 export const systemNav: AppNavItem[] = [
@@ -40,6 +44,9 @@ function toNavigationItem(item: AppNavItem): NavigationMenuItem {
         label: item.label,
         icon: item.icon,
         ...(item.route !== undefined ? { to: { name: item.route } } : {}),
+        ...(item.children !== undefined && item.children.length > 0
+            ? { children: item.children.map(toNavigationItem) }
+            : {}),
         ...(item.soon === true ? { disabled: true, badge: 'Pronto' } : {}),
     };
 }
@@ -60,7 +67,10 @@ export const navigationGroups = [
     {
         id: 'plataforma',
         label: 'Plataforma tributaria',
-        items: primaryNav.filter((item) => item.route !== undefined).map(toPaletteItem),
+        items: primaryNav
+            .flatMap((item) => (item.children !== undefined && item.children.length > 0 ? item.children : [item]))
+            .filter((item) => item.route !== undefined)
+            .map(toPaletteItem),
     },
     {
         id: 'sistema',
