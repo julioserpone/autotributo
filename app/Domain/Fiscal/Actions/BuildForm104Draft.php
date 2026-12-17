@@ -20,6 +20,7 @@ use App\Domain\Fiscal\Models\FormLine;
 use App\Domain\Fiscal\Models\PeriodAggregate;
 use App\Domain\Fiscal\Support\Form104CarryForward;
 use App\Domain\FiscalDocuments\Models\FiscalDocument;
+use App\Domain\FiscalDocuments\Models\FiscalDocumentItem;
 use App\Domain\Sri\Enums\SriDocumentType;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -227,6 +228,7 @@ final readonly class BuildForm104Draft
                     $carryForward,
                 ),
             ],
+            iva_nature: $values['iva_nature'],
             validation_findings: $this->validationFindings($lines, $profile),
             official_form: [
                 'form_code' => Form104Draft::FORM_CODE,
@@ -291,6 +293,7 @@ final readonly class BuildForm104Draft
             ->get()
             ->map(static fn (PeriodAggregate $row): array => [
                 'direction' => (string) $row->direction,
+                'iva_nature' => (string) ($row->iva_nature ?? ''),
                 'document_type' => (string) $row->document_type,
                 'payment_type' => (string) ($row->payment_type ?? 'unspecified'),
                 'tax_code' => (string) $row->tax_code,
@@ -329,6 +332,7 @@ final readonly class BuildForm104Draft
     ): array {
         $sales = $this->iva($aggregates, 'sales', $ruleset->hasFivePercentSales());
         $purchases = $this->iva($aggregates, 'purchases', $ruleset->hasFivePercentPurchases());
+        $ivaNature = $this->ivaNature($company, $aggregates, $start, $end);
 
         // Ventas gravadas a tarifa general: 401 base e 421 IVA. Si el ruleset
         // separa el 5 %, ese bloque sale de aquí y va a 425/445.
@@ -442,6 +446,7 @@ final readonly class BuildForm104Draft
             'credit_sales_base' => $paymentSplit['credit_base'],
             'unclassified_sales_base' => $paymentSplit['unclassified_base'],
             'zero_with_credit' => $zeroBase,
+            'iva_nature' => $ivaNature,
             'adjustments' => $adjustments,
             'proportionality' => [
                 'sales_zero' => $zeroBase,
@@ -514,7 +519,7 @@ final readonly class BuildForm104Draft
             '401' => $this->amount($base, $values['gravadas_base'], 'ventas', $periodFilter, $ruleset->hasFivePercentSales()
                 ? 'Provisional: base gravada a tarifa general. Excluye el 5 % (425) y el 0 % (403-406). El agregado no separa activos fijos.'
                 : 'Provisional: base gravada. El ruleset del período no separa el 5 %, así que incluye esa tarifa. El agregado no separa activos fijos.', requiresSignoff: true),
-            '402' => $this->unavailable($base, 'No se identifica qué ventas gravadas corresponden a activos fijos; requiere clasificación por comprobante.'),
+            '402' => $this->natureLine($base, $values['iva_nature'], 'sales', 'fixed_asset_general', 'base_cents', $periodFilter, 'activos fijos gravados tarifa general'),
             '411' => $this->adjustmentNetByRate($base, $values['adjustments'], 'general', $values['gravadas_net'],
                 'Ventas locales netas gravadas tarifa diferente de cero'),
             '412' => $this->unavailable($base, 'No se identifica qué ventas netas corresponden a activos fijos; requiere clasificación por comprobante.'),
@@ -536,11 +541,17 @@ final readonly class BuildForm104Draft
                 ? $this->adjustmentTaxByRate($base, $values['adjustments'], 'five', $values['five_iva'],
                     'IVA generado en ventas locales gravadas tarifa 5 %')
                 : $this->notApplicable($base, 'El ruleset del período no tiene casillero propio para el 5 %; ese IVA se agrupa en 421.'),
-            '403', '404', '405', '406', '415', '416' => $this->unavailable($base, 'El comprobante no determina la naturaleza IVA, el derecho a crédito ni si se trata de un activo fijo; requiere clasificación.'),
-            '407', '417', '408', '418' => $this->unavailable($base, 'El comprobante no identifica exportaciones de bienes o servicios; requiere perfil/dato de la operación.'),
+            '403' => $this->natureLine($base, $values['iva_nature'], 'sales', 'zero_without_credit', 'base_cents', $periodFilter, 'ventas 0 % sin derecho a crédito'),
+            '404' => $this->natureLine($base, $values['iva_nature'], 'sales', 'fixed_asset_zero_without_credit', 'base_cents', $periodFilter, 'ventas de activos fijos 0 % sin derecho'),
+            '405' => $this->natureLine($base, $values['iva_nature'], 'sales', 'zero_with_credit', 'base_cents', $periodFilter, 'ventas 0 % con derecho a crédito'),
+            '406' => $this->natureLine($base, $values['iva_nature'], 'sales', 'fixed_asset_zero_with_credit', 'base_cents', $periodFilter, 'ventas de activos fijos 0 % con derecho'),
+            '415', '416', '417', '418' => $this->unavailable($base, 'Valor neto de la naturaleza confirmada: requiere aplicar notas de crédito/débito relacionadas por naturaleza (F5-09d).'),
+            '407' => $this->natureLine($base, $values['iva_nature'], 'sales', 'export_goods', 'base_cents', $periodFilter, 'exportaciones de bienes'),
+            '408' => $this->natureLine($base, $values['iva_nature'], 'sales', 'export_services', 'base_cents', $periodFilter, 'exportaciones de servicios'),
             '409' => $this->amount($base, $values['total_sales_base'], 'ventas', $periodFilter, 'Total bruto de ventas: general + 5 % + 0 %. No incluye 431/441 (no objeto o exentas); las exportaciones se clasifican por perfil antes de declarar.', requiresSignoff: true),
             '419' => $this->amount($base, $values['total_sales_net'], 'ventas', $periodFilter, 'Total neto de ventas: 411 + 413 + 415 + 416 + 417 + 418 + 435. Se calcula con las notas de crédito/débito relacionadas por tarifa; los 0 % sin derecho y las exportaciones pendientes de clasificar se confirmarán en la siguiente revisión.', requiresSignoff: true),
-            '431' => $this->amount($base, $values['sales_not_object_base'], 'ventas', $periodFilter, 'Transferencias no objeto (6) o exentas (7), valor bruto. El neto (441) requiere aplicar notas de crédito.'),
+            '431' => $this->amount($base, $this->natureSum($values['iva_nature'], 'sales', ['not_object', 'exempt'], 'base_cents')
+                ?? $values['sales_not_object_base'], 'ventas', $periodFilter, 'Transferencias no objeto (6) o exentas (7), valor bruto. El neto (441) requiere aplicar notas de crédito.'),
             '441' => $this->adjustmentNetByRate($base, $values['adjustments'], 'not_object', $values['sales_not_object_net'],
                 'Transferencias no objeto o exentas de IVA'),
 
@@ -554,17 +565,26 @@ final readonly class BuildForm104Draft
             '499' => $this->derived($base, $values['total_liquidable_499'], 'Estimación sin diferimiento: 483 + 484. Requiere conciliación y firma antes de presentar.'),
 
             // Adquisiciones.
-            '500', '501', '502' => $this->unavailable($base, 'Los agregados no distinguen activos fijos ni el derecho a crédito de cada adquisición; requiere clasificar la naturaleza IVA del ítem (F5-09).'),
-            '506' => $this->unavailable($base, 'El comprobante no distingue importaciones; se ajusta en F5-02.'),
-            '507' => $this->adjustmentNetByRate($base, $values['adjustments'], 'zero', $values['purchases_zero_net'],
-                'Adquisiciones y pagos (incluye activos fijos) gravados tarifa 0 %'),
-            '531' => $this->amount($base, $values['purchases_no_object_base'], 'compras', $periodFilter, 'Adquisiciones no objeto de IVA (código 6), valor bruto; el neto (541) requiere notas de crédito.'),
-            '532' => $this->amount($base, $values['purchases_exempt_base'], 'compras', $periodFilter, 'Adquisiciones exentas de IVA (código 7), valor bruto; el neto (542) requiere notas de crédito.'),
+            '500' => $this->natureLine($base, $values['iva_nature'], 'purchases', 'general_with_credit', 'base_cents', $periodFilter, 'adquisiciones gravadas general con derecho a crédito'),
+            '501' => $this->natureLine($base, $values['iva_nature'], 'purchases', 'fixed_asset_with_credit', 'base_cents', $periodFilter, 'adquisiciones de activos fijos gravados con derecho'),
+            '502' => $this->natureLine($base, $values['iva_nature'], 'purchases', 'general_without_credit', 'base_cents', $periodFilter, 'adquisiciones gravadas sin derecho a crédito'),
+            '503' => $this->natureLine($base, $values['iva_nature'], 'purchases', 'import_services', 'base_cents', $periodFilter, 'importaciones de servicios'),
+            '504' => $this->natureLine($base, $values['iva_nature'], 'purchases', 'import_goods', 'base_cents', $periodFilter, 'importaciones de bienes'),
+            '505' => $this->natureLine($base, $values['iva_nature'], 'purchases', 'import_fixed_asset', 'base_cents', $periodFilter, 'importaciones de activos fijos'),
+            '506' => $this->natureLine($base, $values['iva_nature'], 'purchases', 'import_zero', 'base_cents', $periodFilter, 'importaciones 0 %'),
+            '507' => ($zeroNature = $this->natureSum($values['iva_nature'], 'purchases', ['zero_percent'], 'base_cents')) !== null
+                ? $this->amount($base, $zeroNature, 'compras', $periodFilter, 'Adquisiciones y pagos (incluye activos fijos) gravados tarifa 0 %, base confirmada por naturaleza IVA.', requiresSignoff: true)
+                : $this->adjustmentNetByRate($base, $values['adjustments'], 'zero', $values['purchases_zero_net'],
+                    'Adquisiciones y pagos (incluye activos fijos) gravados tarifa 0 %'),
+            '531' => $this->amount($base, $this->natureSum($values['iva_nature'], 'purchases', ['not_object'], 'base_cents')
+                ?? $values['purchases_no_object_base'], 'compras', $periodFilter, 'Adquisiciones no objeto de IVA (código 6), valor bruto; el neto (541) requiere notas de crédito.'),
+            '532' => $this->amount($base, $this->natureSum($values['iva_nature'], 'purchases', ['exempt'], 'base_cents')
+                ?? $values['purchases_exempt_base'], 'compras', $periodFilter, 'Adquisiciones exentas de IVA (código 7), valor bruto; el neto (542) requiere notas de crédito.'),
             '541' => $this->adjustmentNetByRate($base, $values['adjustments'], 'no_object', $values['not_object_net'],
                 'Adquisiciones no objeto de IVA'),
             '542' => $this->adjustmentNetByRate($base, $values['adjustments'], 'exempt', $values['exempt_net'],
                 'Adquisiciones exentas de IVA'),
-            '508' => $this->unavailable($base, 'Adquisiciones a RIMPE Negocio Popular: requiere identificar el comprobante (nota de venta, codDoc 02) del proveedor (F5-09c).'),
+            '508' => $this->natureLine($base, $values['iva_nature'], 'purchases', 'rimpe_popular', 'base_cents', $periodFilter, 'adquisiciones a RIMPE Negocio Popular'),
             '509' => $this->unavailable($base, 'El total depende de adquisiciones que aún no se pueden clasificar por naturaleza IVA ni separar entre locales e importadas.'),
             '510', '511' => $this->unavailable($base, 'El valor neto requiere clasificar el derecho a crédito y los activos fijos, y ajustar notas de crédito (F5-02/F5-09).'),
             '512' => $this->unavailable($base, 'El valor neto de compras sin derecho a crédito requiere clasificar el derecho a crédito (F5-09).'),
@@ -572,8 +592,9 @@ final readonly class BuildForm104Draft
             '517' => $this->adjustmentNetByRate($base, $values['adjustments'], 'zero', $values['purchases_zero_net'],
                 'Adquisiciones y pagos netos gravados tarifa 0 %'),
             '518' => $this->unavailable($base, 'El neto de adquisiciones a RIMPE Negocio Popular requiere aplicar notas de crédito (F5-02).'),
-            '520', '521' => $this->unavailable($base, 'Los agregados no distinguen activos fijos ni el derecho a crédito de cada adquisición; requiere clasificar la naturaleza IVA del ítem (F5-09).'),
-            '522' => $this->unavailable($base, 'Los agregados no identifican adquisiciones gravadas sin derecho a crédito; requiere clasificar la naturaleza IVA del ítem (F5-09).'),
+            '520' => $this->natureLine($base, $values['iva_nature'], 'purchases', 'general_with_credit', 'tax_cents', $periodFilter, 'IVA de adquisiciones gravadas general con derecho'),
+            '521' => $this->natureLine($base, $values['iva_nature'], 'purchases', 'fixed_asset_with_credit', 'tax_cents', $periodFilter, 'IVA de adquisiciones de activos fijos con derecho'),
+            '522' => $this->natureLine($base, $values['iva_nature'], 'purchases', 'general_without_credit', 'tax_cents', $periodFilter, 'IVA de adquisiciones gravadas sin derecho'),
             '526' => $this->adjustmentTaxByRate($base, $values['adjustments'], 'general', $values['compras_iva'],
                 'IVA de la diferencia entre adquisiciones y notas de crédito con distinta tarifa'),
             '519' => $this->unavailable($base, 'El total neto depende de clasificar las adquisiciones y ajustar notas de crédito (F5-02/F5-09).'),
@@ -1352,6 +1373,10 @@ final readonly class BuildForm104Draft
         ];
 
         foreach ($aggregates as $row) {
+            if (($row['iva_nature'] ?? '') !== '') {
+                continue;
+            }
+
             if ($row['direction'] !== 'sales' || $row['tax_code'] !== self::IVA_TAX_CODE) {
                 continue;
             }
@@ -1372,6 +1397,207 @@ final readonly class BuildForm104Draft
         }
 
         return $split;
+    }
+
+    /**
+     * Agregados por naturaleza IVA confirmada y estado de clasificación del
+     * período (F5-09c).
+     *
+     * Las filas con `iva_nature` no vacío salen de los impuestos de línea
+     * confirmados; las de cabecera (`iva_nature = ''`) no se mezclan. El
+     * resumen expone pendientes y, si la clasificación está completa, la
+     * conciliación contra los agregados de cabecera por dirección.
+     *
+     * @param  list<array<string, mixed>>  $aggregates
+     * @return array<string, mixed>
+     */
+    private function ivaNature(Company $company, array $aggregates, Carbon $start, Carbon $end): array
+    {
+        $buckets = ['sales' => [], 'purchases' => []];
+        $header = [
+            'sales' => ['base_cents' => 0, 'tax_cents' => 0],
+            'purchases' => ['base_cents' => 0, 'tax_cents' => 0],
+        ];
+
+        foreach ($aggregates as $row) {
+            if (($row['tax_code'] ?? '') !== self::IVA_TAX_CODE) {
+                continue;
+            }
+
+            $direction = (string) ($row['direction'] ?? '');
+
+            if (! isset($header[$direction])) {
+                continue;
+            }
+
+            if (($row['iva_nature'] ?? '') !== '') {
+                $nature = (string) $row['iva_nature'];
+                $buckets[$direction][$nature] ??= ['base_cents' => 0, 'tax_cents' => 0];
+                $buckets[$direction][$nature]['base_cents'] += (int) $row['base_cents'];
+                $buckets[$direction][$nature]['tax_cents'] += (int) $row['tax_cents'];
+
+                continue;
+            }
+
+            $header[$direction]['base_cents'] += (int) $row['base_cents'];
+            $header[$direction]['tax_cents'] += (int) $row['tax_cents'];
+        }
+
+        $documents = FiscalDocument::query()
+            ->where('company_id', $company->id)
+            ->whereBetween('issue_date', [$start->toDateString(), $end->toDateString()])
+            ->get(['id', 'direction', 'document_type'])
+            ->keyBy('id');
+
+        $items = FiscalDocumentItem::query()
+            ->whereHas('fiscal_document', static function ($query) use ($company, $start, $end): void {
+                $query->where('company_id', $company->id)
+                    ->whereBetween('issue_date', [$start->toDateString(), $end->toDateString()]);
+            })
+            ->get(['id', 'fiscal_document_id', 'subtotal_cents', 'iva_nature', 'iva_nature_status']);
+
+        $total = $items->count();
+        $confirmed = 0;
+        $pending = 0;
+        $pendingBase = ['sales' => 0, 'purchases' => 0];
+
+        foreach ($items as $item) {
+            if ($item->hasConfirmedIvaNature()) {
+                $confirmed++;
+
+                continue;
+            }
+
+            $pending++;
+            $document = $documents->get($item->fiscal_document_id);
+            $direction = $document instanceof FiscalDocument
+                ? $document->document_type->tradeDirection($document->direction)
+                : null;
+
+            if ($direction !== null && isset($pendingBase[$direction])) {
+                $pendingBase[$direction] += (int) $item->subtotal_cents;
+            }
+        }
+
+        $complete = $total > 0 && $pending === 0;
+        $reconciliation = ['balanced' => null];
+
+        foreach (['sales', 'purchases'] as $direction) {
+            $confirmedBase = array_sum(array_map(
+                static fn (array $bucket): int => (int) $bucket['base_cents'],
+                $buckets[$direction],
+            ));
+            $confirmedTax = array_sum(array_map(
+                static fn (array $bucket): int => (int) $bucket['tax_cents'],
+                $buckets[$direction],
+            ));
+
+            $reconciliation[$direction] = [
+                'confirmed_base_cents' => $confirmedBase,
+                'confirmed_tax_cents' => $confirmedTax,
+                'header_base_cents' => $header[$direction]['base_cents'],
+                'header_tax_cents' => $header[$direction]['tax_cents'],
+                'diff_base_cents' => $confirmedBase - $header[$direction]['base_cents'],
+                'diff_tax_cents' => $confirmedTax - $header[$direction]['tax_cents'],
+            ];
+        }
+
+        if ($complete) {
+            $reconciliation['balanced'] = $reconciliation['sales']['diff_base_cents'] === 0
+                && $reconciliation['sales']['diff_tax_cents'] === 0
+                && $reconciliation['purchases']['diff_base_cents'] === 0
+                && $reconciliation['purchases']['diff_tax_cents'] === 0;
+        }
+
+        return [
+            'items_total' => $total,
+            'confirmed' => $confirmed,
+            'pending' => $pending,
+            'complete' => $complete,
+            'pending_base_cents' => $pendingBase,
+            'sales' => $buckets['sales'],
+            'purchases' => $buckets['purchases'],
+            'reconciliation' => $reconciliation,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $base
+     * @param  array<string, mixed>  $ivaNature
+     * @param  array<string, string>  $periodFilter
+     * @return array<string, mixed>
+     */
+    private function natureLine(
+        array $base,
+        array $ivaNature,
+        string $direction,
+        string $nature,
+        string $measure,
+        array $periodFilter,
+        string $label,
+    ): array {
+        $buckets = is_array($ivaNature[$direction] ?? null) ? $ivaNature[$direction] : [];
+        $bucket = is_array($buckets[$nature] ?? null) ? $buckets[$nature] : null;
+
+        if ($bucket !== null) {
+            $line = $this->amount(
+                $base,
+                (int) ($bucket[$measure] ?? 0),
+                $direction === 'sales' ? 'ventas' : 'compras',
+                $periodFilter,
+                sprintf('Confirmado por naturaleza IVA: %s. No se infiere del código de tarifa.', $label),
+                requiresSignoff: true,
+            );
+
+            if (($ivaNature['complete'] ?? false) !== true) {
+                $pendingItems = (int) ($ivaNature['pending'] ?? 0);
+                $line['incomplete'] = true;
+                $line['note'] = sprintf(
+                    '%s Clasificación parcial: %d %s aún sin naturaleza IVA confirmada.',
+                    (string) $line['note'],
+                    $pendingItems,
+                    $pendingItems === 1 ? 'ítem' : 'ítems',
+                );
+            }
+
+            return $line;
+        }
+
+        if (($ivaNature['complete'] ?? false) === true) {
+            return $this->amount(
+                $base,
+                0,
+                $direction === 'sales' ? 'ventas' : 'compras',
+                $periodFilter,
+                sprintf('Período completamente clasificado: no hay líneas de %s.', $label),
+                requiresSignoff: true,
+            );
+        }
+
+        return $this->unavailable($base, sprintf(
+            'Requiere confirmar la naturaleza IVA por línea para %s; el código de tarifa no la determina (F5-09c).',
+            $label,
+        ));
+    }
+
+    /**
+     * @param  array<string, mixed>  $ivaNature
+     * @param  list<string>  $natures
+     */
+    private function natureSum(array $ivaNature, string $direction, array $natures, string $measure): ?int
+    {
+        $buckets = is_array($ivaNature[$direction] ?? null) ? $ivaNature[$direction] : [];
+        $sum = 0;
+        $found = false;
+
+        foreach ($natures as $nature) {
+            if (is_array($buckets[$nature] ?? null)) {
+                $sum += (int) ($buckets[$nature][$measure] ?? 0);
+                $found = true;
+            }
+        }
+
+        return $found ? $sum : null;
     }
 
     /**
@@ -1400,6 +1626,10 @@ final readonly class BuildForm104Draft
         ];
 
         foreach ($aggregates as $row) {
+            if (($row['iva_nature'] ?? '') !== '') {
+                continue;
+            }
+
             if ($row['tax_code'] !== self::IVA_TAX_CODE || $row['direction'] !== $direction) {
                 continue;
             }
@@ -1438,6 +1668,10 @@ final readonly class BuildForm104Draft
         ];
 
         foreach ($aggregates as $row) {
+            if (($row['iva_nature'] ?? '') !== '') {
+                continue;
+            }
+
             if ($row['document_type'] !== SriDocumentType::Withholding->value) {
                 continue;
             }

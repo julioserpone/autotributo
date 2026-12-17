@@ -3036,6 +3036,270 @@
                 }
             }
         },
+        "/v1/fiscal_documents/{fiscal_document}/items/{line_number}/iva-nature": {
+            "patch": {
+                "operationId": "v1.fiscal_documents.items.iva_nature.update",
+                "tags": [
+                    "FiscalDocumentItemIvaNature"
+                ],
+                "parameters": [
+                    {
+                        "name": "fiscal_document",
+                        "in": "path",
+                        "required": true,
+                        "description": "The fiscal document public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "line_number",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ConfirmFiscalDocumentItemIvaNatureRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/FiscalDocumentItemResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "409": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "type": {
+                                            "type": "string",
+                                            "const": "https://autotributo.com/problems/period-locked"
+                                        },
+                                        "title": {
+                                            "type": "string",
+                                            "const": "Conflicto con el estado actual"
+                                        },
+                                        "status": {
+                                            "type": "integer",
+                                            "const": 409
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "errors": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "minItems": 0,
+                                            "maxItems": 0
+                                        }
+                                    },
+                                    "required": [
+                                        "type",
+                                        "title",
+                                        "status",
+                                        "detail",
+                                        "errors"
+                                    ],
+                                    "additionalProperties": {}
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/v1/fiscal_documents/{fiscal_document}/items/iva-nature/bulk": {
+            "post": {
+                "operationId": "v1.fiscal_documents.items.iva_nature.bulk",
+                "tags": [
+                    "FiscalDocumentItemIvaNature"
+                ],
+                "parameters": [
+                    {
+                        "name": "fiscal_document",
+                        "in": "path",
+                        "required": true,
+                        "description": "The fiscal document public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BulkConfirmFiscalDocumentItemIvaNatureRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "updated": {
+                                                    "type": "integer"
+                                                },
+                                                "failed": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "anyOf": [
+                                                            {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "reason": {
+                                                                        "type": "string",
+                                                                        "const": "not_found"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "id",
+                                                                    "reason"
+                                                                ]
+                                                            },
+                                                            {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "reason": {
+                                                                        "type": "string",
+                                                                        "const": "confirm_failed"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "id",
+                                                                    "reason"
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "updated",
+                                                "failed"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "type": {
+                                            "type": "string",
+                                            "const": "https://autotributo.com/problems/period-locked"
+                                        },
+                                        "title": {
+                                            "type": "string",
+                                            "const": "Conflicto con el estado actual"
+                                        },
+                                        "status": {
+                                            "type": "integer",
+                                            "const": 409
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "errors": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "minItems": 0,
+                                            "maxItems": 0
+                                        }
+                                    },
+                                    "required": [
+                                        "type",
+                                        "title",
+                                        "status",
+                                        "detail",
+                                        "errors"
+                                    ],
+                                    "additionalProperties": {}
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
         "/v1/fiscal-findings": {
             "get": {
                 "operationId": "v1.fiscal-findings.index",
@@ -7352,6 +7616,10 @@
                                                         "fields"
                                                     ]
                                                 },
+                                                "iva_nature": {
+                                                    "type": "object",
+                                                    "additionalProperties": {}
+                                                },
                                                 "validation_findings": {
                                                     "type": "array",
                                                     "items": {
@@ -7439,6 +7707,7 @@
                                                 "findings",
                                                 "profile",
                                                 "carry_forward",
+                                                "iva_nature",
                                                 "validation_findings",
                                                 "official_form"
                                             ]
@@ -7751,6 +8020,10 @@
                                                         "fields"
                                                     ]
                                                 },
+                                                "iva_nature": {
+                                                    "type": "object",
+                                                    "additionalProperties": {}
+                                                },
                                                 "validation_findings": {
                                                     "type": "array",
                                                     "items": {
@@ -7838,6 +8111,7 @@
                                                 "findings",
                                                 "profile",
                                                 "carry_forward",
+                                                "iva_nature",
                                                 "validation_findings",
                                                 "official_form"
                                             ]
@@ -8437,6 +8711,10 @@
                                                                 "fields"
                                                             ]
                                                         },
+                                                        "iva_nature": {
+                                                            "type": "object",
+                                                            "additionalProperties": {}
+                                                        },
                                                         "validation_findings": {
                                                             "type": "array",
                                                             "items": {
@@ -8524,6 +8802,7 @@
                                                         "findings",
                                                         "profile",
                                                         "carry_forward",
+                                                        "iva_nature",
                                                         "validation_findings",
                                                         "official_form"
                                                     ]
@@ -8908,6 +9187,10 @@
                                                                 "fields"
                                                             ]
                                                         },
+                                                        "iva_nature": {
+                                                            "type": "object",
+                                                            "additionalProperties": {}
+                                                        },
                                                         "validation_findings": {
                                                             "type": "array",
                                                             "items": {
@@ -8995,6 +9278,7 @@
                                                         "findings",
                                                         "profile",
                                                         "carry_forward",
+                                                        "iva_nature",
                                                         "validation_findings",
                                                         "official_form"
                                                     ]
@@ -10303,6 +10587,10 @@
                                                                 "fields"
                                                             ]
                                                         },
+                                                        "iva_nature": {
+                                                            "type": "object",
+                                                            "additionalProperties": {}
+                                                        },
                                                         "validation_findings": {
                                                             "type": "array",
                                                             "items": {
@@ -10390,6 +10678,7 @@
                                                         "findings",
                                                         "profile",
                                                         "carry_forward",
+                                                        "iva_nature",
                                                         "validation_findings",
                                                         "official_form"
                                                     ]
@@ -14242,6 +14531,45 @@
                 ],
                 "title": "AuditLogResource"
             },
+            "BulkConfirmFiscalDocumentItemIvaNatureRequest": {
+                "type": "object",
+                "description": "Captura masiva de naturaleza IVA por l\u00ednea (F5-09c).",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "line_number": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                },
+                                "iva_nature": {
+                                    "$ref": "#/components/schemas/PurchaseIvaNature"
+                                }
+                            },
+                            "required": [
+                                "line_number",
+                                "iva_nature"
+                            ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "uniqueItems": true
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 500
+                    }
+                },
+                "required": [
+                    "items"
+                ],
+                "title": "BulkConfirmFiscalDocumentItemIvaNatureRequest"
+            },
             "BulkReviewClassificationsRequest": {
                 "type": "object",
                 "description": "Revisi\u00f3n masiva (F3-05).\n\nEl lote se limita a 100 ids para que una acci\u00f3n de UI no se convierta en\nuna transacci\u00f3n larga ni en un pico de auditor\u00eda.",
@@ -14828,6 +15156,26 @@
                 ],
                 "title": "CompanyResource"
             },
+            "ConfirmFiscalDocumentItemIvaNatureRequest": {
+                "type": "object",
+                "description": "Captura expl\u00edcita de la naturaleza IVA de una l\u00ednea (F5-09c).",
+                "properties": {
+                    "iva_nature": {
+                        "$ref": "#/components/schemas/PurchaseIvaNature"
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 500
+                    }
+                },
+                "required": [
+                    "iva_nature"
+                ],
+                "title": "ConfirmFiscalDocumentItemIvaNatureRequest"
+            },
             "CopyRetentionTableRequest": {
                 "type": "object",
                 "properties": {
@@ -15016,6 +15364,9 @@
             "FiscalDocumentItemResource": {
                 "type": "object",
                 "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
                     "line_number": {
                         "type": "integer"
                     },
@@ -15078,6 +15429,57 @@
                                 "amount_cents"
                             ]
                         }
+                    },
+                    "iva_nature": {
+                        "type": "object",
+                        "properties": {
+                            "value": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "status": {
+                                "type": "string"
+                            },
+                            "note": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "reviewed_by": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "integer"
+                                    },
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "name"
+                                ]
+                            },
+                            "reviewed_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "value",
+                            "status",
+                            "note",
+                            "reviewed_by",
+                            "reviewed_at"
+                        ]
                     },
                     "classification": {
                         "type": "object",
@@ -15143,6 +15545,7 @@
                     }
                 },
                 "required": [
+                    "id",
                     "line_number",
                     "description",
                     "main_code",
@@ -15153,6 +15556,7 @@
                     "subtotal_cents",
                     "total_cents",
                     "taxes",
+                    "iva_nature",
                     "classification"
                 ],
                 "title": "FiscalDocumentItemResource"
@@ -15726,6 +16130,9 @@
                     },
                     "payment_type": {
                         "type": "string"
+                    },
+                    "iva_nature": {
+                        "type": "string"
                     }
                 },
                 "required": [
@@ -15746,7 +16153,8 @@
                     "version",
                     "created_at",
                     "updated_at",
-                    "payment_type"
+                    "payment_type",
+                    "iva_nature"
                 ],
                 "title": "PeriodAggregate"
             },
@@ -15938,6 +16346,26 @@
                     "tax_type"
                 ],
                 "title": "PreviewRetentionTableRequest"
+            },
+            "PurchaseIvaNature": {
+                "type": "string",
+                "description": "Naturaleza IVA de una l\u00ednea de compra (F5-09c). El derecho a cr\u00e9dito, el activo fijo, la importaci\u00f3n y RIMPE son valores expl\u00edcitos capturados y confirmados por una persona: el c\u00f3digo de tarifa ATS no los determina.\n",
+                "enum": [
+                    "general_with_credit",
+                    "five_percent_with_credit",
+                    "general_without_credit",
+                    "fixed_asset_with_credit",
+                    "import_services",
+                    "import_goods",
+                    "import_fixed_asset",
+                    "import_zero",
+                    "zero_percent",
+                    "rimpe_popular",
+                    "not_object",
+                    "exempt",
+                    "reimbursement"
+                ],
+                "title": "PurchaseIvaNature"
             },
             "ResetPasswordRequest": {
                 "type": "object",

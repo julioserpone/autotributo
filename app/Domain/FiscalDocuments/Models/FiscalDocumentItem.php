@@ -7,6 +7,7 @@ namespace App\Domain\FiscalDocuments\Models;
 use App\Domain\Classification\Models\Classification;
 use App\Domain\Classification\Models\ExpenseCategory;
 use App\Domain\Tenancy\Models\Concerns\BelongsToTenant;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -30,6 +31,10 @@ final class FiscalDocumentItem extends Model
 
     public const STATUS_MANUAL = 'manual';
 
+    public const IVA_NATURE_PENDING = 'pending';
+
+    public const IVA_NATURE_CONFIRMED = 'confirmed';
+
     protected $table = 'fiscal_document_items';
 
     /** @var list<string> */
@@ -40,6 +45,8 @@ final class FiscalDocumentItem extends Model
         'line_number' => 'integer',
         'subtotal_cents' => 'integer',
         'total_cents' => 'integer',
+        'iva_nature_reviewed_by' => 'integer',
+        'iva_nature_reviewed_at' => 'datetime',
     ];
 
     /**
@@ -72,5 +79,18 @@ final class FiscalDocumentItem extends Model
     public function classification(): HasOne
     {
         return $this->hasOne(Classification::class, 'fiscal_document_item_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function ivaNatureReviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'iva_nature_reviewed_by');
+    }
+
+    public function hasConfirmedIvaNature(): bool
+    {
+        return $this->iva_nature_status === self::IVA_NATURE_CONFIRMED && $this->iva_nature !== null;
     }
 }

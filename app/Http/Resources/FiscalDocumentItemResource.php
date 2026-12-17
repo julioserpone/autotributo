@@ -27,7 +27,10 @@ final class FiscalDocumentItemResource extends JsonResource
         $item = $this->resource;
         $classification = $item->relationLoaded('classification') ? $item->getRelation('classification') : null;
 
+        $reviewer = $item->relationLoaded('ivaNatureReviewer') ? $item->getRelation('ivaNatureReviewer') : null;
+
         return [
+            'id' => $item->id,
             'line_number' => $item->line_number,
             'description' => $item->description,
             'main_code' => $item->main_code,
@@ -46,6 +49,16 @@ final class FiscalDocumentItemResource extends JsonResource
                     'amount_cents' => (int) $tax->amount_cents,
                 ])->values()->all()
                 : [],
+            'iva_nature' => [
+                'value' => $item->iva_nature,
+                'status' => $item->iva_nature_status ?? FiscalDocumentItem::IVA_NATURE_PENDING,
+                'note' => $item->iva_nature_note,
+                'reviewed_by' => $reviewer === null ? null : [
+                    'id' => (int) $reviewer->getKey(),
+                    'name' => (string) $reviewer->name,
+                ],
+                'reviewed_at' => $item->iva_nature_reviewed_at?->toIso8601String(),
+            ],
             'classification' => [
                 'status' => $item->classification_status,
                 'expense_category_id' => $item->expense_category_id === null ? null : (int) $item->expense_category_id,

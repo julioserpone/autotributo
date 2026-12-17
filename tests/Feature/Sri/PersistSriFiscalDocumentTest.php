@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domain\Companies\Models\Company;
+use App\Domain\FiscalDocuments\Actions\ConfirmFiscalDocumentItemIvaNature;
 use App\Domain\FiscalDocuments\Models\FiscalDocument;
 use App\Domain\FiscalDocuments\Models\FiscalDocumentItem;
 use App\Domain\Sri\Actions\PersistSriFiscalDocument;
@@ -14,6 +15,7 @@ use App\Domain\Sri\Enums\SriSyncRunStatus;
 use App\Domain\Sri\Models\SriSyncRun;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\TenantContext;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\Sri\AccessKeyFactory;
 
@@ -256,6 +258,41 @@ it('normaliza el RUC del emisor quitando espacios y guiones', function (): void 
 
     expect($result->fiscal_document->issuer_ruc)->toBe('1758871873001')
         ->and($result->fiscal_document->direction)->toBe(FiscalDocument::DIRECTION_RECEIVED);
+});
+
+it('preserva la naturaleza IVA confirmada al reimportar un XML corregido', function (): void {
+    $key = AccessKeyFactory::make();
+    $original = str_replace('{{CLAVE}}', $key, (string) file_get_contents(
+        __DIR__.'/../../Fixtures/xml/fiscal_document/factura.xml',
+    ));
+
+    $first = persistFixture($this, 'fiscal_document/factura.xml', $original);
+    $item = $first->fiscal_document->items()->orderBy('line_number')->firstOrFail();
+    $direction = $first->fiscal_document->document_type->tradeDirection($first->fiscal_document->direction);
+    $nature = $direction === 'sales' ? 'general' : 'general_with_credit';
+    $user = User::factory()->create();
+
+    app(ConfirmFiscalDocumentItemIvaNature::class)->handle(
+        $first->fiscal_document,
+        (int) $item->line_number,
+        $nature,
+        'Revisado por contabilidad.',
+        $user,
+        recompute: false,
+    );
+
+    $corrected = str_replace('<importeTotal>103.50</importeTotal>', '<importeTotal>103.60</importeTotal>', $original);
+    $second = $this->persist->handle($this->company, $this->parser->parse($corrected), $corrected);
+
+    $restored = $second->fiscal_document->items()->orderBy('line_number')->firstOrFail();
+
+    expect($second->outcome)->toBe(SriImportOutcome::Updated)
+        ->and((int) $restored->line_number)->toBe((int) $item->line_number)
+        ->and($restored->iva_nature)->toBe($nature)
+        ->and($restored->iva_nature_status)->toBe(FiscalDocumentItem::IVA_NATURE_CONFIRMED)
+        ->and($restored->iva_nature_note)->toBe('Revisado por contabilidad.')
+        ->and((int) $restored->iva_nature_reviewed_by)->toBe($user->id)
+        ->and($second->fiscal_document->items()->where('iva_nature_status', 'confirmed')->count())->toBe(1);
 });
 
 it('guarda la ruta del XML por ambiente, ruc y período', function (): void {

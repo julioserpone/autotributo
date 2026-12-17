@@ -100,6 +100,7 @@ final class FiscalDocumentController extends Controller
             'items.expenseCategory',
             'items.classification',
             'items.taxes',
+            'items.ivaNatureReviewer',
             'taxes',
             'retentions.retentionRate',
         ]));
@@ -165,6 +166,7 @@ final class FiscalDocumentController extends Controller
             'items.expenseCategory',
             'items.classification',
             'items.taxes',
+            'items.ivaNatureReviewer',
             'taxes',
             'retentions.retentionRate',
         ]));

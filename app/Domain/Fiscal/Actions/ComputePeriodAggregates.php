@@ -32,6 +32,8 @@ use Throwable;
  */
 final readonly class ComputePeriodAggregates
 {
+    private const IVA_TAX_CODE = '2';
+
     /**
      * Códigos de porcentaje del IVA que el catálogo debe conocer. Si un
      * comprobante trae otro, se conserva su tarifa pero queda un aviso: una
@@ -139,7 +141,7 @@ final readonly class ComputePeriodAggregates
         $end = $period->endsAt();
 
         $documents = FiscalDocument::query()
-            ->with(['taxes', 'retentions', 'payments'])
+            ->with(['taxes', 'retentions', 'payments', 'items.taxes'])
             ->where('company_id', $company->id)
             ->whereBetween('issue_date', [$start->toDateString(), $end->toDateString()])
             ->get();
@@ -204,6 +206,7 @@ final readonly class ComputePeriodAggregates
                 if (! isset($buckets[$key])) {
                     $buckets[$key] = [
                         'direction' => $direction,
+                        'iva_nature' => '',
                         'document_type' => $document->document_type->value,
                         'payment_type' => $paymentType,
                         'tax_code' => $tax->tax_code,
@@ -238,6 +241,7 @@ final readonly class ComputePeriodAggregates
                 if (! isset($buckets[$key])) {
                     $buckets[$key] = [
                         'direction' => $direction,
+                        'iva_nature' => '',
                         'document_type' => $document->document_type->value,
                         'payment_type' => 'unspecified',
                         'tax_code' => $retention->retention_code,
@@ -253,6 +257,71 @@ final readonly class ComputePeriodAggregates
                 $buckets[$key]['base_cents'] += $retention->base_cents;
                 $buckets[$key]['retention_cents'] += $retention->amount_cents;
                 $buckets[$key]['documents'][$document->id] = true;
+            }
+
+            // F5-09c: agregados por naturaleza IVA confirmada, desde los
+            // impuestos de cada línea (no de la cabecera). Las filas de
+            // cabecera llevan `iva_nature = ''` y no se mezclan con estas.
+            foreach ($document->items as $item) {
+                if (! $item->hasConfirmedIvaNature()) {
+                    continue;
+                }
+
+                $nature = (string) $item->iva_nature;
+                $itemTaxes = $item->taxes
+                    ->filter(static fn ($itemTax): bool => (string) $itemTax->tax_code === self::IVA_TAX_CODE)
+                    ->values();
+
+                if ($itemTaxes->isEmpty()) {
+                    $itemTaxes = collect([(object) [
+                        'sri_percentage_code' => '',
+                        'rate' => '0',
+                        'base_cents' => (int) $item->subtotal_cents,
+                        'amount_cents' => 0,
+                    ]]);
+                }
+
+                foreach ($itemTaxes as $tax) {
+                    [$rate, $known] = $this->effectiveRate(
+                        (string) $tax->rate,
+                        (string) $tax->sri_percentage_code,
+                        $ratesByPercentageCode,
+                    );
+
+                    if (! $known) {
+                        $unknownCodes[(string) $tax->sri_percentage_code] = true;
+                    }
+
+                    $key = implode('|', [
+                        'nature',
+                        $direction,
+                        $document->document_type->value,
+                        $paymentType,
+                        (string) $tax->sri_percentage_code,
+                        $rate,
+                        $nature,
+                    ]);
+
+                    if (! isset($buckets[$key])) {
+                        $buckets[$key] = [
+                            'direction' => $direction,
+                            'iva_nature' => $nature,
+                            'document_type' => $document->document_type->value,
+                            'payment_type' => $paymentType,
+                            'tax_code' => self::IVA_TAX_CODE,
+                            'sri_percentage_code' => (string) $tax->sri_percentage_code,
+                            'rate' => $rate,
+                            'base_cents' => 0,
+                            'tax_cents' => 0,
+                            'retention_cents' => 0,
+                            'documents' => [],
+                        ];
+                    }
+
+                    $buckets[$key]['base_cents'] += (int) $tax->base_cents;
+                    $buckets[$key]['tax_cents'] += (int) $tax->amount_cents;
+                    $buckets[$key]['documents'][$document->id] = true;
+                }
             }
         }
 
@@ -273,6 +342,7 @@ final readonly class ComputePeriodAggregates
                 'company_id' => $company->id,
                 'fiscal_period_id' => $period->id,
                 'direction' => $bucket['direction'],
+                'iva_nature' => $bucket['iva_nature'],
                 'document_type' => $bucket['document_type'],
                 'payment_type' => $bucket['payment_type'],
                 'tax_code' => $bucket['tax_code'],

@@ -42,6 +42,48 @@ const kpis = computed(() => (draft.value === null ? null : form104Kpis(draft.val
 const aggregationFailed = computed(() => draft.value?.period.aggregation_status === 'failed');
 
 /**
+ * Aviso de naturaleza IVA incompleta o descuadrada contra la cabecera
+ * (F5-09c). Los casilleros dependientes no se presentan como cifras finales.
+ */
+const ivaNatureAlert = computed<{ color: 'warning' | 'error'; title: string; description: string } | null>(() => {
+    const nature = draft.value?.iva_nature;
+
+    if (!nature) {
+        return null;
+    }
+
+    if (nature.pending > 0) {
+        return {
+            color: 'warning',
+            title: 'Naturaleza IVA pendiente por confirmar',
+            description: `${nature.pending} de ${nature.items_total} líneas no tienen naturaleza IVA confirmada. Los casilleros 402/404/406/407/408/431/500/501/502/507/508/520/521/522/531/532 permanecen sin fuente o marcados como incompletos hasta revisarlas en cada comprobante; el código de tarifa no la determina.`,
+        };
+    }
+
+    if (nature.complete && nature.reconciliation.balanced === false) {
+        const sales = nature.reconciliation.sales;
+        const purchases = nature.reconciliation.purchases;
+        const differences: string[] = [];
+
+        if (sales) {
+            differences.push(`ventas: base ${formatCents(sales.diff_base_cents)}, IVA ${formatCents(sales.diff_tax_cents)}`);
+        }
+
+        if (purchases) {
+            differences.push(`compras: base ${formatCents(purchases.diff_base_cents)}, IVA ${formatCents(purchases.diff_tax_cents)}`);
+        }
+
+        return {
+            color: 'error',
+            title: 'La naturaleza IVA no concilia con los agregados de cabecera',
+            description: `Diferencia entre lo confirmado por línea y la cabecera de los comprobantes (${differences.join('; ')}). Revise las líneas o recalcule los agregados antes de usar los casilleros por naturaleza.`,
+        };
+    }
+
+    return null;
+});
+
+/**
  * Acciones secundarias del formulario.
  *
  * La barra solo deja a la vista lo que se usa a diario («Declaraciones» y
@@ -538,6 +580,15 @@ onMounted(async () => {
           icon="i-lucide-file-pen-line"
           title="Borrador, no una declaración"
           :description="draft.status.notice"
+        />
+
+        <UAlert
+          v-if="ivaNatureAlert"
+          :color="ivaNatureAlert.color"
+          variant="soft"
+          icon="i-lucide-scale"
+          :title="ivaNatureAlert.title"
+          :description="ivaNatureAlert.description"
         />
 
         <UAlert

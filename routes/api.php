@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\ExpenseCategoryController;
 use App\Http\Controllers\Api\V1\FiscalCatalogController;
 use App\Http\Controllers\Api\V1\FiscalDocumentController;
+use App\Http\Controllers\Api\V1\FiscalDocumentItemIvaNatureController;
 use App\Http\Controllers\Api\V1\FiscalFindingController;
 use App\Http\Controllers\Api\V1\FiscalSignoffController;
 use App\Http\Controllers\Api\V1\Form102Controller;
@@ -133,6 +134,14 @@ Route::middleware(['web', 'tenant.context', 'tenant.active', 'auth', '2fa.setup'
         )->name('api.v1.fiscal_documents.retentions.update');
         Route::get('fiscal_documents/{fiscal_document:public_id}/ride', [FiscalDocumentController::class, 'ride'])
             ->name('api.v1.fiscal_documents.ride');
+        Route::patch(
+            'fiscal_documents/{fiscal_document:public_id}/items/{line_number}/iva-nature',
+            [FiscalDocumentItemIvaNatureController::class, 'update'],
+        )->whereNumber('line_number')->name('api.v1.fiscal_documents.items.iva_nature.update');
+        Route::post(
+            'fiscal_documents/{fiscal_document:public_id}/items/iva-nature/bulk',
+            [FiscalDocumentItemIvaNatureController::class, 'bulk'],
+        )->name('api.v1.fiscal_documents.items.iva_nature.bulk');
 
         Route::get('companies/{company}/period-aggregates', [PeriodAggregateController::class, 'index'])
             ->name('api.v1.companies.period_aggregates.index');

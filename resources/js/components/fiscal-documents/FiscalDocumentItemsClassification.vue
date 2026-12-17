@@ -1,18 +1,34 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 
+import { ApiError, patchJson, postJson } from '@/lib/api';
+import { ivaNatureLabel, ivaNatureOptions, type IvaDirection } from '@/lib/ivaNature';
 import type { FiscalDocumentItemApi } from '@/stores/fiscalDocuments';
 
 /**
- * Líneas del comprobante con su clasificación (F3-05).
+ * Líneas del comprobante con su clasificación y naturaleza IVA (F3-05/F5-09c).
  *
  * Muestra, por ítem, el estado de clasificación, la categoría asignada y —si
- * existe— la confianza del clasificador. Así se ve en la bandeja lo que el
- * motor de clasificación decidió, sin pasar por la cola de revisión.
+ * existe— la confianza del clasificador. La naturaleza IVA es una captura
+ * humana explícita: nunca se infiere del código de porcentaje ni de la
+ * tarifa, y solo un rol con permiso de revisión puede confirmarla.
  */
-const props = defineProps<{
+const props = withDefaults(defineProps<{
     items: FiscalDocumentItemApi[];
     loading?: boolean;
+    documentId?: string;
+    /** Dirección comercial del comprobante ('sales' | 'purchases'). */
+    direction?: IvaDirection;
+    canReview?: boolean;
+}>(), {
+    loading: false,
+    documentId: '',
+    direction: 'purchases',
+    canReview: true,
+});
+
+const emit = defineEmits<{
+    updated: [];
 }>();
 
 type StatusMeta = {
@@ -79,6 +95,152 @@ const summary = computed(() => {
 });
 
 const hasItems = computed(() => props.items.length > 0);
+
+const natureOptions = computed(() => ivaNatureOptions(props.direction));
+
+const natureSummary = computed(() => {
+    let confirmed = 0;
+    let pending = 0;
+
+    for (const item of props.items) {
+        if (item.iva_nature.status === 'confirmed' && item.iva_nature.value) {
+            confirmed++;
+        } else {
+            pending++;
+        }
+    }
+
+    return { confirmed, pending };
+});
+
+function natureLabelOf(item: FiscalDocumentItemApi): string | null {
+    return ivaNatureLabel(props.direction, item.iva_nature.value);
+}
+
+const selected = ref<Record<number, string | undefined>>({});
+const notes = ref<Record<number, string>>({});
+const selectedLines = ref<number[]>([]);
+const savingLine = ref<number | null>(null);
+const savingBulk = ref(false);
+const bulkNature = ref<string | undefined>(undefined);
+const bulkNote = ref('');
+const actionError = ref<string | null>(null);
+
+watch(
+    () => props.items,
+    (items) => {
+        const nextSelected: Record<number, string | undefined> = {};
+        const nextNotes: Record<number, string> = {};
+
+        for (const item of items) {
+            nextSelected[item.line_number] = item.iva_nature.value ?? undefined;
+            nextNotes[item.line_number] = item.iva_nature.note ?? '';
+        }
+
+        selected.value = nextSelected;
+        notes.value = nextNotes;
+
+        const present = new Set(items.map((item) => item.line_number));
+        selectedLines.value = selectedLines.value.filter((line) => present.has(line));
+    },
+    { immediate: true },
+);
+
+function selectNature(lineNumber: number, value: string | number | undefined): void {
+    selected.value[lineNumber] = value === undefined || value === null || value === ''
+        ? undefined
+        : String(value);
+}
+
+function setNote(lineNumber: number, value: string | number | undefined): void {
+    notes.value[lineNumber] = value === undefined || value === null ? '' : String(value);
+}
+
+function toggleLine(lineNumber: number, checked: boolean): void {
+    if (checked) {
+        if (!selectedLines.value.includes(lineNumber)) {
+            selectedLines.value = [...selectedLines.value, lineNumber];
+        }
+
+        return;
+    }
+
+    selectedLines.value = selectedLines.value.filter((line) => line !== lineNumber);
+}
+
+function errorMessage(caught: unknown, fallback: string): string {
+    if (caught instanceof ApiError) {
+        const firstFieldError = Object.values(caught.errors).flat()[0];
+
+        return firstFieldError ?? caught.message;
+    }
+
+    return caught instanceof Error ? caught.message : fallback;
+}
+
+async function confirmLine(item: FiscalDocumentItemApi): Promise<void> {
+    const nature = selected.value[item.line_number];
+
+    if (!nature || !props.documentId) {
+        return;
+    }
+
+    savingLine.value = item.line_number;
+    actionError.value = null;
+
+    try {
+        const note = (notes.value[item.line_number] ?? '').trim();
+
+        await patchJson(`/api/v1/fiscal_documents/${props.documentId}/items/${item.line_number}/iva-nature`, {
+            iva_nature: nature,
+            note: note === '' ? null : note,
+        });
+        emit('updated');
+    } catch (caught: unknown) {
+        actionError.value = errorMessage(caught, 'No se pudo confirmar la naturaleza IVA.');
+    } finally {
+        savingLine.value = null;
+    }
+}
+
+async function confirmSelected(): Promise<void> {
+    const nature = bulkNature.value;
+
+    if (!nature || selectedLines.value.length === 0 || !props.documentId) {
+        return;
+    }
+
+    savingBulk.value = true;
+    actionError.value = null;
+
+    try {
+        const note = bulkNote.value.trim();
+        const response = await postJson<{
+            data: { updated: number; failed: Array<{ id: number; reason: string }> };
+        }>(`/api/v1/fiscal_documents/${props.documentId}/items/iva-nature/bulk`, {
+            items: selectedLines.value.map((lineNumber) => ({
+                line_number: lineNumber,
+                iva_nature: nature,
+            })),
+            ...(note === '' ? {} : { note }),
+        });
+
+        if (response.data.failed.length > 0) {
+            const missing = response.data.failed.map((failure) => failure.id).join(', ');
+
+            actionError.value = `Se confirmaron ${response.data.updated} líneas; no se encontraron las líneas ${missing}.`;
+        }
+
+        selectedLines.value = [];
+        bulkNature.value = undefined;
+        bulkNote.value = '';
+        emit('updated');
+    } catch (caught: unknown) {
+        actionError.value = errorMessage(caught, 'No se pudieron confirmar las líneas seleccionadas.');
+    } finally {
+        savingBulk.value = false;
+    }
+}
 </script>
 
 <template>
@@ -89,7 +251,7 @@ const hasItems = computed(() => props.items.length > 0);
           Líneas y clasificación
         </h3>
         <p class="mt-0.5 text-2xs text-muted">
-          Categoría de gasto asignada a cada línea del comprobante.
+          Categoría de gasto y naturaleza IVA confirmada por cada línea del comprobante.
         </p>
       </div>
       <div
@@ -105,6 +267,14 @@ const hasItems = computed(() => props.items.length > 0);
           class="gap-1 text-2xs"
         >
           {{ statusOf(key).label }}: {{ summary[key] ?? 0 }}
+        </UBadge>
+        <UBadge
+          :color="natureSummary.pending === 0 ? 'success' : 'warning'"
+          variant="subtle"
+          size="sm"
+          class="text-2xs"
+        >
+          Naturaleza IVA: {{ natureSummary.confirmed }} confirmadas · {{ natureSummary.pending }} pendientes
         </UBadge>
       </div>
     </header>
@@ -127,76 +297,213 @@ const hasItems = computed(() => props.items.length > 0);
       Este comprobante no trae líneas de detalle.
     </p>
 
-    <ul
-      v-else
-      class="divide-y divide-default"
-    >
-      <li
-        v-for="item in items"
-        :key="item.line_number"
-        class="px-3 py-2.5"
+    <template v-else>
+      <UAlert
+        v-if="actionError"
+        color="error"
+        variant="soft"
+        icon="i-lucide-alert-circle"
+        :description="actionError"
+        class="m-3"
+      />
+
+      <div
+        v-if="canReview && selectedLines.length > 0"
+        class="flex flex-wrap items-center gap-2 border-b border-default bg-elevated/50 p-3"
       >
-        <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0">
-            <p class="text-xs font-medium text-highlighted">
-              <span class="mr-1.5 font-mono text-2xs text-dimmed">{{ item.line_number }}</span>
-              {{ item.description }}
-            </p>
-            <p class="mt-0.5 font-mono text-2xs text-dimmed">
-              {{ item.quantity }} × {{ money(Number(item.unit_price)) }}
-              <span v-if="item.main_code"> · {{ item.main_code }}</span>
-            </p>
-            <p
-              v-for="(tax, index) in item.taxes"
-              :key="`${tax.tax_code}-${tax.sri_percentage_code}-${index}`"
-              class="mt-0.5 font-mono text-2xs text-dimmed"
-            >
-              Impuesto {{ tax.tax_code }}/{{ tax.sri_percentage_code }} ({{ tax.rate }} %):
-              base {{ money(tax.base_cents) }}, valor {{ money(tax.amount_cents) }}
-            </p>
+        <span class="text-2xs font-medium text-highlighted">
+          {{ selectedLines.length }} {{ selectedLines.length === 1 ? 'línea seleccionada' : 'líneas seleccionadas' }}
+        </span>
+        <USelect
+          :model-value="bulkNature ?? ''"
+          :items="natureOptions"
+          placeholder="Naturaleza IVA…"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          class="w-56"
+          :disabled="savingBulk"
+          @update:model-value="(value: string) => (bulkNature = value === '' ? undefined : value)"
+        />
+        <UInput
+          :model-value="bulkNote"
+          placeholder="Nota de respaldo (opcional)"
+          maxlength="500"
+          size="sm"
+          class="w-56"
+          :disabled="savingBulk"
+          @update:model-value="(value: string | number | undefined) => (bulkNote = value === undefined || value === null ? '' : String(value))"
+        />
+        <UButton
+          color="primary"
+          variant="solid"
+          size="sm"
+          label="Confirmar seleccionadas"
+          icon="i-lucide-check"
+          :loading="savingBulk"
+          :disabled="!bulkNature || savingBulk"
+          @click="confirmSelected"
+        />
+        <UButton
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          label="Limpiar"
+          :disabled="savingBulk"
+          @click="selectedLines = []"
+        />
+      </div>
+
+      <ul class="divide-y divide-default">
+        <li
+          v-for="item in items"
+          :key="item.line_number"
+          class="px-3 py-2.5"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <UCheckbox
+              v-if="canReview && documentId"
+              :model-value="selectedLines.includes(item.line_number)"
+              :aria-label="`Seleccionar línea ${item.line_number}`"
+              class="mt-0.5"
+              @update:model-value="(checked: boolean | 'indeterminate') => toggleLine(item.line_number, checked === true)"
+            />
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-medium text-highlighted">
+                <span class="mr-1.5 font-mono text-2xs text-dimmed">{{ item.line_number }}</span>
+                {{ item.description }}
+              </p>
+              <p class="mt-0.5 font-mono text-2xs text-dimmed">
+                {{ item.quantity }} × {{ money(Number(item.unit_price)) }}
+                <span v-if="item.main_code"> · {{ item.main_code }}</span>
+              </p>
+              <p
+                v-for="(tax, index) in item.taxes"
+                :key="`${tax.tax_code}-${tax.sri_percentage_code}-${index}`"
+                class="mt-0.5 font-mono text-2xs text-dimmed"
+              >
+                Impuesto {{ tax.tax_code }}/{{ tax.sri_percentage_code }} ({{ tax.rate }} %):
+                base {{ money(tax.base_cents) }}, valor {{ money(tax.amount_cents) }}
+              </p>
+            </div>
+            <span class="shrink-0 font-mono text-xs tabular-nums text-highlighted">
+              {{ money(Number(item.total_cents)) }}
+            </span>
           </div>
-          <span class="shrink-0 font-mono text-xs tabular-nums text-highlighted">
-            {{ money(Number(item.total_cents)) }}
-          </span>
-        </div>
 
-        <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-          <UBadge
-            :color="statusOf(item.classification.status).color"
-            variant="subtle"
-            size="sm"
-            class="text-2xs"
-            :title="statusOf(item.classification.status).hint"
-          >
-            {{ statusOf(item.classification.status).label }}
-          </UBadge>
+          <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <UBadge
+              :color="statusOf(item.classification.status).color"
+              variant="subtle"
+              size="sm"
+              class="text-2xs"
+              :title="statusOf(item.classification.status).hint"
+            >
+              {{ statusOf(item.classification.status).label }}
+            </UBadge>
 
-          <span
-            v-if="item.classification.expense_category"
-            class="rounded-md border border-default bg-elevated px-1.5 py-0.5 text-2xs text-highlighted"
-          >
-            {{ item.classification.expense_category.name }}
-          </span>
+            <span
+              v-if="item.classification.expense_category"
+              class="rounded-md border border-default bg-elevated px-1.5 py-0.5 text-2xs text-highlighted"
+            >
+              {{ item.classification.expense_category.name }}
+            </span>
 
-          <span
-            v-if="item.classification.method"
-            class="text-2xs text-muted"
-          >
-            {{ METHOD_LABELS[item.classification.method] ?? item.classification.method }}
-            <template v-if="confidence(item.classification.confidence)">
-              · {{ confidence(item.classification.confidence) }}
-            </template>
-          </span>
+            <span
+              v-if="item.classification.method"
+              class="text-2xs text-muted"
+            >
+              {{ METHOD_LABELS[item.classification.method] ?? item.classification.method }}
+              <template v-if="confidence(item.classification.confidence)">
+                · {{ confidence(item.classification.confidence) }}
+              </template>
+            </span>
 
-          <RouterLink
-            v-if="item.classification.status === 'review' || item.classification.status === 'pending'"
-            :to="{ name: 'classifications' }"
-            class="ml-auto text-2xs font-medium text-primary underline-offset-4 hover:underline"
-          >
-            Revisar
-          </RouterLink>
-        </div>
-      </li>
-    </ul>
+            <RouterLink
+              v-if="item.classification.status === 'review' || item.classification.status === 'pending'"
+              :to="{ name: 'classifications' }"
+              class="ml-auto text-2xs font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Revisar
+            </RouterLink>
+          </div>
+
+          <div class="mt-2 rounded-md border border-default bg-elevated/40 p-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-2xs font-medium uppercase tracking-wider text-dimmed">
+                Naturaleza IVA
+              </span>
+              <UBadge
+                v-if="item.iva_nature.status === 'confirmed'"
+                color="success"
+                variant="subtle"
+                size="sm"
+                class="text-2xs"
+              >
+                Naturaleza IVA confirmada
+              </UBadge>
+              <UBadge
+                v-else
+                color="warning"
+                variant="subtle"
+                size="sm"
+                class="text-2xs"
+              >
+                Naturaleza IVA pendiente
+              </UBadge>
+            </div>
+
+            <p
+              v-if="item.iva_nature.status === 'confirmed'"
+              class="mt-1 text-2xs text-muted"
+            >
+              {{ natureLabelOf(item) }}
+              <template v-if="item.iva_nature.reviewed_by">
+                · Revisado por {{ item.iva_nature.reviewed_by.name }}
+              </template>
+              <template v-if="item.iva_nature.note">
+                · {{ item.iva_nature.note }}
+              </template>
+            </p>
+
+            <div
+              v-if="canReview"
+              class="mt-1.5 flex flex-wrap items-center gap-1.5"
+            >
+              <USelect
+                :model-value="selected[item.line_number] ?? ''"
+                :items="natureOptions"
+                placeholder="Seleccionar naturaleza IVA"
+                color="neutral"
+                variant="outline"
+                size="xs"
+                class="w-full sm:w-64"
+                :disabled="savingLine === item.line_number || savingBulk"
+                @update:model-value="(value: string) => selectNature(item.line_number, value)"
+              />
+              <UInput
+                :model-value="notes[item.line_number] ?? ''"
+                placeholder="Nota de respaldo (opcional)"
+                maxlength="500"
+                size="xs"
+                class="w-full sm:w-56"
+                :disabled="savingLine === item.line_number || savingBulk"
+                @update:model-value="(value: string | number | undefined) => setNote(item.line_number, value)"
+              />
+              <UButton
+                color="primary"
+                variant="soft"
+                size="xs"
+                label="Confirmar"
+                icon="i-lucide-check"
+                :loading="savingLine === item.line_number"
+                :disabled="!selected[item.line_number] || savingLine !== null || savingBulk"
+                @click="confirmLine(item)"
+              />
+            </div>
+          </div>
+        </li>
+      </ul>
+    </template>
   </section>
 </template>

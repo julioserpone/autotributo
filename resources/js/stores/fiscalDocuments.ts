@@ -44,8 +44,18 @@ export interface FiscalDocumentItemClassification {
     prompt_version: string | null;
 }
 
+/** Naturaleza IVA confirmada por una persona para una línea (F5-09c). */
+export interface FiscalDocumentItemIvaNatureApi {
+    value: string | null;
+    status: string;
+    note: string | null;
+    reviewed_by: { id: number; name: string } | null;
+    reviewed_at: string | null;
+}
+
 /** Línea de detalle del comprobante con su clasificación. */
 export interface FiscalDocumentItemApi {
+    id: number;
     line_number: number;
     description: string;
     main_code: string | null;
@@ -56,6 +66,7 @@ export interface FiscalDocumentItemApi {
     subtotal_cents: number;
     total_cents: number;
     taxes: FiscalDocumentItemTaxApi[];
+    iva_nature: FiscalDocumentItemIvaNatureApi;
     classification: FiscalDocumentItemClassification;
 }
 

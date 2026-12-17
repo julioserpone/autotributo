@@ -10,12 +10,21 @@ import CompanyRequiredEmptyState from '@/components/companies/CompanyRequiredEmp
 import FiscalDocumentItemsClassification from '@/components/fiscal-documents/FiscalDocumentItemsClassification.vue';
 import FiscalDocumentRetentions from '@/components/fiscal-documents/FiscalDocumentRetentions.vue';
 import FiscalDocumentTable from '@/components/fiscal-documents/FiscalDocumentTable.vue';
+import { tradeDirection } from '@/lib/ivaNature';
+import { useAuthStore } from '@/stores/auth';
 import { useCompanyStore } from '@/stores/company';
 import { useFiscalDocumentStore, documentTypeLabels } from '@/stores/fiscalDocuments';
 
+const authStore = useAuthStore();
 const companyStore = useCompanyStore();
 const fiscal_documentStore = useFiscalDocumentStore();
 const route = useRoute();
+
+const canReviewIvaNature = computed(() => {
+    const role = authStore.user?.memberships?.[0]?.role ?? '';
+
+    return role === 'owner' || role === 'accountant';
+});
 
 // Filtros de fecha como selector de calendario (UInputDate) sincronizados con
 // los strings `YYYY-MM-DD` que espera el store y el endpoint.
@@ -133,6 +142,11 @@ const money = (cents: number): string =>
 
 const detailItems = computed(() => fiscal_documentStore.detail?.items ?? []);
 const detailItemsLoading = computed(() => fiscal_documentStore.detailLoading);
+const detailIvaDirection = computed(() => {
+    const detail = fiscal_documentStore.detail;
+
+    return detail === null ? 'purchases' : tradeDirection(detail.document_type, detail.direction);
+});
 
 async function refreshDetail(): Promise<void> {
     if (detailFiscalDocument.value !== null) {
@@ -569,6 +583,10 @@ onMounted(() => {
                 v-if="detailFiscalDocument.document_type !== '07'"
                 :items="detailItems"
                 :loading="detailItemsLoading"
+                :document-id="detailFiscalDocument.id"
+                :direction="detailIvaDirection"
+                :can-review="canReviewIvaNature"
+                @updated="refreshDetail"
               />
 
               <FiscalDocumentRetentions
