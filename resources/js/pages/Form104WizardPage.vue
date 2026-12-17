@@ -316,11 +316,21 @@ const monthValue = computed<string>({
     },
 });
 
-const kindItems = [
-    { label: 'Mensual', value: 'monthly' },
-    { label: 'Semestral', value: 'semestral' },
-    { label: 'Anual', value: 'annual' },
-];
+const kindItems = computed(() => {
+    const items: { label: string; value: string }[] = [
+        { label: 'Mensual', value: 'monthly' },
+        { label: 'Semestral', value: 'semestral' },
+    ];
+
+    // Una declaración histórica puede conservar una periodicidad que ya no
+    // corresponde al parámetro actual del contribuyente; en consulta debe
+    // seguir mostrándose.
+    if (!items.some((item) => item.value === (store.periodKind as string))) {
+        items.push({ label: periodKindLabel(store.periodKind), value: store.periodKind });
+    }
+
+    return items;
+});
 
 const yearItems = computed(() => Array.from({ length: 8 }, (_, index) => {
     const year = currentYear - index;
@@ -433,6 +443,15 @@ async function load(): Promise<void> {
     }
 
     readOnly.value = false;
+
+    // La periodicidad del contribuyente es el valor por defecto del asistente
+    // (se configura en el perfil tributario y puede ser mensual o semestral).
+    const companyKind = companyStore.activeCompany?.iva_periodicity ?? 'monthly';
+
+    if (store.periodKind !== companyKind) {
+        store.setPeriod(store.year, startMonthForKind(companyKind, store.month), companyKind);
+    }
+
     await refresh();
 }
 
@@ -835,7 +854,7 @@ watch(
               Período fiscal
             </h2>
             <p class="mt-0.5 text-xs text-muted">
-              El IVA se declara de forma mensual, semestral o anual según el tipo de contribuyente.
+              La periodicidad del IVA se configura en el perfil del contribuyente (mensual o semestral).
               El rango de los comprobantes se deriva de esta selección.
             </p>
           </div>
@@ -848,7 +867,7 @@ watch(
               <USelect
                 v-model="periodKindValue"
                 :items="kindItems"
-                :disabled="readOnly"
+                :disabled="readOnly || kindItems.length <= 1"
                 color="neutral"
                 variant="outline"
                 size="md"

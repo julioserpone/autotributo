@@ -96,6 +96,25 @@ afterEach(function (): void {
     app(TenantContext::class)->end();
 });
 
+it('usa la periodicidad de IVA del contribuyente cuando la petición no la indica', function (): void {
+    $this->company->forceFill(['iva_periodicity' => 'semestral'])->save();
+
+    $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104?year=2026&month=11')
+        ->assertOk()
+        ->assertJsonPath('data.period.period_kind', 'semestral')
+        ->assertJsonPath('data.period.month', 7)
+        ->assertJsonPath('data.period.from', '2026-07-01')
+        ->assertJsonPath('data.period.to', '2026-12-31');
+
+    // Un período histórico explícito sigue aceptándose.
+    $this->actingAs($this->owner)
+        ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104?year=2026&month=11&period_kind=monthly')
+        ->assertOk()
+        ->assertJsonPath('data.period.period_kind', 'monthly')
+        ->assertJsonPath('data.period.month', 11);
+});
+
 it('devuelve los campos del formulario oficial del 104 en su orden', function (): void {
     $response = $this->actingAs($this->owner)
         ->getJson('/api/v1/companies/'.$this->company->public_id.'/form-104?year=2026&month=9');

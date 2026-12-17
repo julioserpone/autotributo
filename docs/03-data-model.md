@@ -93,6 +93,8 @@ form_lines, expense_categories, personal_expense_caps, ghost_companies
 | regime | varchar(32) | `general`, `rimpe_emprendedor`, `rimpe_negocio_popular`, `persona_natural`, `sociedad` |
 | is_accounting_required | boolean | Obligado a llevar contabilidad |
 | is_withholding_agent | boolean | Agente de retención |
+| is_exporter | boolean | Exportador habitual (lo marca el contador; habilita el bloque de exportación/ISD del 104) |
+| iva_periodicity | varchar(16) | `monthly` (defecto) o `semestral`; periodicidad del Formulario 104 del contribuyente |
 | withholding_resolution | varchar(64) null | N.º de resolución |
 | economic_activity_code | varchar(10) null | Código SRI/CIIU |
 | address / email / phone | | |

@@ -28,6 +28,8 @@ final class CompanyFactory extends Factory
             'regime' => 'general',
             'is_accounting_required' => true,
             'is_withholding_agent' => false,
+            'is_exporter' => false,
+            'iva_periodicity' => 'monthly',
             'fiscal_year_start_month' => 1,
             'status' => Company::STATUS_ACTIVE,
             'settings' => [],

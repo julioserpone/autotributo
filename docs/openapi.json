@@ -12466,14 +12466,24 @@
                                                             "type": "integer"
                                                         },
                                                         "month": {
-                                                            "type": "integer"
+                                                            "type": [
+                                                                "integer",
+                                                                "string"
+                                                            ]
                                                         },
                                                         "period_kind": {
-                                                            "type": "string",
-                                                            "enum": [
-                                                                "monthly",
-                                                                "semestral",
-                                                                "annual"
+                                                            "anyOf": [
+                                                                {
+                                                                    "type": "string"
+                                                                },
+                                                                {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "monthly",
+                                                                        "semestral",
+                                                                        "annual"
+                                                                    ]
+                                                                }
                                                             ]
                                                         },
                                                         "aggregation_status": {
@@ -14641,6 +14651,12 @@
                             "null"
                         ],
                         "format": "date-time"
+                    },
+                    "is_exporter": {
+                        "type": "boolean"
+                    },
+                    "iva_periodicity": {
+                        "$ref": "#/components/schemas/IvaPeriodicity"
                     }
                 },
                 "required": [
@@ -14664,7 +14680,9 @@
                     "created_by",
                     "created_at",
                     "updated_at",
-                    "deleted_at"
+                    "deleted_at",
+                    "is_exporter",
+                    "iva_periodicity"
                 ],
                 "title": "Company"
             },
@@ -14711,6 +14729,23 @@
                     },
                     "is_withholding_agent": {
                         "type": "boolean"
+                    },
+                    "is_exporter": {
+                        "type": "boolean"
+                    },
+                    "iva_periodicity": {
+                        "type": "string",
+                        "enum": [
+                            "monthly",
+                            "semestral"
+                        ]
+                    },
+                    "iva_periodicity_label": {
+                        "type": "string",
+                        "enum": [
+                            "Mensual",
+                            "Semestral"
+                        ]
                     },
                     "withholding_resolution": {
                         "type": [
@@ -14777,6 +14812,9 @@
                     "regime_label",
                     "is_accounting_required",
                     "is_withholding_agent",
+                    "is_exporter",
+                    "iva_periodicity",
+                    "iva_periodicity_label",
                     "withholding_resolution",
                     "economic_activity_code",
                     "address",
@@ -15530,6 +15568,15 @@
                     "role"
                 ],
                 "title": "InviteUserRequest"
+            },
+            "IvaPeriodicity": {
+                "type": "string",
+                "description": "Periodicidad con la que el contribuyente declara el IVA (Formulario 104). El SRI asigna mensual o semestral seg\u00fan las obligaciones del contribuyente. El dato lo conoce el contador y se configura en el perfil tributario; no se deduce de los comprobantes.\n",
+                "enum": [
+                    "monthly",
+                    "semestral"
+                ],
+                "title": "IvaPeriodicity"
             },
             "LoginRequest": {
                 "type": "object",
@@ -16863,6 +16910,12 @@
                     "is_withholding_agent": {
                         "type": "boolean"
                     },
+                    "is_exporter": {
+                        "type": "boolean"
+                    },
+                    "iva_periodicity": {
+                        "$ref": "#/components/schemas/IvaPeriodicity"
+                    },
                     "withholding_resolution": {
                         "type": [
                             "string",
@@ -17279,6 +17332,12 @@
                     },
                     "is_withholding_agent": {
                         "type": "boolean"
+                    },
+                    "is_exporter": {
+                        "type": "boolean"
+                    },
+                    "iva_periodicity": {
+                        "$ref": "#/components/schemas/IvaPeriodicity"
                     },
                     "withholding_resolution": {
                         "type": [

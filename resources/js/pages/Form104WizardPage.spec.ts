@@ -10,7 +10,7 @@ const flags = {
   loaded: true,
   loading: false,
   hasCompany: false,
-  activeCompany: null as { id: string; legal_name: string } | null,
+  activeCompany: null as { id: string; legal_name: string; iva_periodicity?: 'monthly' | 'semestral' } | null,
 };
 
 const companyStoreMock = {
@@ -416,6 +416,34 @@ describe("Form104WizardPage", () => {
       ?? triggers[1]?.attributes("data-disabled")
       ?? triggers[1]?.attributes("aria-disabled");
     expect(disabled).toBeDefined();
+  });
+
+  it("toma la periodicidad de IVA del contribuyente como período por defecto", async () => {
+    flags.hasCompany = true;
+    flags.activeCompany = {
+      id: "company-1",
+      legal_name: "ACME C.A.",
+      iva_periodicity: "semestral",
+    };
+
+    const store = useForm104Store();
+    store.setPeriod(2026, 9);
+    store.draft = draft() as never;
+
+    const fetchDraft = vi.spyOn(store, "fetchDraft").mockResolvedValue(undefined);
+    vi.spyOn(store, "fetchDeclaration").mockResolvedValue(undefined);
+
+    const router = buildRouter();
+    await router.push("/declarations/104/nueva");
+    await router.isReady();
+
+    const wrapper = mountPage(router, pinia);
+    await flushPromises();
+
+    expect(store.periodKind).toBe("semestral");
+    expect(store.month).toBe(7);
+    expect(fetchDraft).toHaveBeenCalledWith("company-1");
+    expect(wrapper.text()).toContain("Período fiscal");
   });
 
   it("recorre período, cuestionario, formulario y resumen", async () => {
