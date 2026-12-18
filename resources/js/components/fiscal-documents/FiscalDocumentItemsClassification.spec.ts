@@ -192,6 +192,24 @@ describe('FiscalDocumentItemsClassification', () => {
         expect(wrapper.find('button[role="combobox"]').exists()).toBe(false);
     });
 
+    it('monta las opciones en una capa superior al drawer del detalle', async () => {
+        const wrapper = await mountComponent([item()], false, {
+            documentId: '01J00000000000000000000000',
+            direction: 'sales',
+        });
+
+        await wrapper.find('button[role="combobox"]').trigger('click');
+        await flushPromises();
+
+        const option = Array.from(document.body.querySelectorAll('[role="option"]'))
+            .find((element) => element.textContent?.includes('Gravado general') && !element.textContent?.includes('Activo'));
+
+        expect(option).toBeDefined();
+        // El `USlideover` del detalle usa `z-30`; el popover de `USelect` se
+        // teleporta a `body` y debe quedar por encima para que se pueda elegir.
+        expect(option?.closest('.z-50')).not.toBeNull();
+    });
+
     it('confirma la naturaleza IVA de una línea y emite updated', async () => {
         const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: {} }), { status: 200 }));
         vi.stubGlobal('fetch', fetchMock);

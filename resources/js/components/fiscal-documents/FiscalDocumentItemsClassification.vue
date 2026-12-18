@@ -323,6 +323,7 @@ async function confirmSelected(): Promise<void> {
           size="sm"
           class="w-56"
           :disabled="savingBulk"
+          :ui="{ content: 'z-50' }"
           @update:model-value="(value: string) => (bulkNature = value === '' ? undefined : value)"
         />
         <UInput
@@ -479,6 +480,7 @@ async function confirmSelected(): Promise<void> {
                 size="xs"
                 class="w-full sm:w-64"
                 :disabled="savingLine === item.line_number || savingBulk"
+                :ui="{ content: 'z-50' }"
                 @update:model-value="(value: string) => selectNature(item.line_number, value)"
               />
               <UInput
