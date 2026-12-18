@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\V1\Form103Controller;
 use App\Http\Controllers\Api\V1\Form104Controller;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\InvitationController;
+use App\Http\Controllers\Api\V1\IvaNatureRuleController;
 use App\Http\Controllers\Api\V1\ManualFiscalDocumentController;
 use App\Http\Controllers\Api\V1\PasswordResetController;
 use App\Http\Controllers\Api\V1\PeriodAggregateController;
@@ -138,10 +139,27 @@ Route::middleware(['web', 'tenant.context', 'tenant.active', 'auth', '2fa.setup'
             'fiscal_documents/{fiscal_document:public_id}/items/{line_number}/iva-nature',
             [FiscalDocumentItemIvaNatureController::class, 'update'],
         )->whereNumber('line_number')->name('api.v1.fiscal_documents.items.iva_nature.update');
+        Route::delete(
+            'fiscal_documents/{fiscal_document:public_id}/items/{line_number}/iva-nature',
+            [FiscalDocumentItemIvaNatureController::class, 'destroy'],
+        )->name('api.v1.fiscal_documents.items.iva_nature.destroy');
+
         Route::post(
             'fiscal_documents/{fiscal_document:public_id}/items/iva-nature/bulk',
             [FiscalDocumentItemIvaNatureController::class, 'bulk'],
         )->name('api.v1.fiscal_documents.items.iva_nature.bulk');
+
+        // Reglas explícitas de naturaleza IVA definidas por el contador
+        // (F5-09c): consulta con `fiscal_documents.view`; gestión con
+        // `rules.manage`; aplicar solo afecta líneas pendientes abiertas.
+        Route::get('iva-nature-rules', [IvaNatureRuleController::class, 'index'])
+            ->name('api.v1.iva-nature-rules.index');
+        Route::post('iva-nature-rules', [IvaNatureRuleController::class, 'store'])
+            ->name('api.v1.iva-nature-rules.store');
+        Route::post('iva-nature-rules/{iva_nature_rule}/apply', [IvaNatureRuleController::class, 'apply'])
+            ->name('api.v1.iva-nature-rules.apply');
+        Route::delete('iva-nature-rules/{iva_nature_rule}', [IvaNatureRuleController::class, 'destroy'])
+            ->name('api.v1.iva-nature-rules.destroy');
 
         Route::get('companies/{company}/period-aggregates', [PeriodAggregateController::class, 'index'])
             ->name('api.v1.companies.period_aggregates.index');

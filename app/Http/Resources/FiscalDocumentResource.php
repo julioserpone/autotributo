@@ -53,6 +53,7 @@ final class FiscalDocumentResource extends JsonResource
                 ? route('api.v1.fiscal_documents.ride', ['fiscal_document' => $fiscal_document->public_id])
                 : null,
             'totals_mismatch' => $fiscal_document->totals_mismatch,
+            'iva_nature' => $this->ivaNatureSummary($fiscal_document),
             'items' => $fiscal_document->relationLoaded('items')
                 ? FiscalDocumentItemResource::collection($fiscal_document->items)
                 : [],
@@ -61,6 +62,48 @@ final class FiscalDocumentResource extends JsonResource
                 : [],
             'created_at' => $fiscal_document->created_at?->toIso8601String(),
             'updated_at' => $fiscal_document->updated_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * Resumen de avance de la naturaleza IVA por línea, para que la bandeja
+     * señale qué comprobantes siguen pendientes de clasificación.
+     *
+     * @return array{status: string, items_total: int, confirmed: int, pending: int}
+     */
+    private function ivaNatureSummary(FiscalDocument $fiscal_document): array
+    {
+        $attributes = $fiscal_document->getAttributes();
+
+        if (array_key_exists('iva_nature_items_count', $attributes)) {
+            $total = (int) $attributes['iva_nature_items_count'];
+            $confirmed = (int) ($attributes['iva_nature_confirmed_count'] ?? 0);
+        } elseif ($fiscal_document->relationLoaded('items')) {
+            $items = $fiscal_document->items;
+            $total = $items->count();
+            $confirmed = $items->filter(
+                static fn ($item): bool => $item->hasConfirmedIvaNature(),
+            )->count();
+        } else {
+            $total = $fiscal_document->items()->count();
+            $confirmed = $fiscal_document->items()->where('iva_nature_status', 'confirmed')
+                ->whereNotNull('iva_nature')
+                ->count();
+        }
+
+        $pending = max(0, $total - $confirmed);
+        $status = match (true) {
+            $total === 0 => 'not_applicable',
+            $pending === 0 => 'complete',
+            $confirmed === 0 => 'pending',
+            default => 'partial',
+        };
+
+        return [
+            'status' => $status,
+            'items_total' => $total,
+            'confirmed' => $confirmed,
+            'pending' => $pending,
         ];
     }
 }

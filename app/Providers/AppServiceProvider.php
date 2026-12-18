@@ -29,7 +29,9 @@ use App\Domain\Fiscal\Policies\FiscalSignoffPolicy;
 use App\Domain\Fiscal\Policies\RetentionRateTablePolicy;
 use App\Domain\Fiscal\Policies\TaxDeclarationPolicy;
 use App\Domain\FiscalDocuments\Models\FiscalDocument;
+use App\Domain\FiscalDocuments\Models\IvaNatureRule;
 use App\Domain\FiscalDocuments\Policies\FiscalDocumentPolicy;
+use App\Domain\FiscalDocuments\Policies\IvaNatureRulePolicy;
 use App\Domain\Sri\Models\SriSyncRun;
 use App\Domain\Sri\Policies\SriSyncRunPolicy;
 use App\Domain\Tenancy\Exceptions\InvalidTenancyMode;
@@ -69,6 +71,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(AuditLog::class, AuditLogPolicy::class);
         Gate::policy(SriSyncRun::class, SriSyncRunPolicy::class);
         Gate::policy(FiscalDocument::class, FiscalDocumentPolicy::class);
+        Gate::policy(IvaNatureRule::class, IvaNatureRulePolicy::class);
         Gate::policy(FiscalFinding::class, FiscalFindingPolicy::class);
         Gate::policy(FiscalSignoffReview::class, FiscalSignoffPolicy::class);
         Gate::policy(TaxDeclaration::class, TaxDeclarationPolicy::class);

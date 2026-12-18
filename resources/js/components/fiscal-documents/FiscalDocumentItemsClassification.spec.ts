@@ -21,7 +21,9 @@ function item(overrides: Partial<FiscalDocumentItemApi> = {}): FiscalDocumentIte
         iva_nature: {
             value: null,
             status: 'pending',
+            source: null,
             note: null,
+            rule: null,
             reviewed_by: null,
             reviewed_at: null,
         },
@@ -163,7 +165,9 @@ describe('FiscalDocumentItemsClassification', () => {
                     iva_nature: {
                         value: 'general_with_credit',
                         status: 'confirmed',
+                        source: 'manual',
                         note: 'Factura con sustento revisado.',
+                        rule: null,
                         reviewed_by: { id: 4, name: 'Contadora General' },
                         reviewed_at: '2026-09-11T10:00:00-05:00',
                     },
@@ -178,6 +182,121 @@ describe('FiscalDocumentItemsClassification', () => {
         expect(wrapper.text()).toContain('Revisado por Contadora General');
         expect(wrapper.text()).toContain('Factura con sustento revisado.');
         expect(wrapper.text()).not.toContain('Naturaleza IVA pendiente');
+    });
+
+    it('muestra la procedencia de una naturaleza IVA aplicada por una regla', async () => {
+        const wrapper = await mountComponent(
+            [
+                item({
+                    iva_nature: {
+                        value: 'general_with_credit',
+                        status: 'confirmed',
+                        source: 'rule',
+                        note: null,
+                        rule: { id: 7, match_type: 'main_code', pattern: 'SRV-001' },
+                        reviewed_by: { id: 2, name: 'Contadora' },
+                        reviewed_at: '2026-09-11T10:00:00-05:00',
+                    },
+                }),
+            ],
+            false,
+            { documentId: 'doc-1', direction: 'purchases', canReview: false },
+        );
+
+        expect(wrapper.text()).toContain('Aplicada por regla');
+        expect(wrapper.text()).toContain('Regla #7');
+        expect(wrapper.text()).toContain('código: SRV-001');
+        expect(wrapper.text()).not.toContain('Captura manual');
+    });
+
+    it('permite crear una regla explícita al confirmar una línea', async () => {
+        const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+            data: {},
+            meta: {
+                rule_created: true,
+                rule_applied: 3,
+                iva_nature_rule: { match_type: 'main_code', pattern: 'SRV-001' },
+            },
+        }), { status: 200 }));
+        vi.stubGlobal('fetch', fetchMock);
+
+        const wrapper = await mountComponent([item()], false, {
+            documentId: 'doc-1',
+            direction: 'sales',
+            canManageRules: true,
+        });
+
+        await wrapper.find('button[role="combobox"]').trigger('click');
+        await flushPromises();
+
+        const option = Array.from(document.body.querySelectorAll('[role="option"]'))
+            .find((element) => element.textContent?.includes('Gravado general') && !element.textContent?.includes('Activo'));
+        expect(option).toBeDefined();
+        (option as HTMLElement).dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+        (option as HTMLElement).dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+        await flushPromises();
+
+        const createRuleCheckbox = wrapper.findAll('[role="checkbox"]')
+            .find((element) => element.element.closest('[data-slot="root"]')?.textContent?.includes('Crear regla') === true);
+        expect(createRuleCheckbox).toBeDefined();
+        await createRuleCheckbox?.trigger('click');
+        await flushPromises();
+
+        const confirmButton = wrapper.findAll('button').find((button) => button.text().includes('Confirmar'));
+        expect(confirmButton).toBeDefined();
+        await confirmButton?.trigger('click');
+        await flushPromises();
+
+        const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as Record<string, unknown>;
+        expect(body.create_rule).toBe(true);
+        expect(wrapper.text()).toContain('Regla creada');
+        expect(wrapper.text()).toContain('3 líneas pendientes actualizadas');
+        expect(wrapper.emitted('updated')).toHaveLength(1);
+    });
+
+    it('oculta la opción de crear regla sin permiso de administración', async () => {
+        const wrapper = await mountComponent([item()], false, {
+            documentId: 'doc-1',
+            direction: 'sales',
+            canManageRules: false,
+        });
+
+        expect(wrapper.text()).not.toContain('Crear regla');
+    });
+
+    it('revierte una naturaleza IVA confirmada a pendiente', async () => {
+        const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: {} }), { status: 200 }));
+        vi.stubGlobal('fetch', fetchMock);
+
+        const wrapper = await mountComponent(
+            [
+                item({
+                    iva_nature: {
+                        value: 'general',
+                        status: 'confirmed',
+                        source: 'manual',
+                        note: null,
+                        rule: null,
+                        reviewed_by: { id: 1, name: 'Contadora' },
+                        reviewed_at: '2026-09-11T10:00:00-05:00',
+                    },
+                }),
+            ],
+            false,
+            { documentId: 'doc-1', direction: 'sales' },
+        );
+
+        const revertButton = wrapper.findAll('button').find((button) => button.text().includes('Revertir a pendiente'));
+        expect(revertButton).toBeDefined();
+        await revertButton?.trigger('click');
+        await flushPromises();
+
+        expect(fetchMock).toHaveBeenCalledWith(
+            '/api/v1/fiscal_documents/doc-1/items/1/iva-nature',
+            expect.objectContaining({ method: 'DELETE' }),
+        );
+        expect(wrapper.text()).toContain('revertida a pendiente');
+        expect(wrapper.emitted('updated')).toHaveLength(1);
     });
 
     it('oculta los controles de captura sin permiso de revisión', async () => {

@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Companies\Models\Company;
 use App\Domain\FiscalDocuments\Models\FiscalDocument;
+use App\Domain\FiscalDocuments\Models\FiscalDocumentItem;
 use App\Domain\FiscalDocuments\Models\RetentionLine;
 use App\Domain\Sri\Enums\SriDocumentType;
 use App\Http\Controllers\Controller;
@@ -29,7 +30,15 @@ final class FiscalDocumentController extends Controller
     {
         Gate::authorize('viewAny', FiscalDocument::class);
 
-        $query = FiscalDocument::query()->orderByDesc('issue_date')->orderByDesc('id');
+        $query = FiscalDocument::query()
+            ->withCount([
+                'items as iva_nature_items_count',
+                'items as iva_nature_confirmed_count' => static fn (Builder $builder): Builder => $builder
+                    ->where('iva_nature_status', FiscalDocumentItem::IVA_NATURE_CONFIRMED)
+                    ->whereNotNull('iva_nature'),
+            ])
+            ->orderByDesc('issue_date')
+            ->orderByDesc('id');
 
         $filters = (array) $request->input('filter', []);
 
@@ -85,11 +94,32 @@ final class FiscalDocumentController extends Controller
             $query->whereDate('issue_date', '<=', $dateTo);
         }
 
+        $ivaNature = trim((string) ($filters['iva_nature'] ?? $request->query('iva_nature', '')));
+
+        if ($ivaNature === 'pending') {
+            $query->whereHas('items', fn (Builder $builder): Builder => $this->pendingIvaNature($builder));
+        } elseif ($ivaNature === 'complete') {
+            $query->whereHas('items')
+                ->whereDoesntHave('items', fn (Builder $builder): Builder => $this->pendingIvaNature($builder));
+        }
+
         $perPage = max(1, min((int) $request->integer('per_page', 25), 100));
 
         return FiscalDocumentResource::collection(
             $query->cursorPaginate($perPage, ['*'], 'cursor', $request->query('cursor')),
         );
+    }
+
+    /**
+     * @param  Builder<FiscalDocumentItem>  $builder
+     * @return Builder<FiscalDocumentItem>
+     */
+    private function pendingIvaNature(Builder $builder): Builder
+    {
+        return $builder->where(function (Builder $nested): void {
+            $nested->whereNull('iva_nature')
+                ->orWhere('iva_nature_status', '!=', FiscalDocumentItem::IVA_NATURE_CONFIRMED);
+        });
     }
 
     public function show(FiscalDocument $fiscal_document): FiscalDocumentResource
@@ -101,6 +131,7 @@ final class FiscalDocumentController extends Controller
             'items.classification',
             'items.taxes',
             'items.ivaNatureReviewer',
+            'items.ivaNatureRule',
             'taxes',
             'retentions.retentionRate',
         ]));
@@ -167,6 +198,7 @@ final class FiscalDocumentController extends Controller
             'items.classification',
             'items.taxes',
             'items.ivaNatureReviewer',
+            'items.ivaNatureRule',
             'taxes',
             'retentions.retentionRate',
         ]));

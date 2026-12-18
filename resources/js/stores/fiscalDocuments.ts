@@ -6,6 +6,16 @@ import { getJson } from '@/lib/api';
 
 export type FiscalDocumentStatus = 'authorized' | 'pending' | 'rejected';
 
+export type FiscalDocumentIvaNatureStatus = 'pending' | 'partial' | 'complete' | 'not_applicable';
+
+/** Avance de la clasificación de naturaleza IVA de un comprobante. */
+export interface FiscalDocumentIvaNatureSummaryApi {
+    status: FiscalDocumentIvaNatureStatus;
+    items_total: number;
+    confirmed: number;
+    pending: number;
+}
+
 export interface FiscalDocumentApi {
     id: string;
     number: string;
@@ -32,6 +42,7 @@ export interface FiscalDocumentApi {
     currency: string;
     source: string;
     totals_mismatch: boolean;
+    iva_nature?: FiscalDocumentIvaNatureSummaryApi;
 }
 
 /** Clasificación de una línea del comprobante (F3-05). */
@@ -44,11 +55,20 @@ export interface FiscalDocumentItemClassification {
     prompt_version: string | null;
 }
 
+/** Regla explícita del estudio que aplicó la naturaleza a una línea. */
+export interface FiscalDocumentItemIvaNatureRuleApi {
+    id: number;
+    match_type: string;
+    pattern: string;
+}
+
 /** Naturaleza IVA confirmada por una persona para una línea (F5-09c). */
 export interface FiscalDocumentItemIvaNatureApi {
     value: string | null;
     status: string;
+    source: string | null;
     note: string | null;
+    rule: FiscalDocumentItemIvaNatureRuleApi | null;
     reviewed_by: { id: number; name: string } | null;
     reviewed_at: string | null;
 }
@@ -106,6 +126,7 @@ export interface FiscalDocumentFilters {
     issuer: string;
     dateFrom: string;
     dateTo: string;
+    ivaNature: string;
 }
 
 export const documentTypeLabels: Record<string, string> = {
@@ -139,6 +160,10 @@ export function toFiscalDocumentRow(fiscal_document: FiscalDocumentApi): import(
         status: toStatus(fiscal_document.status),
         direction: fiscal_document.direction,
         rideUrl: fiscal_document.ride_url,
+        ivaNatureStatus: fiscal_document.iva_nature?.status,
+        ivaNaturePending: fiscal_document.iva_nature?.pending,
+        ivaNatureConfirmed: fiscal_document.iva_nature?.confirmed,
+        ivaNatureTotal: fiscal_document.iva_nature?.items_total,
     };
 }
 
@@ -157,6 +182,7 @@ export const useFiscalDocumentStore = defineStore('fiscal_documents', () => {
         issuer: '',
         dateFrom: '',
         dateTo: '',
+        ivaNature: 'all',
     });
 
     const rows = computed(() => fiscalDocuments.value.map(toFiscalDocumentRow));
@@ -175,6 +201,7 @@ export const useFiscalDocumentStore = defineStore('fiscal_documents', () => {
         if (filters.value.issuer.trim()) params.set('issuer', filters.value.issuer.trim());
         if (filters.value.dateFrom) params.set('date_from', filters.value.dateFrom);
         if (filters.value.dateTo) params.set('date_to', filters.value.dateTo);
+        if (filters.value.ivaNature && filters.value.ivaNature !== 'all') params.set('iva_nature', filters.value.ivaNature);
         return `/api/v1/fiscal_documents?${params.toString()}`;
     }
 
@@ -192,6 +219,22 @@ export const useFiscalDocumentStore = defineStore('fiscal_documents', () => {
             error.value = caught instanceof Error ? caught.message : 'No se pudieron cargar los comprobantes.';
         } finally {
             loading.value = false;
+        }
+    }
+
+    /**
+     * Refresca en silencio la primera página del listado.
+     *
+     * Se usa tras confirmar la naturaleza IVA en el drawer para actualizar el
+     * resumen de pendientes de la bandeja sin vaciar la tabla.
+     */
+    async function refresh(): Promise<void> {
+        try {
+            const response = await getJson<{ data: FiscalDocumentApi[]; meta: { next_cursor: string | null } }>(buildQuery(null));
+            fiscalDocuments.value = response.data;
+            nextCursor.value = response.meta?.next_cursor ?? null;
+        } catch {
+            // Se conserva el listado visible; el error de detalle ya se muestra.
         }
     }
 
@@ -255,6 +298,7 @@ export const useFiscalDocumentStore = defineStore('fiscal_documents', () => {
         detailLoading,
         detailError,
         fetchFirst,
+        refresh,
         loadMore,
         fetchDetail,
         clearDetail,

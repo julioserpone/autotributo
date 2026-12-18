@@ -6,8 +6,6 @@ namespace App\Domain\FiscalDocuments\Actions;
 
 use App\Domain\Audit\Actions\RecordAudit;
 use App\Domain\Companies\Models\Company;
-use App\Domain\Fiscal\Actions\ComputePeriodAggregates;
-use App\Domain\Fiscal\Models\FiscalPeriod;
 use App\Domain\Fiscal\Support\FiscalPeriodGuard;
 use App\Domain\FiscalDocuments\Enums\IvaNatureCatalog;
 use App\Domain\FiscalDocuments\Models\FiscalDocument;
@@ -22,14 +20,15 @@ use InvalidArgumentException;
  * Solo una persona con permiso de revisión puede confirmar el valor; el
  * código de tarifa del XML no lo determina. Cada cambio deja auditoría con el
  * valor anterior y el nuevo, y recalcula los agregados de los períodos
- * abiertos que cubren la fecha de emisión.
+ * abiertos que cubren la fecha de emisión. Una confirmación manual reemplaza
+ * cualquier origen anterior (incluida una regla) y deja `source = manual`.
  */
 final readonly class ConfirmFiscalDocumentItemIvaNature
 {
     public function __construct(
         private FiscalPeriodGuard $guard,
         private RecordAudit $audit,
-        private ComputePeriodAggregates $compute,
+        private RefreshFiscalPeriodsForDocuments $refresh,
     ) {}
 
     public function handle(
@@ -58,10 +57,14 @@ final readonly class ConfirmFiscalDocumentItemIvaNature
 
             $previousNature = $item->iva_nature;
             $previousStatus = $item->iva_nature_status;
+            $previousSource = $item->iva_nature_source;
+            $previousRuleId = $item->iva_nature_rule_id;
 
             $item->forceFill([
                 'iva_nature' => $nature,
                 'iva_nature_status' => FiscalDocumentItem::IVA_NATURE_CONFIRMED,
+                'iva_nature_source' => FiscalDocumentItem::SOURCE_MANUAL,
+                'iva_nature_rule_id' => null,
                 'iva_nature_note' => $note === null || trim($note) === '' ? null : trim($note),
                 'iva_nature_reviewed_by' => $actor->getKey(),
                 'iva_nature_reviewed_at' => now(),
@@ -73,10 +76,14 @@ final readonly class ConfirmFiscalDocumentItemIvaNature
                 [
                     'iva_nature' => $previousNature,
                     'iva_nature_status' => $previousStatus,
+                    'iva_nature_source' => $previousSource,
+                    'iva_nature_rule_id' => $previousRuleId,
                 ],
                 [
                     'iva_nature' => $nature,
                     'iva_nature_status' => FiscalDocumentItem::IVA_NATURE_CONFIRMED,
+                    'iva_nature_source' => FiscalDocumentItem::SOURCE_MANUAL,
+                    'iva_nature_rule_id' => null,
                     'iva_nature_note' => $item->iva_nature_note,
                 ],
                 $actor->getKey(),
@@ -98,21 +105,6 @@ final readonly class ConfirmFiscalDocumentItemIvaNature
      */
     public function refreshFor(FiscalDocument $document): void
     {
-        $company = Company::query()->find($document->company_id);
-
-        if (! $company instanceof Company) {
-            return;
-        }
-
-        $date = $document->issue_date->toDateString();
-
-        $periods = FiscalPeriod::query()
-            ->where('company_id', $company->id)
-            ->get()
-            ->filter(static fn (FiscalPeriod $period): bool => $period->containsDate($date));
-
-        foreach ($periods as $period) {
-            $this->compute->attempt($company, (int) $period->year, (int) $period->month, $period->kind());
-        }
+        $this->refresh->handle([$document]);
     }
 }

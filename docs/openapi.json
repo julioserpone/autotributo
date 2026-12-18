@@ -3081,10 +3081,38 @@
                                     "properties": {
                                         "data": {
                                             "$ref": "#/components/schemas/FiscalDocumentItemResource"
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "iva_nature_rule": {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/IvaNatureRuleResource"
+                                                        },
+                                                        {
+                                                            "type": "null"
+                                                        }
+                                                    ]
+                                                },
+                                                "rule_created": {
+                                                    "type": "boolean"
+                                                },
+                                                "rule_applied": {
+                                                    "type": "integer",
+                                                    "const": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "iva_nature_rule",
+                                                "rule_created",
+                                                "rule_applied"
+                                            ]
                                         }
                                     },
                                     "required": [
-                                        "data"
+                                        "data",
+                                        "meta"
                                     ]
                                 }
                             }
@@ -3144,6 +3172,103 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "v1.fiscal_documents.items.iva_nature.destroy",
+                "tags": [
+                    "FiscalDocumentItemIvaNature"
+                ],
+                "parameters": [
+                    {
+                        "name": "fiscal_document",
+                        "in": "path",
+                        "required": true,
+                        "description": "The fiscal document public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "line_number",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/FiscalDocumentItemResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "type": {
+                                            "type": "string",
+                                            "const": "https://autotributo.com/problems/period-locked"
+                                        },
+                                        "title": {
+                                            "type": "string",
+                                            "const": "Conflicto con el estado actual"
+                                        },
+                                        "status": {
+                                            "type": "integer",
+                                            "const": 409
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "errors": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "minItems": 0,
+                                            "maxItems": 0
+                                        }
+                                    },
+                                    "required": [
+                                        "type",
+                                        "title",
+                                        "status",
+                                        "detail",
+                                        "errors"
+                                    ],
+                                    "additionalProperties": {}
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 }
             }
@@ -12330,6 +12455,205 @@
                 }
             }
         },
+        "/v1/iva-nature-rules": {
+            "get": {
+                "operationId": "v1.iva-nature-rules.index",
+                "tags": [
+                    "IvaNatureRule"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `IvaNatureRuleResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/IvaNatureRuleResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "v1.iva-nature-rules.store",
+                "tags": [
+                    "IvaNatureRule"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreIvaNatureRuleRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/v1/iva-nature-rules/{iva_nature_rule}/apply": {
+            "post": {
+                "operationId": "v1.iva-nature-rules.apply",
+                "tags": [
+                    "IvaNatureRule"
+                ],
+                "parameters": [
+                    {
+                        "name": "iva_nature_rule",
+                        "in": "path",
+                        "required": true,
+                        "description": "The iva nature rule ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "anyOf": [
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "applied": {
+                                                            "type": "integer",
+                                                            "const": 0
+                                                        },
+                                                        "documents": {
+                                                            "type": "integer"
+                                                        },
+                                                        "skipped_locked": {
+                                                            "type": "integer",
+                                                            "const": 0
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "applied",
+                                                        "documents",
+                                                        "skipped_locked"
+                                                    ]
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "applied": {
+                                                            "type": "integer",
+                                                            "const": 0
+                                                        },
+                                                        "documents": {
+                                                            "type": "integer",
+                                                            "const": 0
+                                                        },
+                                                        "skipped_locked": {
+                                                            "type": "integer",
+                                                            "const": 0
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "applied",
+                                                        "documents",
+                                                        "skipped_locked"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    }
+                }
+            }
+        },
+        "/v1/iva-nature-rules/{iva_nature_rule}": {
+            "delete": {
+                "operationId": "v1.iva-nature-rules.destroy",
+                "tags": [
+                    "IvaNatureRule"
+                ],
+                "parameters": [
+                    {
+                        "name": "iva_nature_rule",
+                        "in": "path",
+                        "required": true,
+                        "description": "The iva nature rule ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    }
+                }
+            }
+        },
         "/v1/companies/{company}/fiscal_documents/manual": {
             "post": {
                 "operationId": "v1.companies.fiscal_documents.manual.store",
@@ -15158,7 +15482,7 @@
             },
             "ConfirmFiscalDocumentItemIvaNatureRequest": {
                 "type": "object",
-                "description": "Captura expl\u00edcita de la naturaleza IVA de una l\u00ednea (F5-09c).",
+                "description": "Captura expl\u00edcita de la naturaleza IVA de una l\u00ednea (F5-09c).\n\n`create_rule` pide adem\u00e1s crear (o actualizar) una regla del estudio a\npartir del c\u00f3digo principal o descripci\u00f3n de la l\u00ednea; exige `rules.manage`\nporque las reglas solo las define quien administra criterios fiscales.",
                 "properties": {
                     "iva_nature": {
                         "$ref": "#/components/schemas/PurchaseIvaNature"
@@ -15169,6 +15493,9 @@
                             "null"
                         ],
                         "maxLength": 500
+                    },
+                    "create_rule": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
@@ -15442,10 +15769,38 @@
                             "status": {
                                 "type": "string"
                             },
+                            "source": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
                             "note": {
                                 "type": [
                                     "string",
                                     "null"
+                                ]
+                            },
+                            "rule": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "integer"
+                                    },
+                                    "match_type": {
+                                        "type": "string"
+                                    },
+                                    "pattern": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "id",
+                                    "match_type",
+                                    "pattern"
                                 ]
                             },
                             "reviewed_by": {
@@ -15476,7 +15831,9 @@
                         "required": [
                             "value",
                             "status",
+                            "source",
                             "note",
+                            "rule",
                             "reviewed_by",
                             "reviewed_at"
                         ]
@@ -15662,6 +16019,35 @@
                     "totals_mismatch": {
                         "type": "boolean"
                     },
+                    "iva_nature": {
+                        "type": "object",
+                        "properties": {
+                            "status": {
+                                "type": "string",
+                                "enum": [
+                                    "not_applicable",
+                                    "complete",
+                                    "pending",
+                                    "partial"
+                                ]
+                            },
+                            "items_total": {
+                                "type": "integer",
+                                "minimum": 0
+                            },
+                            "confirmed": {
+                                "type": "integer",
+                                "minimum": 0
+                            },
+                            "pending": {}
+                        },
+                        "required": [
+                            "status",
+                            "items_total",
+                            "confirmed",
+                            "pending"
+                        ]
+                    },
                     "items": {
                         "anyOf": [
                             {
@@ -15737,6 +16123,7 @@
                     "source",
                     "ride_url",
                     "totals_mismatch",
+                    "iva_nature",
                     "items",
                     "retentions",
                     "created_at",
@@ -15972,6 +16359,96 @@
                     "role"
                 ],
                 "title": "InviteUserRequest"
+            },
+            "IvaNatureMatchType": {
+                "type": "string",
+                "description": "Forma en que una regla de naturaleza IVA identifica una l\u00ednea. `main_code` compara el c\u00f3digo principal del \u00edtem sin distinguir espacios ni may\u00fasculas; `description` exige la descripci\u00f3n normalizada exacta (sin acentos, may\u00fasculas y espacios colapsados). Las coincidencias por c\u00f3digo tienen precedencia sobre las de descripci\u00f3n.\n",
+                "enum": [
+                    "main_code",
+                    "description"
+                ],
+                "title": "IvaNatureMatchType"
+            },
+            "IvaNatureRuleResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "direction": {
+                        "type": "string"
+                    },
+                    "match_type": {
+                        "type": "string",
+                        "enum": [
+                            "main_code",
+                            "description"
+                        ]
+                    },
+                    "match_type_label": {
+                        "type": "string",
+                        "enum": [
+                            "C\u00f3digo principal del \u00edtem",
+                            "Descripci\u00f3n exacta normalizada"
+                        ]
+                    },
+                    "pattern": {
+                        "type": "string"
+                    },
+                    "iva_nature": {
+                        "type": "string"
+                    },
+                    "iva_nature_label": {
+                        "type": "string"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "created_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "direction",
+                    "match_type",
+                    "match_type_label",
+                    "pattern",
+                    "iva_nature",
+                    "iva_nature_label",
+                    "is_active",
+                    "created_by",
+                    "created_at",
+                    "updated_at"
+                ],
+                "title": "IvaNatureRuleResource"
             },
             "IvaPeriodicity": {
                 "type": "string",
@@ -17431,6 +17908,39 @@
                     "comments"
                 ],
                 "title": "StoreFiscalSignoffReviewRequest"
+            },
+            "StoreIvaNatureRuleRequest": {
+                "type": "object",
+                "description": "Alta o actualizaci\u00f3n expl\u00edcita de una regla de naturaleza IVA.",
+                "properties": {
+                    "direction": {
+                        "type": "string",
+                        "enum": [
+                            "sales",
+                            "purchases"
+                        ]
+                    },
+                    "match_type": {
+                        "$ref": "#/components/schemas/IvaNatureMatchType"
+                    },
+                    "pattern": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "iva_nature": {
+                        "$ref": "#/components/schemas/PurchaseIvaNature"
+                    },
+                    "apply_pending": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "direction",
+                    "match_type",
+                    "pattern",
+                    "iva_nature"
+                ],
+                "title": "StoreIvaNatureRuleRequest"
             },
             "StoreManualFiscalDocumentRequest": {
                 "type": "object",

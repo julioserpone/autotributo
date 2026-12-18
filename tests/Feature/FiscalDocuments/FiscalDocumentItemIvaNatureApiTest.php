@@ -314,6 +314,122 @@ it('recalcula los agregados del período separando la naturaleza de la cabecera'
         ->and($this->period->refresh()->aggregation_status)->toBe(FiscalPeriod::AGGREGATION_COMPLETED);
 });
 
+it('resume la naturaleza IVA por comprobante en el listado y filtra pendientes o completos', function (): void {
+    $empty = ivaDocument($this->company, FiscalDocument::DIRECTION_ISSUED, '2026-09-11');
+
+    $first = $this->actingAs($this->owner)
+        ->getJson('/api/v1/fiscal_documents')
+        ->assertOk();
+
+    $rows = collect($first->json('data'))->keyBy('id');
+
+    expect($rows[$this->sales->public_id]['iva_nature'])->toBe([
+        'status' => 'pending',
+        'items_total' => 2,
+        'confirmed' => 0,
+        'pending' => 2,
+    ])->and($rows[$this->purchase->public_id]['iva_nature']['status'])->toBe('pending')
+        ->and($rows[$empty->public_id]['iva_nature'])->toBe([
+            'status' => 'not_applicable',
+            'items_total' => 0,
+            'confirmed' => 0,
+            'pending' => 0,
+        ]);
+
+    $this->actingAs($this->owner)
+        ->patchJson('/api/v1/fiscal_documents/'.$this->sales->public_id.'/items/1/iva-nature', [
+            'iva_nature' => 'general',
+        ])
+        ->assertOk();
+
+    $partial = collect($this->actingAs($this->owner)
+        ->getJson('/api/v1/fiscal_documents?iva_nature=pending')
+        ->assertOk()
+        ->json('data'))->pluck('id')->all();
+
+    expect($partial)->toContain($this->sales->public_id)
+        ->toContain($this->purchase->public_id)
+        ->not->toContain($empty->public_id);
+
+    $partialRow = collect($this->actingAs($this->owner)
+        ->getJson('/api/v1/fiscal_documents')
+        ->assertOk()
+        ->json('data'))->firstWhere('id', $this->sales->public_id);
+
+    expect($partialRow['iva_nature']['status'])->toBe('partial')
+        ->and($partialRow['iva_nature']['confirmed'])->toBe(1)
+        ->and($partialRow['iva_nature']['pending'])->toBe(1);
+
+    $this->actingAs($this->owner)
+        ->patchJson('/api/v1/fiscal_documents/'.$this->sales->public_id.'/items/2/iva-nature', [
+            'iva_nature' => 'not_object',
+        ])
+        ->assertOk();
+
+    $complete = collect($this->actingAs($this->owner)
+        ->getJson('/api/v1/fiscal_documents?iva_nature=complete')
+        ->assertOk()
+        ->json('data'))->pluck('id')->all();
+
+    expect($complete)->toBe([$this->sales->public_id]);
+
+    $salesRow = collect($this->actingAs($this->owner)
+        ->getJson('/api/v1/fiscal_documents')
+        ->assertOk()
+        ->json('data'))->firstWhere('id', $this->sales->public_id);
+
+    expect($salesRow['iva_nature'])->toBe([
+        'status' => 'complete',
+        'items_total' => 2,
+        'confirmed' => 2,
+        'pending' => 0,
+    ]);
+});
+
+it('revierte la naturaleza IVA de una línea a pendiente con auditoría y respeta permisos y período', function (): void {
+    $this->actingAs($this->owner)
+        ->patchJson('/api/v1/fiscal_documents/'.$this->sales->public_id.'/items/1/iva-nature', [
+            'iva_nature' => 'general',
+            'note' => 'Captura previa.',
+        ])
+        ->assertOk();
+
+    $this->actingAs($this->viewer)
+        ->deleteJson('/api/v1/fiscal_documents/'.$this->sales->public_id.'/items/1/iva-nature')
+        ->assertForbidden();
+
+    $response = $this->actingAs($this->owner)
+        ->deleteJson('/api/v1/fiscal_documents/'.$this->sales->public_id.'/items/1/iva-nature')
+        ->assertOk();
+
+    $response->assertJsonPath('data.iva_nature.value', null)
+        ->assertJsonPath('data.iva_nature.status', 'pending')
+        ->assertJsonPath('data.iva_nature.source', null)
+        ->assertJsonPath('data.iva_nature.note', null)
+        ->assertJsonPath('data.iva_nature.reviewed_by', null)
+        ->assertJsonPath('data.iva_nature.reviewed_at', null);
+
+    $item = $this->salesItem->refresh();
+
+    expect($item->iva_nature)->toBeNull()
+        ->and($item->iva_nature_status)->toBe(FiscalDocumentItem::IVA_NATURE_PENDING)
+        ->and($item->iva_nature_source)->toBeNull()
+        ->and($item->iva_nature_rule_id)->toBeNull()
+        ->and($item->iva_nature_reviewed_by)->toBeNull()
+        ->and($item->iva_nature_reviewed_at)->toBeNull()
+        ->and(AuditLog::query()
+            ->where('event', 'fiscal_document_item.iva_nature_reverted')
+            ->where('auditable_id', $item->id)
+            ->exists())->toBeTrue();
+
+    $this->period->forceFill(['status' => 'closed'])->save();
+
+    $this->actingAs($this->owner)
+        ->deleteJson('/api/v1/fiscal_documents/'.$this->sales->public_id.'/items/2/iva-nature')
+        ->assertStatus(409)
+        ->assertJsonPath('type', 'https://autotributo.com/problems/period-locked');
+});
+
 it('no expone ni modifica la naturaleza IVA de un comprobante de otro tenant', function (): void {
     $otherTenant = Tenant::factory()->create();
     app(TenantContext::class)->initialize($otherTenant);
@@ -329,6 +445,10 @@ it('no expone ni modifica la naturaleza IVA de un comprobante de otro tenant', f
         ->patchJson('/api/v1/fiscal_documents/'.$otherDocument->public_id.'/items/1/iva-nature', [
             'iva_nature' => 'general',
         ])
+        ->assertNotFound();
+
+    $this->actingAs($this->owner)
+        ->deleteJson('/api/v1/fiscal_documents/'.$otherDocument->public_id.'/items/1/iva-nature')
         ->assertNotFound();
 
     $this->actingAs($this->owner)

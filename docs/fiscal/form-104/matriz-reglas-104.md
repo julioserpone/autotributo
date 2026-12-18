@@ -350,7 +350,16 @@ Cada línea de `fiscal_document_items` puede llevar una naturaleza IVA confirmad
 
 - **Estados:** la línea nace `pending`; al confirmar pasa a `confirmed` con revisor, fecha y nota opcional. Los endpoints individual y en lote (máx. 100, parcial) bloquean períodos cerrados (`409 period-locked`) y recalculan los agregados del período.
 - **Sin inferencias:** `iva_nature` del borrador expone `items_total`, `confirmed`, `pending`, `complete`, `pending_base_cents`, buckets por dirección y conciliación contra la cabecera. Si faltan líneas, los casilleros sin bucket quedan `unavailable` y los calculados se marcan `incomplete`; cuando hay dígitos confirmados pero no concilian con la cabecera, la UI lo advierte.
-- **Pendientes:** los valores netos por naturaleza con notas de crédito/débito relacionadas (`413-418`, `443`, `453`, `510-516`, `527`, `543`, `554`) y los casilleros que dependen de activos/exportación/cierre no se estiman en esta entrega.
+- **Pendiente:** los valores netos por naturaleza con notas de crédito/débito relacionadas (`413-418`, `443`, `453`, `510-516`, `527`, `543`, `554`) y los casilleros que dependen de activos/exportación/cierre no se estiman en esta entrega.
+
+### Reglas explícitas y bandeja de pendientes (2026-12-18)
+
+- **`iva_nature_rules`:** regla del estudio con `direction` (`purchases`/`sales`), `match_type` (`main_code` o `description`) y `pattern` normalizado, más la `iva_nature` destino. La identidad `(tenant_id, direction, match_type, pattern)` es única; no existe columna `name`.
+- **Endpoints:** `GET/POST /api/v1/iva-nature-rules` (consulta con `fiscal_documents.view`; crear/actualizar con `rules.manage`), `POST /api/v1/iva-nature-rules/{id}/apply` y `DELETE /api/v1/iva-nature-rules/{id}` (también `rules.manage`). `store` acepta `apply_pending` y devuelve `meta.created/applied/skipped_locked`.
+- **Precedencia y límites:** primero reglas `main_code` y después `description`; solo líneas `pending` en períodos editables (abiertos y no bloqueados). Nunca pisa una línea confirmada. Aplicar una regla informa `applied`, `documents` y `skipped_locked`; eliminar una regla no revierte líneas ya confirmadas y deja `iva_nature_rule_id = null`.
+- **Trazabilidad:** la línea aplicada guarda `iva_nature_source = rule` e `iva_nature_rule_id`; la captura humana guarda `source = manual` y `rule_id = null`. Se auditan `iva_nature_rule.created`, `iva_nature_rule.updated`, `iva_nature_rule.deleted` y `fiscal_document.iva_nature_rule_applied`. La reimportación conserva origen y regla por identidad de línea.
+- **Confirmación con regla:** `PATCH .../items/{line_number}/iva-nature` con `create_rule = true` guarda/actualiza la regla explícita a partir de la línea (usa `main_code` si existe y la descripción normalizada exacta si no) y la aplica a pendientes abiertas; requiere `rules.manage`. La línea confirmada por la persona conserva `source = manual`.
+- **Bandeja:** el listado expone `iva_nature` (`status`: `pending`, `partial`, `complete` o `not_applicable`; `items_total`, `confirmed`, `pending`) y filtra con `iva_nature=pending|complete`. El detalle permite revertir una línea confirmada a pendiente con `DELETE .../items/{line_number}/iva-nature` (auditado y bloqueado en períodos cerrados).
 
 ## Periodicidad y rango del período (F5-09g)
 

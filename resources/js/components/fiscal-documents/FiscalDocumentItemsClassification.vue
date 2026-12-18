@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 
-import { ApiError, patchJson, postJson } from '@/lib/api';
+import { ApiError, deleteJson, patchJson, postJson } from '@/lib/api';
 import { ivaNatureLabel, ivaNatureOptions, type IvaDirection } from '@/lib/ivaNature';
 import type { FiscalDocumentItemApi } from '@/stores/fiscalDocuments';
 
@@ -20,11 +20,14 @@ const props = withDefaults(defineProps<{
     /** Dirección comercial del comprobante ('sales' | 'purchases'). */
     direction?: IvaDirection;
     canReview?: boolean;
+    /** Puede guardar reglas explícitas del estudio (`rules.manage`). */
+    canManageRules?: boolean;
 }>(), {
     loading: false,
     documentId: '',
     direction: 'purchases',
     canReview: true,
+    canManageRules: false,
 });
 
 const emit = defineEmits<{
@@ -120,11 +123,14 @@ function natureLabelOf(item: FiscalDocumentItemApi): string | null {
 const selected = ref<Record<number, string | undefined>>({});
 const notes = ref<Record<number, string>>({});
 const selectedLines = ref<number[]>([]);
+const createRuleLines = ref<Record<number, boolean>>({});
 const savingLine = ref<number | null>(null);
+const revertingLine = ref<number | null>(null);
 const savingBulk = ref(false);
 const bulkNature = ref<string | undefined>(undefined);
 const bulkNote = ref('');
 const actionError = ref<string | null>(null);
+const actionNotice = ref<string | null>(null);
 
 watch(
     () => props.items,
@@ -139,6 +145,7 @@ watch(
 
         selected.value = nextSelected;
         notes.value = nextNotes;
+        createRuleLines.value = {};
 
         const present = new Set(items.map((item) => item.line_number));
         selectedLines.value = selectedLines.value.filter((line) => present.has(line));
@@ -154,6 +161,10 @@ function selectNature(lineNumber: number, value: string | number | undefined): v
 
 function setNote(lineNumber: number, value: string | number | undefined): void {
     notes.value[lineNumber] = value === undefined || value === null ? '' : String(value);
+}
+
+function setCreateRule(lineNumber: number, checked: boolean): void {
+    createRuleLines.value = { ...createRuleLines.value, [lineNumber]: checked };
 }
 
 function toggleLine(lineNumber: number, checked: boolean): void {
@@ -187,19 +198,58 @@ async function confirmLine(item: FiscalDocumentItemApi): Promise<void> {
 
     savingLine.value = item.line_number;
     actionError.value = null;
+    actionNotice.value = null;
 
     try {
         const note = (notes.value[item.line_number] ?? '').trim();
+        const createRule = props.canManageRules && createRuleLines.value[item.line_number] === true;
 
-        await patchJson(`/api/v1/fiscal_documents/${props.documentId}/items/${item.line_number}/iva-nature`, {
+        const response = await patchJson<{
+            data: unknown;
+            meta?: {
+                rule_created?: boolean;
+                rule_applied?: number;
+                iva_nature_rule?: { match_type: string; pattern: string } | null;
+            };
+        }>(`/api/v1/fiscal_documents/${props.documentId}/items/${item.line_number}/iva-nature`, {
             iva_nature: nature,
             note: note === '' ? null : note,
+            ...(createRule ? { create_rule: true } : {}),
         });
+
+        if (createRule && response.meta?.iva_nature_rule) {
+            const rule = response.meta.iva_nature_rule;
+            const applied = response.meta.rule_applied ?? 0;
+            const action = response.meta.rule_created ? 'creada' : 'actualizada';
+
+            actionNotice.value = `Regla ${action} (${rule.match_type === 'main_code' ? 'código' : 'descripción'}: ${rule.pattern}). ${applied} ${applied === 1 ? 'línea pendiente actualizada' : 'líneas pendientes actualizadas'}.`;
+        }
+
         emit('updated');
     } catch (caught: unknown) {
         actionError.value = errorMessage(caught, 'No se pudo confirmar la naturaleza IVA.');
     } finally {
         savingLine.value = null;
+    }
+}
+
+async function revertLine(item: FiscalDocumentItemApi): Promise<void> {
+    if (!props.documentId) {
+        return;
+    }
+
+    revertingLine.value = item.line_number;
+    actionError.value = null;
+    actionNotice.value = null;
+
+    try {
+        await deleteJson(`/api/v1/fiscal_documents/${props.documentId}/items/${item.line_number}/iva-nature`);
+        actionNotice.value = `Naturaleza IVA de la línea ${item.line_number} revertida a pendiente.`;
+        emit('updated');
+    } catch (caught: unknown) {
+        actionError.value = errorMessage(caught, 'No se pudo revertir la naturaleza IVA.');
+    } finally {
+        revertingLine.value = null;
     }
 }
 
@@ -304,6 +354,15 @@ async function confirmSelected(): Promise<void> {
         variant="soft"
         icon="i-lucide-alert-circle"
         :description="actionError"
+        class="m-3"
+      />
+
+      <UAlert
+        v-if="actionNotice"
+        color="success"
+        variant="soft"
+        icon="i-lucide-check-circle-2"
+        :description="actionNotice"
         class="m-3"
       />
 
@@ -452,6 +511,24 @@ async function confirmSelected(): Promise<void> {
               >
                 Naturaleza IVA pendiente
               </UBadge>
+              <UBadge
+                v-if="item.iva_nature.status === 'confirmed' && item.iva_nature.source === 'rule'"
+                color="info"
+                variant="subtle"
+                size="sm"
+                class="text-2xs"
+              >
+                Aplicada por regla
+              </UBadge>
+              <UBadge
+                v-else-if="item.iva_nature.status === 'confirmed'"
+                color="neutral"
+                variant="subtle"
+                size="sm"
+                class="text-2xs"
+              >
+                Captura manual
+              </UBadge>
             </div>
 
             <p
@@ -459,6 +536,10 @@ async function confirmSelected(): Promise<void> {
               class="mt-1 text-2xs text-muted"
             >
               {{ natureLabelOf(item) }}
+              <template v-if="item.iva_nature.source === 'rule' && item.iva_nature.rule">
+                · Regla #{{ item.iva_nature.rule.id }}
+                ({{ item.iva_nature.rule.match_type === 'main_code' ? 'código' : 'descripción' }}: {{ item.iva_nature.rule.pattern }})
+              </template>
               <template v-if="item.iva_nature.reviewed_by">
                 · Revisado por {{ item.iva_nature.reviewed_by.name }}
               </template>
@@ -499,8 +580,31 @@ async function confirmSelected(): Promise<void> {
                 label="Confirmar"
                 icon="i-lucide-check"
                 :loading="savingLine === item.line_number"
-                :disabled="!selected[item.line_number] || savingLine !== null || savingBulk"
+                :disabled="!selected[item.line_number] || savingLine !== null || savingBulk || revertingLine !== null"
                 @click="confirmLine(item)"
+              />
+              <UButton
+                v-if="item.iva_nature.status === 'confirmed'"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                label="Revertir a pendiente"
+                icon="i-lucide-undo-2"
+                :loading="revertingLine === item.line_number"
+                :disabled="savingLine !== null || savingBulk || revertingLine !== null"
+                @click="revertLine(item)"
+              />
+            </div>
+
+            <div
+              v-if="canReview && canManageRules"
+              class="mt-1.5 text-2xs text-muted"
+            >
+              <UCheckbox
+                :model-value="createRuleLines[item.line_number] === true"
+                label="Crear regla del estudio y aplicar a pendientes en períodos abiertos"
+                :disabled="savingLine === item.line_number || savingBulk || revertingLine !== null"
+                @update:model-value="(checked: boolean | 'indeterminate') => setCreateRule(item.line_number, checked === true)"
               />
             </div>
           </div>

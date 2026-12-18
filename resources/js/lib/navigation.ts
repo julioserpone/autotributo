@@ -29,6 +29,7 @@ export const primaryNav: AppNavItem[] = [
     { label: 'Tabla de porcentajes', icon: 'i-lucide-percent', route: 'retention-tables' },
     { label: 'Contribuyentes', icon: 'i-lucide-building-2', route: 'companies' },
     { label: 'Revisión de clasificación', icon: 'i-lucide-tags', route: 'classifications' },
+    { label: 'Reglas de naturaleza IVA', icon: 'i-lucide-list-checks', route: 'iva-nature-rules' },
     { label: 'Sincronización SRI', icon: 'i-lucide-refresh-cw', route: 'sync' },
 ];
 

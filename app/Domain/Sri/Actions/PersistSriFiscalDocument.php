@@ -6,6 +6,7 @@ namespace App\Domain\Sri\Actions;
 
 use App\Domain\Classification\Actions\ClassifyFiscalDocumentItems;
 use App\Domain\Companies\Models\Company;
+use App\Domain\FiscalDocuments\Actions\ApplyIvaNatureRules;
 use App\Domain\FiscalDocuments\Models\FiscalDocument;
 use App\Domain\FiscalDocuments\Models\FiscalDocumentRelation;
 use App\Domain\Sri\Data\SriFiscalDocumentData;
@@ -38,7 +39,10 @@ use Throwable;
  */
 final readonly class PersistSriFiscalDocument
 {
-    public function __construct(private ClassifyFiscalDocumentItems $classifyItems) {}
+    public function __construct(
+        private ClassifyFiscalDocumentItems $classifyItems,
+        private ApplyIvaNatureRules $applyIvaNatureRules,
+    ) {}
 
     public function handle(
         Company $company,
@@ -173,6 +177,15 @@ final readonly class PersistSriFiscalDocument
             } catch (Throwable $exception) {
                 report($exception);
             }
+
+            // Las reglas de naturaleza IVA son criterio explícito del contador:
+            // se aplican a líneas pendientes; un fallo no revierte la
+            // importación ni la deja sin las líneas ya persistidas.
+            try {
+                $this->applyIvaNatureRules->forDocument($result->fiscal_document);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
         }
 
         return $result;
@@ -228,6 +241,8 @@ final readonly class PersistSriFiscalDocument
             )] = [
                 'iva_nature' => $item->iva_nature,
                 'iva_nature_status' => $item->iva_nature_status,
+                'iva_nature_source' => $item->iva_nature_source,
+                'iva_nature_rule_id' => $item->iva_nature_rule_id,
                 'iva_nature_note' => $item->iva_nature_note,
                 'iva_nature_reviewed_by' => $item->iva_nature_reviewed_by,
                 'iva_nature_reviewed_at' => $item->iva_nature_reviewed_at,

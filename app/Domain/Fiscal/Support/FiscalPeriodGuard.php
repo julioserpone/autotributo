@@ -20,6 +20,19 @@ final readonly class FiscalPeriodGuard
 {
     public function assertEditable(Company $company, Carbon|string $date): void
     {
+        if (! $this->isEditable($company, $date)) {
+            throw DeclarationLifecycleViolation::periodLocked();
+        }
+    }
+
+    /**
+     * Indica si la fecha cae fuera de todo período cerrado de la empresa.
+     *
+     * Las reglas de naturaleza IVA solo se aplican a comprobantes editables;
+     * así una regla nueva no modifica un período ya cerrado.
+     */
+    public function isEditable(Company $company, Carbon|string $date): bool
+    {
         $day = $date instanceof Carbon ? $date->copy()->startOfDay() : Carbon::parse($date)->startOfDay();
 
         $periods = FiscalPeriod::query()
@@ -33,8 +46,10 @@ final readonly class FiscalPeriodGuard
 
         foreach ($periods as $period) {
             if ($day->betweenIncluded($period->startsAt(), $period->endsAt())) {
-                throw DeclarationLifecycleViolation::periodLocked();
+                return false;
             }
         }
+
+        return true;
     }
 }

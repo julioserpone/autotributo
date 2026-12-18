@@ -35,6 +35,10 @@ final class FiscalDocumentItem extends Model
 
     public const IVA_NATURE_CONFIRMED = 'confirmed';
 
+    public const SOURCE_MANUAL = 'manual';
+
+    public const SOURCE_RULE = 'rule';
+
     protected $table = 'fiscal_document_items';
 
     /** @var list<string> */
@@ -46,6 +50,7 @@ final class FiscalDocumentItem extends Model
         'subtotal_cents' => 'integer',
         'total_cents' => 'integer',
         'iva_nature_reviewed_by' => 'integer',
+        'iva_nature_rule_id' => 'integer',
         'iva_nature_reviewed_at' => 'datetime',
     ];
 
@@ -87,6 +92,16 @@ final class FiscalDocumentItem extends Model
     public function ivaNatureReviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'iva_nature_reviewed_by');
+    }
+
+    /**
+     * Regla del estudio que confirmó la naturaleza de la línea, si aplica.
+     *
+     * @return BelongsTo<IvaNatureRule, $this>
+     */
+    public function ivaNatureRule(): BelongsTo
+    {
+        return $this->belongsTo(IvaNatureRule::class, 'iva_nature_rule_id');
     }
 
     public function hasConfirmedIvaNature(): bool

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Resources;
 
 use App\Domain\FiscalDocuments\Models\FiscalDocumentItem;
+use App\Domain\FiscalDocuments\Models\IvaNatureRule;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -52,7 +53,9 @@ final class FiscalDocumentItemResource extends JsonResource
             'iva_nature' => [
                 'value' => $item->iva_nature,
                 'status' => $item->iva_nature_status ?? FiscalDocumentItem::IVA_NATURE_PENDING,
+                'source' => $item->iva_nature_source ?? ($item->hasConfirmedIvaNature() ? FiscalDocumentItem::SOURCE_MANUAL : null),
                 'note' => $item->iva_nature_note,
+                'rule' => $this->rule($item),
                 'reviewed_by' => $reviewer === null ? null : [
                     'id' => (int) $reviewer->getKey(),
                     'name' => (string) $reviewer->name,
@@ -67,6 +70,28 @@ final class FiscalDocumentItemResource extends JsonResource
                 'confidence' => $classification === null ? null : (float) $classification->confidence,
                 'prompt_version' => $classification?->prompt_version,
             ],
+        ];
+    }
+
+    /**
+     * @return array{id: int, match_type: string, pattern: string}|null
+     */
+    private function rule(FiscalDocumentItem $item): ?array
+    {
+        if (! $item->relationLoaded('ivaNatureRule')) {
+            return null;
+        }
+
+        $rule = $item->getRelation('ivaNatureRule');
+
+        if (! $rule instanceof IvaNatureRule) {
+            return null;
+        }
+
+        return [
+            'id' => (int) $rule->getKey(),
+            'match_type' => (string) $rule->match_type->value,
+            'pattern' => (string) $rule->pattern,
         ];
     }
 
