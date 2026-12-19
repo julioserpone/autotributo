@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Domain\Classification\Actions\ClassifyFiscalDocumentItems;
+use App\Domain\FiscalDocuments\Actions\ApplyIvaNatureRules;
 use App\Domain\Sri\Actions\AggregateSriRunFiles;
 use App\Domain\Sri\Actions\FinalizeSriRun;
 use App\Domain\Sri\Actions\ImportSriIssuedRows;
@@ -170,6 +171,7 @@ final class SriServiceProvider extends ServiceProvider
 
         $this->app->singleton(PersistSriFiscalDocument::class, fn (Application $app): PersistSriFiscalDocument => new PersistSriFiscalDocument(
             $app->make(ClassifyFiscalDocumentItems::class),
+            $app->make(ApplyIvaNatureRules::class),
         ));
 
         $this->app->singleton(ImportSriKeys::class, function (Application $app): ImportSriKeys {

@@ -319,6 +319,48 @@ Compras al 0 %: `507` (bruto) y `517` (neto) salen de los agregados de compras c
 - El asistente abre un borrador con la foto persistida en modo consulta; la acción «Editar» recalcula el borrador del período y permite guardarlo. Una declaración cerrada muestra el historial y deshabilita los botones de guardado.
 - La tabla y la vista de detalle respetan el aislamiento por empresa: una declaración de otra empresa responde `404`.
 
+## Naturaleza IVA por ítem (F5-09c, 2026-12-17)
+
+Cada línea de `fiscal_document_items` puede llevar una naturaleza IVA confirmada por una persona con permiso `fiscal_documents.review` (nunca inferida del código de porcentaje ni de la tarifa). El catálogo depende de la dirección comercial del comprobante: `SalesIvaNature` (12 valores) para ventas y `PurchaseIvaNature` (13) para compras. Las cabeceras y los buckets por naturaleza se guardan por separado (`period_aggregates.iva_nature = ''` en cabecera).
+
+| Casillero | Dirección | Naturaleza(s) | Medida | Nota |
+| :-- | :-- | :-- | :-- | :-- |
+| `402` | ventas | `fixed_asset_general` | base | Activos fijos gravados tarifa general |
+| `403` | ventas | `zero_without_credit` | base | Ventas 0 % sin derecho a crédito |
+| `404` | ventas | `fixed_asset_zero_without_credit` | base | Activos fijos 0 % sin derecho |
+| `405` | ventas | `zero_with_credit` | base | Ventas 0 % con derecho a crédito |
+| `406` | ventas | `fixed_asset_zero_with_credit` | base | Activos fijos 0 % con derecho |
+| `407` | ventas | `export_goods` | base | Exportación de bienes |
+| `408` | ventas | `export_services` | base | Exportación de servicios |
+| `431` | ventas | `not_object`, `exempt` | base | Suma no objeto + exentas (bruto) |
+| `500` | compras | `general_with_credit` | base | Adquisiciones gravadas general con derecho |
+| `501` | compras | `fixed_asset_with_credit` | base | Activos fijos gravados con derecho |
+| `502` | compras | `general_without_credit` | base | Adquisiciones gravadas sin derecho |
+| `503` | compras | `import_services` | base | Importación de servicios |
+| `504` | compras | `import_goods` | base | Importación de bienes |
+| `505` | compras | `import_fixed_asset` | base | Importación de activo fijo |
+| `506` | compras | `import_zero` | base | Importación 0 % |
+| `507` | compras | `zero_percent` | base | Adquisición 0 % (usa naturaleza si existe; si no, agregado 0 %) |
+| `508` | compras | `rimpe_popular` | base | RIMPE Negocio Popular |
+| `520` | compras | `general_with_credit` | IVA | IVA de adquisiciones general con derecho |
+| `521` | compras | `fixed_asset_with_credit` | IVA | IVA de activos fijos con derecho |
+| `522` | compras | `general_without_credit` | IVA | IVA de adquisiciones sin derecho |
+| `531` | compras | `not_object` | base | No objeto (bruto) |
+| `532` | compras | `exempt` | base | Exentas (bruto) |
+
+- **Estados:** la línea nace `pending`; al confirmar pasa a `confirmed` con revisor, fecha y nota opcional. Los endpoints individual y en lote (máx. 100, parcial) bloquean períodos cerrados (`409 period-locked`) y recalculan los agregados del período.
+- **Sin inferencias:** `iva_nature` del borrador expone `items_total`, `confirmed`, `pending`, `complete`, `pending_base_cents`, buckets por dirección y conciliación contra la cabecera. Si faltan líneas, los casilleros sin bucket quedan `unavailable` y los calculados se marcan `incomplete`; cuando hay dígitos confirmados pero no concilian con la cabecera, la UI lo advierte.
+- **Pendiente:** los valores netos por naturaleza con notas de crédito/débito relacionadas (`413-418`, `443`, `453`, `510-516`, `527`, `543`, `554`) y los casilleros que dependen de activos/exportación/cierre no se estiman en esta entrega.
+
+### Reglas explícitas y bandeja de pendientes (2026-12-18)
+
+- **`iva_nature_rules`:** regla del estudio con `direction` (`purchases`/`sales`), `match_type` (`main_code` o `description`) y `pattern` normalizado, más la `iva_nature` destino. La identidad `(tenant_id, direction, match_type, pattern)` es única; no existe columna `name`.
+- **Endpoints:** `GET/POST /api/v1/iva-nature-rules` (consulta con `fiscal_documents.view`; crear/actualizar con `rules.manage`), `POST /api/v1/iva-nature-rules/{id}/apply` y `DELETE /api/v1/iva-nature-rules/{id}` (también `rules.manage`). `store` acepta `apply_pending` y devuelve `meta.created/applied/skipped_locked`.
+- **Precedencia y límites:** primero reglas `main_code` y después `description`; solo líneas `pending` en períodos editables (abiertos y no bloqueados). Nunca pisa una línea confirmada. Aplicar una regla informa `applied`, `documents` y `skipped_locked`; eliminar una regla no revierte líneas ya confirmadas y deja `iva_nature_rule_id = null`.
+- **Trazabilidad:** la línea aplicada guarda `iva_nature_source = rule` e `iva_nature_rule_id`; la captura humana guarda `source = manual` y `rule_id = null`. Se auditan `iva_nature_rule.created`, `iva_nature_rule.updated`, `iva_nature_rule.deleted` y `fiscal_document.iva_nature_rule_applied`. La reimportación conserva origen y regla por identidad de línea.
+- **Confirmación con regla:** `PATCH .../items/{line_number}/iva-nature` con `create_rule = true` guarda/actualiza la regla explícita a partir de la línea (usa `main_code` si existe y la descripción normalizada exacta si no) y la aplica a pendientes abiertas; requiere `rules.manage`. La línea confirmada por la persona conserva `source = manual`.
+- **Bandeja:** el listado expone `iva_nature` (`status`: `pending`, `partial`, `complete` o `not_applicable`; `items_total`, `confirmed`, `pending`) y filtra con `iva_nature=pending|complete`. El detalle permite revertir una línea confirmada a pendiente con `DELETE .../items/{line_number}/iva-nature` (auditado y bloqueado en períodos cerrados).
+
 ## Periodicidad y rango del período (F5-09g)
 
 `fiscal_periods`, `tax_declarations` y `form104_line_overrides` incorporan `period_kind` (`monthly`, `semestral`, `annual`). `month` sigue siendo el **mes de inicio** del período: enero o julio para semestral y enero para anual. El rango de fechas se deriva del tipo, no se guarda duplicado.

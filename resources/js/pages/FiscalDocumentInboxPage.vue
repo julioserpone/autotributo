@@ -10,12 +10,29 @@ import CompanyRequiredEmptyState from '@/components/companies/CompanyRequiredEmp
 import FiscalDocumentItemsClassification from '@/components/fiscal-documents/FiscalDocumentItemsClassification.vue';
 import FiscalDocumentRetentions from '@/components/fiscal-documents/FiscalDocumentRetentions.vue';
 import FiscalDocumentTable from '@/components/fiscal-documents/FiscalDocumentTable.vue';
+import { tradeDirection } from '@/lib/ivaNature';
+import { useAuthStore } from '@/stores/auth';
 import { useCompanyStore } from '@/stores/company';
 import { useFiscalDocumentStore, documentTypeLabels } from '@/stores/fiscalDocuments';
 
+const authStore = useAuthStore();
 const companyStore = useCompanyStore();
 const fiscal_documentStore = useFiscalDocumentStore();
 const route = useRoute();
+
+const canReviewIvaNature = computed(() => {
+    const role = authStore.user?.memberships?.[0]?.role ?? '';
+
+    // La matriz de roles concede `fiscal_documents.review` a owner,
+    // accountant y assistant; viewer solo consulta.
+    return role === 'owner' || role === 'accountant' || role === 'assistant';
+});
+
+const canManageIvaNatureRules = computed(() => {
+    const role = authStore.user?.memberships?.[0]?.role ?? '';
+
+    return role === 'owner' || role === 'accountant';
+});
 
 // Filtros de fecha como selector de calendario (UInputDate) sincronizados con
 // los strings `YYYY-MM-DD` que espera el store y el endpoint.
@@ -120,6 +137,12 @@ const directionOptions = [
     { label: 'Emitidos', value: 'issued' },
 ];
 
+const ivaNatureFilterOptions = [
+    { label: 'Todas', value: 'all' },
+    { label: 'Con naturaleza pendiente', value: 'pending' },
+    { label: 'Naturaleza completa', value: 'complete' },
+];
+
 const companyOptions = computed(() => [
     { label: 'Todas las empresas', value: 'all' },
     ...companyStore.companies.map((company) => ({
@@ -133,10 +156,18 @@ const money = (cents: number): string =>
 
 const detailItems = computed(() => fiscal_documentStore.detail?.items ?? []);
 const detailItemsLoading = computed(() => fiscal_documentStore.detailLoading);
+const detailIvaDirection = computed(() => {
+    const detail = fiscal_documentStore.detail;
+
+    return detail === null ? 'purchases' : tradeDirection(detail.document_type, detail.direction);
+});
 
 async function refreshDetail(): Promise<void> {
     if (detailFiscalDocument.value !== null) {
-        await fiscal_documentStore.fetchDetail(detailFiscalDocument.value.id);
+        await Promise.all([
+            fiscal_documentStore.fetchDetail(detailFiscalDocument.value.id),
+            fiscal_documentStore.refresh(),
+        ]);
     }
 }
 
@@ -187,6 +218,17 @@ onMounted(() => {
       title="Bandeja de comprobantes"
       description="Comprobantes recibidos y emitidos ante el SRI, con filtros y detalle por documento."
     >
+      <template #actions>
+        <UButton
+          color="neutral"
+          variant="outline"
+          size="sm"
+          icon="i-lucide-list-checks"
+          label="Reglas de naturaleza IVA"
+          :to="{ name: 'iva-nature-rules' }"
+        />
+      </template>
+
       <CompanyRequiredEmptyState
         v-if="!companyStore.loading && !companyStore.hasCompany"
         description="Necesitas una empresa activa para consultar comprobantes."
@@ -195,7 +237,7 @@ onMounted(() => {
       <template v-else>
         <!-- Filtros -->
         <section class="rounded-lg border border-default bg-elevated/50 p-4">
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <UFormField
               label="Empresa"
               name="company"
@@ -231,6 +273,20 @@ onMounted(() => {
               <USelect
                 v-model="fiscal_documentStore.filters.status"
                 :items="statusOptions"
+                color="neutral"
+                variant="outline"
+                size="md"
+                class="w-full"
+              />
+            </UFormField>
+
+            <UFormField
+              label="Naturaleza IVA"
+              name="iva_nature"
+            >
+              <USelect
+                v-model="fiscal_documentStore.filters.ivaNature"
+                :items="ivaNatureFilterOptions"
                 color="neutral"
                 variant="outline"
                 size="md"
@@ -569,6 +625,11 @@ onMounted(() => {
                 v-if="detailFiscalDocument.document_type !== '07'"
                 :items="detailItems"
                 :loading="detailItemsLoading"
+                :document-id="detailFiscalDocument.id"
+                :direction="detailIvaDirection"
+                :can-review="canReviewIvaNature"
+                :can-manage-rules="canManageIvaNatureRules"
+                @updated="refreshDetail"
               />
 
               <FiscalDocumentRetentions

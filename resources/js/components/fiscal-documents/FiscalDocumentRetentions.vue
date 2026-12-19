@@ -414,6 +414,7 @@ watch(
           :loading="loadingRates || savingLineId === line.id"
           placeholder="Selecciona el código vigente"
           class="w-full"
+          :ui="{ content: 'z-50' }"
           @update:model-value="(code) => void assignCode(line, code)"
         />
       </li>

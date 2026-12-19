@@ -13,6 +13,7 @@ const InvitationsPage = () => import('@/pages/InvitationsPage.vue');
 const AcceptInvitationPage = () => import('@/pages/AcceptInvitationPage.vue');
 const ClassificationReviewPage = () => import('@/pages/ClassificationReviewPage.vue');
 const FiscalDocumentInboxPage = () => import('@/pages/FiscalDocumentInboxPage.vue');
+const IvaNatureRulesPage = () => import('@/pages/IvaNatureRulesPage.vue');
 const FiscalFindingsPage = () => import('@/pages/FiscalFindingsPage.vue');
 const FiscalSignoffsPage = () => import('@/pages/FiscalSignoffsPage.vue');
 const PercentageTablesPage = () => import('@/pages/PercentageTablesPage.vue');
@@ -90,6 +91,12 @@ const router = createRouter({
             name: 'fiscal_documents',
             component: FiscalDocumentInboxPage,
             meta: { title: 'Comprobantes', requiresCompany: true },
+        },
+        {
+            path: '/iva-nature-rules',
+            name: 'iva-nature-rules',
+            component: IvaNatureRulesPage,
+            meta: { title: 'Reglas de naturaleza IVA' },
         },
         {
             path: '/fiscal-findings',

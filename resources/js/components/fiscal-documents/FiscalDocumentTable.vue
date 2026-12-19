@@ -16,6 +16,10 @@ export interface FiscalDocumentRow {
     status: FiscalDocumentStatus;
     direction: string;
     rideUrl: string | null;
+    ivaNatureStatus?: string | undefined;
+    ivaNaturePending?: number | undefined;
+    ivaNatureConfirmed?: number | undefined;
+    ivaNatureTotal?: number | undefined;
 }
 
 const props = defineProps<{
@@ -51,6 +55,65 @@ const counts = computed(() => ({
     pending: props.fiscalDocuments.filter((item) => item.status === 'pending').length,
     rejected: props.fiscalDocuments.filter((item) => item.status === 'rejected').length,
 }));
+
+const pendingIvaNatureCount = computed(() => props.fiscalDocuments.filter(
+    (item) => item.ivaNatureStatus === 'pending' || item.ivaNatureStatus === 'partial',
+).length);
+
+function ivaNatureLabel(fiscal_document: FiscalDocumentRow): string {
+    switch (fiscal_document.ivaNatureStatus) {
+        case 'pending':
+            return `Pendiente ${fiscal_document.ivaNaturePending ?? 0}/${fiscal_document.ivaNatureTotal ?? 0}`;
+        case 'partial':
+            return `Parcial ${fiscal_document.ivaNaturePending ?? 0}/${fiscal_document.ivaNatureTotal ?? 0}`;
+        case 'complete':
+            return 'Completa';
+        case 'not_applicable':
+            return 'Sin líneas';
+        default:
+            return '—';
+    }
+}
+
+function ivaNatureColor(fiscal_document: FiscalDocumentRow): 'warning' | 'info' | 'success' | 'neutral' {
+    switch (fiscal_document.ivaNatureStatus) {
+        case 'pending':
+            return 'warning';
+        case 'partial':
+            return 'info';
+        case 'complete':
+            return 'success';
+        default:
+            return 'neutral';
+    }
+}
+
+function ivaNatureIcon(fiscal_document: FiscalDocumentRow): string {
+    switch (fiscal_document.ivaNatureStatus) {
+        case 'pending':
+        case 'partial':
+            return 'i-lucide-triangle-alert';
+        case 'complete':
+            return 'i-lucide-check-circle-2';
+        default:
+            return 'i-lucide-minus';
+    }
+}
+
+function ivaNatureHint(fiscal_document: FiscalDocumentRow): string {
+    switch (fiscal_document.ivaNatureStatus) {
+        case 'pending':
+            return `Requiere clasificar la naturaleza IVA de ${fiscal_document.ivaNaturePending ?? 0} líneas.`;
+        case 'partial':
+            return `Quedan ${fiscal_document.ivaNaturePending ?? 0} de ${fiscal_document.ivaNatureTotal ?? 0} líneas por clasificar.`;
+        case 'complete':
+            return 'Todas las líneas tienen naturaleza IVA confirmada.';
+        case 'not_applicable':
+            return 'El comprobante no tiene líneas de detalle.';
+        default:
+            return 'Sin resumen de naturaleza IVA.';
+    }
+}
 
 function money(cents: number): string {
     return new Intl.NumberFormat('en-US', {
@@ -130,17 +193,34 @@ function setFilter(next: 'all' | FiscalDocumentStatus): void {
         </button>
       </div>
 
-      <div class="relative w-full sm:w-64">
-        <UIcon
-          name="i-lucide-search"
-          class="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-dimmed"
-        />
-        <input
-          v-model="search"
-          type="search"
-          placeholder="Buscar RUC, proveedor o factura…"
-          class="w-full rounded-md border border-default bg-elevated py-1.5 pl-8 pr-3 text-xs text-highlighted placeholder:text-dimmed focus:border-accented focus:outline-none"
+      <div class="flex flex-wrap items-center gap-2">
+        <UBadge
+          v-if="pendingIvaNatureCount > 0"
+          color="warning"
+          variant="subtle"
+          size="xs"
+          class="gap-1"
+          :title="`${pendingIvaNatureCount} comprobantes requieren clasificación de naturaleza IVA`"
         >
+          <UIcon
+            name="i-lucide-triangle-alert"
+            class="size-3.5"
+          />
+          {{ pendingIvaNatureCount }} por clasificar IVA
+        </UBadge>
+
+        <div class="relative w-full sm:w-64">
+          <UIcon
+            name="i-lucide-search"
+            class="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-dimmed"
+          />
+          <input
+            v-model="search"
+            type="search"
+            placeholder="Buscar RUC, proveedor o factura…"
+            class="w-full rounded-md border border-default bg-elevated py-1.5 pl-8 pr-3 text-xs text-highlighted placeholder:text-dimmed focus:border-accented focus:outline-none"
+          >
+        </div>
       </div>
     </div>
 
@@ -180,6 +260,9 @@ function setFilter(next: 'all' | FiscalDocumentStatus): void {
             </th>
             <th class="px-4 py-2.5">
               Estado SRI
+            </th>
+            <th class="px-4 py-2.5">
+              Naturaleza IVA
             </th>
             <th class="px-4 py-2.5 text-right">
               Acciones
@@ -252,6 +335,28 @@ function setFilter(next: 'all' | FiscalDocumentStatus): void {
                 {{ statusLabel(fiscal_document.status) }}
               </UBadge>
             </td>
+            <td class="px-4 py-3">
+              <UBadge
+                v-if="fiscal_document.ivaNatureStatus"
+                :color="ivaNatureColor(fiscal_document)"
+                variant="subtle"
+                size="xs"
+                class="gap-1 font-medium"
+                :title="ivaNatureHint(fiscal_document)"
+              >
+                <UIcon
+                  :name="ivaNatureIcon(fiscal_document)"
+                  class="size-3.5"
+                />
+                {{ ivaNatureLabel(fiscal_document) }}
+              </UBadge>
+              <span
+                v-else
+                class="text-2xs text-dimmed"
+              >
+                —
+              </span>
+            </td>
             <td class="px-4 py-3 text-right">
               <a
                 v-if="fiscal_document.rideUrl"
@@ -278,7 +383,7 @@ function setFilter(next: 'all' | FiscalDocumentStatus): void {
 
           <tr v-if="filtered.length === 0">
             <td
-              :colspan="props.selectable ? 9 : 8"
+              :colspan="props.selectable ? 10 : 9"
               class="px-4 py-10 text-center text-xs text-muted"
             >
               {{ props.fiscalDocuments.length === 0

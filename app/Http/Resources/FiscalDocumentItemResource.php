@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Resources;
 
 use App\Domain\FiscalDocuments\Models\FiscalDocumentItem;
+use App\Domain\FiscalDocuments\Models\IvaNatureRule;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -27,7 +28,10 @@ final class FiscalDocumentItemResource extends JsonResource
         $item = $this->resource;
         $classification = $item->relationLoaded('classification') ? $item->getRelation('classification') : null;
 
+        $reviewer = $item->relationLoaded('ivaNatureReviewer') ? $item->getRelation('ivaNatureReviewer') : null;
+
         return [
+            'id' => $item->id,
             'line_number' => $item->line_number,
             'description' => $item->description,
             'main_code' => $item->main_code,
@@ -46,6 +50,18 @@ final class FiscalDocumentItemResource extends JsonResource
                     'amount_cents' => (int) $tax->amount_cents,
                 ])->values()->all()
                 : [],
+            'iva_nature' => [
+                'value' => $item->iva_nature,
+                'status' => $item->iva_nature_status ?? FiscalDocumentItem::IVA_NATURE_PENDING,
+                'source' => $item->iva_nature_source ?? ($item->hasConfirmedIvaNature() ? FiscalDocumentItem::SOURCE_MANUAL : null),
+                'note' => $item->iva_nature_note,
+                'rule' => $this->rule($item),
+                'reviewed_by' => $reviewer === null ? null : [
+                    'id' => (int) $reviewer->getKey(),
+                    'name' => (string) $reviewer->name,
+                ],
+                'reviewed_at' => $item->iva_nature_reviewed_at?->toIso8601String(),
+            ],
             'classification' => [
                 'status' => $item->classification_status,
                 'expense_category_id' => $item->expense_category_id === null ? null : (int) $item->expense_category_id,
@@ -54,6 +70,28 @@ final class FiscalDocumentItemResource extends JsonResource
                 'confidence' => $classification === null ? null : (float) $classification->confidence,
                 'prompt_version' => $classification?->prompt_version,
             ],
+        ];
+    }
+
+    /**
+     * @return array{id: int, match_type: string, pattern: string}|null
+     */
+    private function rule(FiscalDocumentItem $item): ?array
+    {
+        if (! $item->relationLoaded('ivaNatureRule')) {
+            return null;
+        }
+
+        $rule = $item->getRelation('ivaNatureRule');
+
+        if (! $rule instanceof IvaNatureRule) {
+            return null;
+        }
+
+        return [
+            'id' => (int) $rule->getKey(),
+            'match_type' => (string) $rule->match_type->value,
+            'pattern' => (string) $rule->pattern,
         ];
     }
 

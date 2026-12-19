@@ -45,6 +45,8 @@ export interface Form104Line {
     sources: Form104Source[];
     requires_signoff: boolean;
     unavailable: boolean;
+    /** Cifra basada en naturaleza IVA parcialmente confirmada (F5-09c). */
+    incomplete?: boolean;
     manual: boolean;
     /** Cifra confirmada por el contador; reemplaza el cálculo automático. */
     overridden: boolean;
@@ -261,6 +263,30 @@ export interface Form104DeclarationMeta {
     total: number;
 }
 
+export interface Form104IvaNatureReconciliation {
+    confirmed_base_cents: number;
+    confirmed_tax_cents: number;
+    header_base_cents: number;
+    header_tax_cents: number;
+    diff_base_cents: number;
+    diff_tax_cents: number;
+}
+
+export interface Form104IvaNature {
+    items_total: number;
+    confirmed: number;
+    pending: number;
+    complete: boolean;
+    pending_base_cents: { sales: number; purchases: number };
+    sales: Record<string, { base_cents: number; tax_cents: number }>;
+    purchases: Record<string, { base_cents: number; tax_cents: number }>;
+    reconciliation: {
+        balanced: boolean | null;
+        sales?: Form104IvaNatureReconciliation;
+        purchases?: Form104IvaNatureReconciliation;
+    };
+}
+
 export interface Form104Draft {
     company: {
         public_id: string;
@@ -329,6 +355,8 @@ export interface Form104Draft {
         message: string;
         severity: string;
     }[];
+    /** Clasificación de naturaleza IVA del período (F5-09c). */
+    iva_nature?: Form104IvaNature;
     /** Cuestionario del paso 2 resuelto para el período (F5-09b). */
     profile: Form104Profile;
     official_form: {

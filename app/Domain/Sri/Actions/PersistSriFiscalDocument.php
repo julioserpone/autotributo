@@ -6,6 +6,7 @@ namespace App\Domain\Sri\Actions;
 
 use App\Domain\Classification\Actions\ClassifyFiscalDocumentItems;
 use App\Domain\Companies\Models\Company;
+use App\Domain\FiscalDocuments\Actions\ApplyIvaNatureRules;
 use App\Domain\FiscalDocuments\Models\FiscalDocument;
 use App\Domain\FiscalDocuments\Models\FiscalDocumentRelation;
 use App\Domain\Sri\Data\SriFiscalDocumentData;
@@ -38,7 +39,10 @@ use Throwable;
  */
 final readonly class PersistSriFiscalDocument
 {
-    public function __construct(private ClassifyFiscalDocumentItems $classifyItems) {}
+    public function __construct(
+        private ClassifyFiscalDocumentItems $classifyItems,
+        private ApplyIvaNatureRules $applyIvaNatureRules,
+    ) {}
 
     public function handle(
         Company $company,
@@ -137,7 +141,15 @@ final readonly class PersistSriFiscalDocument
 
             $fiscal_document->save();
 
+            /** @var array<string, array<string, mixed>> $preservedNatures */
+            $preservedNatures = [];
+
             if (! $isNew) {
+                // F5-09c: las líneas se recrean al reimportar, pero la
+                // naturaleza IVA confirmada es trabajo humano y se preserva
+                // por identidad de línea (número, código principal y texto
+                // normalizado), no por id de fila.
+                $preservedNatures = $this->snapshotIvaNatures($fiscal_document);
                 $fiscal_document->items()->delete();
                 $fiscal_document->taxes()->delete();
                 $fiscal_document->retentions()->delete();
@@ -146,6 +158,10 @@ final readonly class PersistSriFiscalDocument
             }
 
             $this->storeChildren($fiscal_document, $data);
+
+            if ($preservedNatures !== []) {
+                $this->restoreIvaNatures($fiscal_document, $preservedNatures);
+            }
 
             return new SriImportResult(
                 $fiscal_document,
@@ -158,6 +174,15 @@ final readonly class PersistSriFiscalDocument
         if ($result->outcome !== SriImportOutcome::Skipped) {
             try {
                 $this->classifyItems->handle($result->fiscal_document);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+
+            // Las reglas de naturaleza IVA son criterio explícito del contador:
+            // se aplican a líneas pendientes; un fallo no revierte la
+            // importación ni la deja sin las líneas ya persistidas.
+            try {
+                $this->applyIvaNatureRules->forDocument($result->fiscal_document);
             } catch (Throwable $exception) {
                 report($exception);
             }
@@ -193,6 +218,65 @@ final readonly class PersistSriFiscalDocument
             substr($data->issueDate, 0, 7),
             $data->accessKey,
         );
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    private function snapshotIvaNatures(FiscalDocument $fiscal_document): array
+    {
+        /** @var array<string, array<string, mixed>> $snapshot */
+        $snapshot = [];
+
+        $items = $fiscal_document->items()
+            ->where('iva_nature_status', 'confirmed')
+            ->whereNotNull('iva_nature')
+            ->get();
+
+        foreach ($items as $item) {
+            $snapshot[$this->ivaNatureKey(
+                (int) $item->line_number,
+                (string) ($item->main_code ?? ''),
+                (string) $item->normalized_description,
+            )] = [
+                'iva_nature' => $item->iva_nature,
+                'iva_nature_status' => $item->iva_nature_status,
+                'iva_nature_source' => $item->iva_nature_source,
+                'iva_nature_rule_id' => $item->iva_nature_rule_id,
+                'iva_nature_note' => $item->iva_nature_note,
+                'iva_nature_reviewed_by' => $item->iva_nature_reviewed_by,
+                'iva_nature_reviewed_at' => $item->iva_nature_reviewed_at,
+            ];
+        }
+
+        return $snapshot;
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>>  $snapshot
+     */
+    private function restoreIvaNatures(FiscalDocument $fiscal_document, array $snapshot): void
+    {
+        $items = $fiscal_document->items()->get();
+
+        foreach ($items as $item) {
+            $key = $this->ivaNatureKey(
+                (int) $item->line_number,
+                (string) ($item->main_code ?? ''),
+                (string) $item->normalized_description,
+            );
+
+            if (! isset($snapshot[$key])) {
+                continue;
+            }
+
+            $item->forceFill($snapshot[$key])->save();
+        }
+    }
+
+    private function ivaNatureKey(int $lineNumber, string $mainCode, string $normalizedDescription): string
+    {
+        return $lineNumber.'|'.$mainCode.'|'.$normalizedDescription;
     }
 
     private function storeChildren(FiscalDocument $fiscal_document, SriFiscalDocumentData $data): void

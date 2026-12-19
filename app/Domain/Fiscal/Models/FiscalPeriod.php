@@ -75,6 +75,13 @@ final class FiscalPeriod extends Model
         return $this->kind()->labelFor((int) $this->year, (int) $this->month);
     }
 
+    public function containsDate(Carbon|string $date): bool
+    {
+        $day = $date instanceof Carbon ? $date->copy()->startOfDay() : Carbon::parse($date)->startOfDay();
+
+        return $day->betweenIncluded($this->startsAt(), $this->endsAt());
+    }
+
     /**
      * Marca el período como agregado con éxito.
      */

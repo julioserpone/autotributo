@@ -25,6 +25,7 @@ final class PeriodAggregate extends Model
     /** @var array<string, string> */
     protected $casts = [
         'rate' => 'decimal:6',
+        'iva_nature' => 'string',
         'base_cents' => 'integer',
         'tax_cents' => 'integer',
         'retention_cents' => 'integer',

@@ -70,6 +70,7 @@ final readonly class Form104Draft
      * @param  array<string, mixed>  $profile
      * @param  array{status: string, declaration_id: int|null, period_label: string|null, fields: array<int|string, array<string, mixed>>}  $carry_forward
      * @param  list<array{code: string, field: string, message: string, severity: string}>  $validation_findings
+     * @param  array<string, mixed>  $iva_nature
      * @param  array{
      *     form_code: string,
      *     resolution: string,
@@ -89,6 +90,7 @@ final readonly class Form104Draft
         public array $profile,
         public array $carry_forward,
         public array $validation_findings,
+        public array $iva_nature,
         public array $official_form,
     ) {}
 
@@ -110,6 +112,7 @@ final readonly class Form104Draft
             'findings' => $this->findings,
             'profile' => $this->profile,
             'carry_forward' => $this->carry_forward,
+            'iva_nature' => $this->iva_nature,
             'validation_findings' => $this->validation_findings,
             'official_form' => $this->official_form,
         ];
