@@ -5,6 +5,9 @@ Todos los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
+### Security — Dependencias: guzzle 8.8.1 (2026-12-19)
+- **Aviso:** `guzzlehttp/guzzle` 8.7.0 quedó afectado por `PKSA-m2sm-vwsc-j9wy` (proxy request header usado como proxy HTTP en servidores CLI; versiones afectadas `>=8.0.0,<8.8.1`), lo que hizo fallar el paso «Dependency audit» del job Backend en `main` y en los PRs.
+- **Fix:** `composer update guzzlehttp/guzzle --with-dependencies` sube `guzzlehttp/guzzle` a 8.8.1 y `guzzlehttp/psr7` a 3.7.0 en `composer.lock`; `composer audit --no-interaction` queda sin avisos.
 ### Fixed — CI: actualización de seguridad de Symfony 8.2.1 a 8.2.2 (2026-12-16)
 - **Causa:** el 2026-12-16 Packagist publicó 27 avisos para Symfony 8.2.x (`symfony/http-foundation`, `symfony/http-kernel`, `symfony/mime`, `symfony/routing`, `symfony/mailer` y `symfony/error-handler`), todos corregidos en 8.2.2 (y 8.1.15 / 7.4.27 / 6.4.53 / 5.4.59 en sus ramas). El job «Backend (Pint, PHPStan, Pest)» fallaba en el paso «Dependency audit» (`composer audit`) tanto en `main` como en el PR #152 de Dependabot.
 - **Fix:** `composer update "symfony/*" --with-dependencies` sube los 12 paquetes `symfony/*` de 8.2.1 a 8.2.2 en `composer.lock`; sin cambios en `composer.json`. `composer audit --no-interaction` queda sin avisos.
