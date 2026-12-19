@@ -26,7 +26,7 @@ final class PeriodAggregateController extends Controller
         abort_unless(RolePermissions::sameTenant($company), 404);
         Gate::authorize('view', $company);
 
-        [$year, $month, $kind] = $this->period($request);
+        [$year, $month, $kind] = $this->period($request, $company);
 
         $period = FiscalPeriod::query()
             ->where('company_id', $company->id)
@@ -55,7 +55,7 @@ final class PeriodAggregateController extends Controller
         abort_unless(RolePermissions::sameTenant($company), 404);
         Gate::authorize('update', $company);
 
-        [$year, $month, $kind] = $this->period($request);
+        [$year, $month, $kind] = $this->period($request, $company);
 
         try {
             $period = $this->compute->handle($company, $year, $month, $kind);
@@ -80,7 +80,7 @@ final class PeriodAggregateController extends Controller
     /**
      * @return array{0: int, 1: int, 2: PeriodKind}
      */
-    private function period(Request $request): array
+    private function period(Request $request, Company $company): array
     {
         $validated = $request->validate([
             'year' => ['nullable', 'integer', 'between:2000,2100'],
@@ -88,7 +88,9 @@ final class PeriodAggregateController extends Controller
             'period_kind' => ['nullable', 'string', Rule::in(PeriodKind::values())],
         ]);
 
-        $kind = PeriodKind::fromValue($validated['period_kind'] ?? null);
+        $kind = is_string($validated['period_kind'] ?? null) && $validated['period_kind'] !== ''
+            ? PeriodKind::fromValue($validated['period_kind'])
+            : PeriodKind::from($company->iva_periodicity->value);
 
         return [
             (int) ($validated['year'] ?? now()->year),

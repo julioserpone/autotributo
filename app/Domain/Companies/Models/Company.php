@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Companies\Models;
 
 use App\Domain\Audit\Concerns\Auditable;
+use App\Domain\Companies\Enums\IvaPeriodicity;
 use App\Domain\Companies\Enums\TaxRegime;
 use App\Domain\Tenancy\Models\Concerns\BelongsToTenant;
 use Database\Factories\CompanyFactory;
@@ -31,6 +32,8 @@ use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
  * @property TaxRegime $regime
  * @property bool $is_accounting_required
  * @property bool $is_withholding_agent
+ * @property bool $is_exporter
+ * @property IvaPeriodicity $iva_periodicity
  * @property string|null $withholding_resolution
  * @property string|null $economic_activity_code
  * @property string|null $address
@@ -67,11 +70,19 @@ final class Company extends Model implements AuditableContract
     /** @var list<string> */
     protected $guarded = [];
 
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'is_exporter' => false,
+        'iva_periodicity' => 'monthly',
+    ];
+
     /** @var array<string, string> */
     protected $casts = [
         'regime' => TaxRegime::class,
         'is_accounting_required' => 'boolean',
         'is_withholding_agent' => 'boolean',
+        'is_exporter' => 'boolean',
+        'iva_periodicity' => IvaPeriodicity::class,
         'fiscal_year_start_month' => 'integer',
         'settings' => 'array',
     ];

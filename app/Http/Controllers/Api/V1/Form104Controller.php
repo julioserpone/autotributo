@@ -95,7 +95,7 @@ final class Form104Controller extends Controller
                 (int) $validated['year'],
                 (int) $validated['month'],
                 $validated['reason'] ?? null,
-                PeriodKind::fromValue($validated['period_kind'] ?? null),
+                $this->kindFor($company, $validated['period_kind'] ?? null),
             );
         } catch (FiscalDeclarationNotReady $exception) {
             return ProblemDetails::make(
@@ -131,7 +131,7 @@ final class Form104Controller extends Controller
                 $user,
                 (int) $validated['year'],
                 (int) $validated['month'],
-                PeriodKind::fromValue($validated['period_kind'] ?? null),
+                $this->kindFor($company, $validated['period_kind'] ?? null),
                 $validated['reason'] ?? null,
             );
         } catch (FiscalDeclarationNotReady $exception) {
@@ -156,7 +156,7 @@ final class Form104Controller extends Controller
         abort_unless(RolePermissions::sameTenant($company), 404);
         Gate::authorize('viewAny', TaxDeclaration::class);
 
-        [$year, $month, $kind] = $this->periodFrom($request);
+        [$year, $month, $kind] = $this->periodFrom($request, $company);
 
         return response()->json([
             'data' => $this->resolveProfile->handle($company, $year, $month, $kind),
@@ -173,7 +173,7 @@ final class Form104Controller extends Controller
         abort_unless($user instanceof User, 401);
 
         $validated = $request->validated();
-        $kind = PeriodKind::fromValue($validated['period_kind'] ?? null);
+        $kind = $this->kindFor($company, $validated['period_kind'] ?? null);
         $year = (int) $validated['year'];
         $month = $kind->startMonth((int) $validated['month']);
 
@@ -213,7 +213,7 @@ final class Form104Controller extends Controller
         abort_unless($user instanceof User, 401);
 
         $validated = $request->validated();
-        $kind = PeriodKind::fromValue($validated['period_kind'] ?? null);
+        $kind = $this->kindFor($company, $validated['period_kind'] ?? null);
         $year = (int) $validated['year'];
         $month = $kind->startMonth((int) $validated['month']);
 
@@ -253,7 +253,7 @@ final class Form104Controller extends Controller
             'period_kind' => ['nullable', 'string', Rule::in(PeriodKind::values())],
         ]);
 
-        $kind = PeriodKind::fromValue($request->input('period_kind'));
+        $kind = $this->kindFor($company, $request->input('period_kind'));
         $year = (int) $request->input('year');
         $month = $kind->startMonth((int) $request->input('month'));
 
@@ -419,7 +419,7 @@ final class Form104Controller extends Controller
             'period_kind' => ['nullable', 'string', Rule::in(PeriodKind::values())],
         ]);
 
-        $kind = PeriodKind::fromValue($request->query('period_kind'));
+        $kind = $this->kindFor($company, $request->query('period_kind'));
         $year = (int) $request->query('year', (string) now()->year);
         $month = $kind->startMonth((int) $request->query('month', (string) now()->month));
 
@@ -471,7 +471,7 @@ final class Form104Controller extends Controller
 
         Gate::authorize('viewAny', FormLine::class);
 
-        [$year, $month, $kind] = $this->periodFrom($request);
+        [$year, $month, $kind] = $this->periodFrom($request, $company);
 
         $draft = $this->build->handle($company, $year, $month, $kind);
 
@@ -483,7 +483,7 @@ final class Form104Controller extends Controller
      *
      * @return array{0: int, 1: int, 2: PeriodKind}
      */
-    private function periodFrom(Request $request): array
+    private function periodFrom(Request $request, Company $company): array
     {
         $validated = $request->validate([
             'year' => ['nullable', 'integer', 'between:2000,2100'],
@@ -491,7 +491,7 @@ final class Form104Controller extends Controller
             'period_kind' => ['nullable', 'string', Rule::in(PeriodKind::values())],
         ]);
 
-        $kind = PeriodKind::fromValue($validated['period_kind'] ?? null);
+        $kind = $this->kindFor($company, $validated['period_kind'] ?? null);
         $year = (int) ($validated['year'] ?? now()->year);
         $month = $kind->startMonth((int) ($validated['month'] ?? now()->month));
 
@@ -599,6 +599,18 @@ final class Form104Controller extends Controller
             'El ciclo de vida no permite esta acción',
             $exception->getMessage(),
         );
+    }
+
+    /**
+     * Periodicidad explícita de la petición o, si falta, la del contribuyente.
+     */
+    private function kindFor(Company $company, mixed $value): PeriodKind
+    {
+        if (is_string($value) && $value !== '') {
+            return PeriodKind::fromValue($value);
+        }
+
+        return PeriodKind::from($company->iva_periodicity->value);
     }
 
     private function resolveCompany(Request $request): ?Company

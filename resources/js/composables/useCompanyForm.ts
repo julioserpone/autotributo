@@ -3,7 +3,7 @@ import { ref } from 'vue';
 import { useToast } from '@nuxt/ui/composables/useToast';
 
 import { ApiError } from '@/lib/api';
-import type { Company, CompanyPayload } from '@/stores/company';
+import type { Company, CompanyPayload, IvaPeriodicity } from '@/stores/company';
 import { useCompanyStore } from '@/stores/company';
 
 /** Estado editable del formulario de contribuyentes (todo texto, sin nulos). */
@@ -14,6 +14,8 @@ export interface CompanyFormState {
     regime: string;
     is_accounting_required: boolean;
     is_withholding_agent: boolean;
+    is_exporter: boolean;
+    iva_periodicity: IvaPeriodicity;
     withholding_resolution: string;
     economic_activity_code: string;
     address: string;
@@ -32,6 +34,11 @@ export const regimeOptions = [
     { label: 'Sociedad', value: 'sociedad' },
 ];
 
+export const ivaPeriodicityOptions: { label: string; value: IvaPeriodicity }[] = [
+    { label: 'Mensual', value: 'monthly' },
+    { label: 'Semestral', value: 'semestral' },
+];
+
 export const monthOptions = Array.from({ length: 12 }, (_, index) => ({
     label: `Mes ${index + 1}`,
     value: index + 1,
@@ -45,6 +52,8 @@ export function emptyCompanyForm(): CompanyFormState {
         regime: 'general',
         is_accounting_required: true,
         is_withholding_agent: false,
+        is_exporter: false,
+        iva_periodicity: 'monthly',
         withholding_resolution: '',
         economic_activity_code: '',
         address: '',
@@ -62,6 +71,8 @@ export function companyToForm(company: Company): CompanyFormState {
         regime: company.regime,
         is_accounting_required: company.is_accounting_required,
         is_withholding_agent: company.is_withholding_agent,
+        is_exporter: company.is_exporter,
+        iva_periodicity: company.iva_periodicity,
         withholding_resolution: company.withholding_resolution ?? '',
         economic_activity_code: company.economic_activity_code ?? '',
         address: company.address ?? '',
@@ -79,6 +90,8 @@ export function formToPayload(form: CompanyFormState): CompanyPayload {
         regime: form.regime,
         is_accounting_required: form.is_accounting_required,
         is_withholding_agent: form.is_withholding_agent,
+        is_exporter: form.is_exporter,
+        iva_periodicity: form.iva_periodicity,
         withholding_resolution: form.is_withholding_agent
             ? form.withholding_resolution.trim() || null
             : null,

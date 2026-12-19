@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue';
 
 import type { Company } from '@/stores/company';
-import { useCompanyForm, monthOptions, regimeOptions } from '@/composables/useCompanyForm';
+import { ivaPeriodicityOptions, useCompanyForm, monthOptions, regimeOptions } from '@/composables/useCompanyForm';
 import EconomicActivityField from '@/components/companies/EconomicActivityField.vue';
 
 const props = defineProps<{
@@ -214,6 +214,10 @@ async function submit(): Promise<void> {
             v-model="form.is_withholding_agent"
             label="Agente de retención"
           />
+          <UCheckbox
+            v-model="form.is_exporter"
+            label="Exportador habitual"
+          />
           <UFormField
             v-if="form.is_withholding_agent"
             label="Resolución de agente de retención"
@@ -230,6 +234,21 @@ async function submit(): Promise<void> {
             />
           </UFormField>
         </div>
+
+        <UFormField
+          label="Periodicidad de IVA (Formulario 104)"
+          name="iva_periodicity"
+          :error="fieldErrors.iva_periodicity?.[0] ?? false"
+        >
+          <USelect
+            v-model="form.iva_periodicity"
+            :items="ivaPeriodicityOptions"
+            color="neutral"
+            variant="soft"
+            size="md"
+            class="w-full"
+          />
+        </UFormField>
 
         <div class="flex items-center justify-end gap-2 pt-2">
           <UButton

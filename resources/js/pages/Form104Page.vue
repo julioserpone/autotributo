@@ -381,7 +381,9 @@ function applyQueryPeriod(): void {
         store.setPeriod(
             queryYear,
             queryMonth,
-            queryKind === 'semestral' || queryKind === 'annual' ? queryKind : 'monthly',
+            queryKind === 'semestral' || queryKind === 'annual'
+                ? queryKind
+                : (companyStore.activeCompany?.iva_periodicity ?? 'monthly'),
         );
     }
 }
@@ -391,12 +393,11 @@ watch(() => route.query, () => {
 });
 
 onMounted(async () => {
-    applyQueryPeriod();
-
     if (!companyStore.loaded) {
         await companyStore.fetchCompanies();
     }
 
+    applyQueryPeriod();
     await refresh();
 });
 </script>

@@ -6,6 +6,8 @@ import { ApiError, deleteJson, getJson, patchJson, postJson } from '@/lib/api';
 
 const STORAGE_KEY = 'autotributo.company';
 
+export type IvaPeriodicity = 'monthly' | 'semestral';
+
 export interface Company {
     id: string;
     ruc: string;
@@ -15,6 +17,9 @@ export interface Company {
     regime_label: string;
     is_accounting_required: boolean;
     is_withholding_agent: boolean;
+    is_exporter: boolean;
+    iva_periodicity: IvaPeriodicity;
+    iva_periodicity_label: string;
     withholding_resolution: string | null;
     economic_activity_code: string | null;
     address: string | null;
@@ -40,6 +45,8 @@ export interface CompanyPayload {
     regime?: string;
     is_accounting_required?: boolean;
     is_withholding_agent?: boolean;
+    is_exporter?: boolean;
+    iva_periodicity?: IvaPeriodicity;
     withholding_resolution?: string | null;
     economic_activity_code?: string | null;
     address?: string | null;

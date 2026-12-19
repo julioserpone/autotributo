@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Company;
 
+use App\Domain\Companies\Enums\IvaPeriodicity;
 use App\Domain\Companies\Enums\TaxRegime;
 use App\Domain\Companies\Models\Company;
 use App\Domain\Shared\Validation\ValidRuc;
@@ -54,6 +55,8 @@ final class UpdateCompanyRequest extends FormRequest
             'regime' => ['sometimes', 'required', 'string', Rule::enum(TaxRegime::class)],
             'is_accounting_required' => ['sometimes', 'boolean'],
             'is_withholding_agent' => ['sometimes', 'boolean'],
+            'is_exporter' => ['sometimes', 'boolean'],
+            'iva_periodicity' => ['sometimes', 'string', Rule::enum(IvaPeriodicity::class)],
             'withholding_resolution' => [
                 'sometimes',
                 'nullable',

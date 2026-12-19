@@ -26,6 +26,8 @@ function companyPayload(array $overrides = []): array
         'regime' => 'general',
         'is_accounting_required' => true,
         'is_withholding_agent' => false,
+        'is_exporter' => true,
+        'iva_periodicity' => 'semestral',
         'economic_activity_code' => '692001',
         'address' => 'Av. Amazonas N34-451',
         'email' => 'contacto@demo.test',
@@ -69,6 +71,9 @@ it('crea una empresa con RUC válido en el tenant activo', function (): void {
         ->assertJsonPath('data.ruc', '0602910945001')
         ->assertJsonPath('data.legal_name', 'Estudio Contable Demo S.A.')
         ->assertJsonPath('data.regime', 'general')
+        ->assertJsonPath('data.is_exporter', true)
+        ->assertJsonPath('data.iva_periodicity', 'semestral')
+        ->assertJsonPath('data.iva_periodicity_label', 'Semestral')
         ->assertJsonPath('data.status', Company::STATUS_ACTIVE)
         ->assertJsonStructure([
             'data' => [
@@ -80,6 +85,9 @@ it('crea una empresa con RUC válido en el tenant activo', function (): void {
                 'regime_label',
                 'is_accounting_required',
                 'is_withholding_agent',
+                'is_exporter',
+                'iva_periodicity',
+                'iva_periodicity_label',
                 'withholding_resolution',
                 'economic_activity_code',
                 'address',
@@ -196,12 +204,16 @@ it('actualiza el perfil tributario', function (): void {
             'is_accounting_required' => false,
             'is_withholding_agent' => true,
             'withholding_resolution' => 'NAC-DGERCGC23-00000015',
+            'is_exporter' => true,
+            'iva_periodicity' => 'semestral',
             'address' => 'Av. 6 de Diciembre N24-100',
         ])
         ->assertOk()
         ->assertJsonPath('data.legal_name', 'Comercial Andina Cía. Ltda.')
         ->assertJsonPath('data.regime', 'rimpe_emprendedor')
-        ->assertJsonPath('data.is_withholding_agent', true);
+        ->assertJsonPath('data.is_withholding_agent', true)
+        ->assertJsonPath('data.is_exporter', true)
+        ->assertJsonPath('data.iva_periodicity', 'semestral');
 
     $this->assertDatabaseHas('companies', [
         'id' => $this->company->id,
@@ -210,6 +222,8 @@ it('actualiza el perfil tributario', function (): void {
         'regime' => 'rimpe_emprendedor',
         'is_accounting_required' => false,
         'is_withholding_agent' => true,
+        'is_exporter' => true,
+        'iva_periodicity' => 'semestral',
         'withholding_resolution' => 'NAC-DGERCGC23-00000015',
     ]);
 });
@@ -223,14 +237,27 @@ it('exige resolución cuando la empresa es agente de retención', function (): v
         ->assertJsonValidationErrors('withholding_resolution');
 });
 
-it('rechaza régimen y mes fiscal inválidos', function (): void {
+it('rechaza régimen, periodicidad y mes fiscal inválidos', function (): void {
     $this->actingAs($this->owner)
         ->postJson('/api/v1/companies', companyPayload([
             'regime' => 'regimen_inventado',
+            'iva_periodicity' => 'trimestral',
             'fiscal_year_start_month' => 13,
         ]))
         ->assertUnprocessable()
-        ->assertJsonValidationErrors(['regime', 'fiscal_year_start_month']);
+        ->assertJsonValidationErrors(['regime', 'iva_periodicity', 'fiscal_year_start_month']);
+});
+
+it('usa por defecto contribuyente no exportador y periodicidad mensual', function (): void {
+    $payload = companyPayload(['ruc' => '1760001550001']);
+    unset($payload['is_exporter'], $payload['iva_periodicity']);
+
+    $this->actingAs($this->owner)
+        ->postJson('/api/v1/companies', $payload)
+        ->assertCreated()
+        ->assertJsonPath('data.is_exporter', false)
+        ->assertJsonPath('data.iva_periodicity', 'monthly')
+        ->assertJsonPath('data.iva_periodicity_label', 'Mensual');
 });
 
 it('archiva la empresa y la conserva con soft delete', function (): void {
