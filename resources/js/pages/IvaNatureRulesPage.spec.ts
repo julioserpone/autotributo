@@ -149,6 +149,23 @@ describe('IvaNatureRulesPage', () => {
         expect(wrapper.text()).toContain('1 omitidas en períodos cerrados');
     });
 
+    it('abre la ayuda del patrón con ejemplos y reglas de precedencia', async () => {
+        const wrapper = await mountPage();
+        const helpButton = wrapper.find('button[aria-label="Cómo usar el patrón"]');
+        expect(helpButton.exists()).toBe(true);
+
+        await helpButton.trigger('click');
+        await flushPromises();
+
+        const modalText = document.body.textContent ?? '';
+        expect(modalText).toContain('Cómo usar el patrón');
+        expect(modalText).toContain('No es una expresión regular');
+        expect(modalText).toContain('COAD_001');
+        expect(modalText).toContain('SERVICIO DE INTERNET');
+        expect(modalText).toContain('gana la de');
+        expect(modalText).toContain('código principal');
+    });
+
     it('aplica y elimina una regla existente', async () => {
         const wrapper = await mountPage();
 

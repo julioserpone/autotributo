@@ -5,6 +5,7 @@ import { ApiError } from '@/lib/api';
 import { ivaNatureOptions, type IvaDirection } from '@/lib/ivaNature';
 import AppPage from '@/components/layout/AppPage.vue';
 import AppShell from '@/layouts/AppShell.vue';
+import IvaNatureRulePatternHelpModal from '@/components/fiscal-documents/IvaNatureRulePatternHelpModal.vue';
 import { useAuthStore } from '@/stores/auth';
 import {
     useIvaNatureRulesStore,
@@ -68,6 +69,7 @@ const busyRuleId = ref<number | null>(null);
 const actionError = ref<string | null>(null);
 const actionNotice = ref<string | null>(null);
 const formErrors = ref<Record<string, string>>({});
+const patternHelpOpen = ref(false);
 
 function directionLabel(direction: string): string {
     if (direction === 'sales') return 'Ventas';
@@ -270,14 +272,28 @@ onMounted(() => {
           </UFormField>
 
           <UFormField
-            label="Patrón"
             name="pattern"
             :error="formErrors.pattern ?? false"
-            :hint="form.match_type === 'main_code' ? 'Código principal exacto, sin distinguir mayúsculas' : 'Descripción normalizada exacta (sin acentos ni mayúsculas)'"
           >
+            <template #label>
+              <span class="flex items-center gap-1">
+                Patrón
+                <UButton
+                  type="button"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  icon="i-lucide-help-circle"
+                  square
+                  aria-label="Cómo usar el patrón"
+                  title="Cómo usar el patrón"
+                  @click.prevent.stop="patternHelpOpen = true"
+                />
+              </span>
+            </template>
             <UInput
               v-model="form.pattern"
-              placeholder="Ej. COAD_001"
+              :placeholder="form.match_type === 'main_code' ? 'Ej. COAD_001' : 'Ej. SERVICIO DE INTERNET'"
               color="neutral"
               variant="outline"
               size="md"
@@ -456,6 +472,8 @@ onMounted(() => {
           </table>
         </div>
       </section>
+
+      <IvaNatureRulePatternHelpModal v-model:open="patternHelpOpen" />
     </AppPage>
   </AppShell>
 </template>
