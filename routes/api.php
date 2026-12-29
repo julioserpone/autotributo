@@ -185,6 +185,8 @@ Route::middleware(['web', 'tenant.context', 'tenant.active', 'auth', '2fa.setup'
             ->name('api.v1.form-104.index');
         Route::get('companies/{company}/form-104', [Form104Controller::class, 'show'])
             ->name('api.v1.companies.form-104.show');
+        Route::get('companies/{company}/form-104/coverage', [Form104Controller::class, 'coverage'])
+            ->name('api.v1.companies.form-104.coverage');
 
         // Overrides manuales del 104: cada casillero confirmado exige motivo y
         // devuelve el borrador recalculado.
@@ -201,6 +203,8 @@ Route::middleware(['web', 'tenant.context', 'tenant.active', 'auth', '2fa.setup'
             ->name('api.v1.companies.form-104.declarations.index');
         Route::get('companies/{company}/form-104/declarations/{declaration}', [Form104Controller::class, 'declarationShow'])
             ->name('api.v1.companies.form-104.declarations.show');
+        Route::get('companies/{company}/form-104/declarations/{declaration}/coverage', [Form104Controller::class, 'declarationCoverage'])
+            ->name('api.v1.companies.form-104.declarations.coverage');
         Route::get('companies/{company}/form-104/declaration', [Form104Controller::class, 'declaration'])
             ->name('api.v1.companies.form-104.declaration');
         Route::post('companies/{company}/form-104', [Form104Controller::class, 'store'])

@@ -8507,6 +8507,55 @@
                 }
             }
         },
+        "/v1/companies/{company}/form-104/coverage": {
+            "get": {
+                "operationId": "v1.companies.form-104.coverage",
+                "summary": "Diagn\u00f3stico de cobertura por casillero del borrador actual (F5-09h)",
+                "tags": [
+                    "Form104"
+                ],
+                "parameters": [
+                    {
+                        "name": "company",
+                        "in": "path",
+                        "required": true,
+                        "description": "The company public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`Form104CoverageResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Form104CoverageResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/v1/companies/{company}/form-104/overrides/{lineCode}": {
             "put": {
                 "operationId": "v1.companies.form-104.overrides.save",
@@ -9922,6 +9971,65 @@
                                                 "history",
                                                 "payload"
                                             ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/companies/{company}/form-104/declarations/{declaration}/coverage": {
+            "get": {
+                "operationId": "v1.companies.form-104.declarations.coverage",
+                "description": "Devuelve la cobertura de la foto guardada y su comparaci\u00f3n contra el\nborrador actual del mismo per\u00edodo (F5-09h).",
+                "summary": "Diagn\u00f3stico de cobertura de una declaraci\u00f3n persistida concreta",
+                "tags": [
+                    "Form104"
+                ],
+                "parameters": [
+                    {
+                        "name": "company",
+                        "in": "path",
+                        "required": true,
+                        "description": "The company public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "declaration",
+                        "in": "path",
+                        "required": true,
+                        "description": "The declaration ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`Form104CoverageResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Form104CoverageResource"
                                         }
                                     },
                                     "required": [
@@ -16336,6 +16444,122 @@
                     "email"
                 ],
                 "title": "ForgotPasswordRequest"
+            },
+            "Form104CoverageResource": {
+                "type": "object",
+                "properties": {
+                    "source": {
+                        "type": "string"
+                    },
+                    "company": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "period": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "declaration": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "additionalProperties": {}
+                    },
+                    "summary": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": [
+                                "integer",
+                                "boolean"
+                            ]
+                        }
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "documents": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "rates": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "reconciliation": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "gaps": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "closure": {
+                        "type": "object",
+                        "properties": {
+                            "ready": {
+                                "type": "boolean"
+                            },
+                            "blockers": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "required": [
+                            "ready",
+                            "blockers"
+                        ]
+                    },
+                    "comparison": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "has_differences": {
+                                "type": "boolean"
+                            },
+                            "differences": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "required": [
+                            "has_differences",
+                            "differences"
+                        ]
+                    }
+                },
+                "required": [
+                    "source",
+                    "company",
+                    "period",
+                    "declaration",
+                    "summary",
+                    "lines",
+                    "documents",
+                    "rates",
+                    "reconciliation",
+                    "gaps",
+                    "closure",
+                    "comparison"
+                ],
+                "title": "Form104CoverageResource"
             },
             "InviteUserRequest": {
                 "type": "object",

@@ -5,6 +5,14 @@ Todos los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
+### Security — Dependencias PHP: advisories del 2026-12-28 (2026-12-29)
+- **Aviso:** `composer audit` detectó 7 advisories (2 high, 3 medium, 2 low) en `egulias/email-validator` (≤4.0.5), `league/commonmark` (<2.11.1 y <2.12.0), `nesbot/carbon` (<3.17.0) y `nette/utils` (<4.1.7), lo que hizo fallar el job Backend del PR #169.
+- **Fix:** `composer update` de esas cuatro dependencias con `--with-dependencies`: `egulias/email-validator` 4.0.5→4.0.7, `league/commonmark` 2.10.12→2.12.1, `nesbot/carbon` 3.15.2→3.17.0 y `nette/utils` v4.1.6→v4.1.7; `composer audit` queda sin avisos.
+### Added — F5-09h: diagnóstico de cobertura por casillero del Formulario 104 (2026-12-29)
+- **Dominio:** `DiagnoseForm104Coverage` + `Form104Coverage` reutilizan `BuildForm104Draft` para clasificar cada casillero visible como `calculated`, `provisional`, `manual`, `no_source` o `not_applicable`, con motivos de carencia (`missing`), `gaps` agregados y `closure` (`ready`/`blockers`). Resume documentos e ítems pendientes (clasificación y naturaleza IVA), códigos de tarifa de `period_aggregates`, conciliación de naturaleza IVA y validaciones del SRI. El reporte no contiene PII: solo `company.public_id`, período, contadores y códigos.
+- **API y CLI:** `GET /api/v1/companies/{company}/form-104/coverage` (borrador), `GET .../form-104/declarations/{declaration}/coverage` (declaración persistida con comparación contra el borrador actual) y comando `fiscal:form104-coverage --company= --period= [--kind=] [--declaration=] [--json]`; el comando devuelve código de salida distinto de cero si quedan pendientes bloqueantes.
+- **UI:** `Form104CoveragePanel.vue` muestra resumen, bloqueos, carencias, conciliación y comparación con el borrador actual; integrado en `/declarations/104/datos` y en el resumen del asistente del 104.
+- **Pruebas y documentación:** `Form104CoverageApiTest`, `Form104CoveragePanel.spec.ts`, tests del store `form104`, `docs/openapi.json` regenerado, `docs/02-implementation-plan.md` y `docs/09-progress.md` actualizados.
 ### Security — Dependencias: guzzle 8.8.1 (2026-12-19)
 - **Aviso:** `guzzlehttp/guzzle` 8.7.0 quedó afectado por `PKSA-m2sm-vwsc-j9wy` (proxy request header usado como proxy HTTP en servidores CLI; versiones afectadas `>=8.0.0,<8.8.1`), lo que hizo fallar el paso «Dependency audit» del job Backend en `main` y en los PRs.
 - **Fix:** `composer update guzzlehttp/guzzle --with-dependencies` sube `guzzlehttp/guzzle` a 8.8.1 y `guzzlehttp/psr7` a 3.7.0 en `composer.lock`; `composer audit --no-interaction` queda sin avisos.
