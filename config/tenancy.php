@@ -88,6 +88,7 @@ return [
             'local',
             'public',
             's3',
+            'exports',
         ],
 
         /**
@@ -98,6 +99,7 @@ return [
         'root_override' => [
             'local' => '%storage_path%/app/private/tenants/%tenant%',
             'public' => '%storage_path%/app/public/tenants/%tenant%',
+            'exports' => '%storage_path%/app/private/tenants/%tenant%',
         ],
 
         /**

@@ -7,9 +7,12 @@ import AppShell from '@/layouts/AppShell.vue';
 import AppPage from '@/components/layout/AppPage.vue';
 import CompanyRequiredEmptyState from '@/components/companies/CompanyRequiredEmptyState.vue';
 import Form104DeclarationTable from '@/components/form104/Form104DeclarationTable.vue';
+import { downloadFromUrl } from '@/lib/download';
+import { useAuthStore } from '@/stores/auth';
 import { useCompanyStore } from '@/stores/company';
 import {
     useForm104Store,
+    type DeclarationExportFormat,
     type Form104DeclarationSummary,
 } from '@/stores/form104';
 
@@ -21,10 +24,18 @@ import {
  * tipo y estado, paginación y acciones por fila. Un borrador se puede editar;
  * una declaración aprobada o presentada solo se consulta.
  */
+const authStore = useAuthStore();
 const companyStore = useCompanyStore();
 const store = useForm104Store();
 const route = useRoute();
 const router = useRouter();
+
+// Solo owner y accountant exportan (US-27); los demás roles consultan.
+const canExport = computed(() => {
+    const role = authStore.user?.memberships?.[0]?.role ?? '';
+
+    return role === 'owner' || role === 'accountant';
+});
 
 const currentYear = new Date().getFullYear();
 const applying = ref(false);
@@ -143,6 +154,23 @@ function editDeclaration(declaration: Form104DeclarationSummary): void {
 
 function changePage(page: number): void {
     void refresh(page);
+}
+
+async function exportDeclaration(
+    declaration: Form104DeclarationSummary,
+    format: DeclarationExportFormat,
+): Promise<void> {
+    const id = companyId();
+
+    if (id === null) {
+        return;
+    }
+
+    const ready = await store.requestDeclarationExport(id, declaration.id, format);
+
+    if (ready?.status === 'completed' && ready.download_url !== null) {
+        downloadFromUrl(ready.download_url, ready.filename);
+    }
 }
 
 onMounted(async () => {
@@ -316,13 +344,35 @@ watch(
           </template>
         </UAlert>
 
+        <UAlert
+          v-if="store.exportError"
+          color="error"
+          variant="soft"
+          icon="i-lucide-alert-circle"
+          title="No se pudo exportar la declaración"
+          :description="store.exportError"
+        >
+          <template #actions>
+            <UButton
+              color="neutral"
+              variant="outline"
+              size="xs"
+              label="Cerrar"
+              @click="store.clearExportError()"
+            />
+          </template>
+        </UAlert>
+
         <Form104DeclarationTable
           :declarations="store.declarations"
           :meta="store.declarationsMeta"
           :loading="store.declarationsLoading"
           :has-filters="hasFilters"
+          :can-export="canExport"
+          :exporting-key="store.exportingKey"
           @view="viewDeclaration"
           @edit="editDeclaration"
+          @export="exportDeclaration"
           @page="changePage"
         />
       </template>

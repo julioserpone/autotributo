@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\ClassificationController;
 use App\Http\Controllers\Api\V1\ClassificationRuleController;
 use App\Http\Controllers\Api\V1\CompanyController;
 use App\Http\Controllers\Api\V1\DashboardController;
+use App\Http\Controllers\Api\V1\DeclarationExportController;
 use App\Http\Controllers\Api\V1\EconomicActivityCodeController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\ExpenseCategoryController;
@@ -251,6 +252,17 @@ Route::middleware(['web', 'tenant.context', 'tenant.active', 'auth', '2fa.setup'
             ->name('api.v1.companies.form-102.approve');
         Route::post('companies/{company}/form-102/{declaration}/file', [Form102Controller::class, 'file'])
             ->name('api.v1.companies.form-102.file');
+
+        // Exportaciones PDF/Excel de declaraciones (F5-08 / US-27). La
+        // generación corre en la cola `reports`; la descarga usa URL firmada
+        // con expiración y exige el permiso de exportación.
+        Route::post('companies/{company}/declarations/{declaration}/exports', [DeclarationExportController::class, 'store'])
+            ->name('api.v1.companies.declarations.exports.store');
+        Route::get('companies/{company}/declarations/{declaration}/exports/{export:public_id}', [DeclarationExportController::class, 'show'])
+            ->name('api.v1.companies.declarations.exports.show');
+        Route::get('exports/{export:public_id}/download', [DeclarationExportController::class, 'download'])
+            ->middleware('signed')
+            ->name('api.v1.exports.download');
 
         // Formulario 103 (F5-03).
         Route::get('companies/{company}/form-103', [Form103Controller::class, 'show'])

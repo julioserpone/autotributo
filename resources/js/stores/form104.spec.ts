@@ -565,3 +565,101 @@ describe('useForm104Store · declaraciones previas', () => {
         });
     });
 });
+
+describe('useForm104Store · exportaciones', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia());
+        mockedGetJson.mockReset();
+        mockedPostJson.mockReset();
+        mockedPutJson.mockReset();
+    });
+
+    const exportResponse = (overrides: Record<string, unknown> = {}) => ({
+        id: 'exp-1',
+        declaration_id: 12,
+        type: 'declaration_pdf',
+        format: 'pdf',
+        status: 'queued',
+        filename: null,
+        mime_type: null,
+        size: null,
+        checksum: null,
+        error: null,
+        expired: false,
+        expires_at: null,
+        download_url: null,
+        created_at: '2026-12-29T10:00:00Z',
+        updated_at: '2026-12-29T10:00:00Z',
+        completed_at: null,
+        ...overrides,
+    });
+
+    it('solicita la exportación y consulta el estado hasta completarla (F5-08)', async () => {
+        mockedPostJson.mockResolvedValueOnce({ data: exportResponse() });
+        mockedGetJson.mockResolvedValueOnce({
+            data: exportResponse({
+                status: 'completed',
+                filename: '104-1790016919001-2026-09-v1.pdf',
+                download_url: 'http://localhost/api/v1/exports/exp-1/download?signature=abc',
+            }),
+        });
+
+        const store = useForm104Store();
+        const result = await store.requestDeclarationExport('company-1', 12, 'pdf', { pollIntervalMs: 0 });
+
+        expect(mockedPostJson).toHaveBeenCalledWith(
+            '/api/v1/companies/company-1/declarations/12/exports',
+            { format: 'pdf' },
+        );
+        expect(mockedGetJson).toHaveBeenCalledWith(
+            '/api/v1/companies/company-1/declarations/12/exports/exp-1',
+        );
+        expect(result?.status).toBe('completed');
+        expect(result?.download_url).toContain('signature=abc');
+        expect(store.exportingKey).toBeNull();
+        expect(store.exportError).toBeNull();
+    });
+
+    it('expone el error legible cuando la exportación falla', async () => {
+        mockedPostJson.mockResolvedValueOnce({
+            data: exportResponse({ status: 'failed', error: 'Tipo de exportación no soportado.' }),
+        });
+
+        const store = useForm104Store();
+        const result = await store.requestDeclarationExport('company-1', 12, 'xlsx', { pollIntervalMs: 0 });
+
+        expect(result?.status).toBe('failed');
+        expect(store.exportError).toBe('Tipo de exportación no soportado.');
+        expect(store.exportingKey).toBeNull();
+    });
+
+    it('expone el error de la petición y libera el estado de carga', async () => {
+        mockedPostJson.mockRejectedValueOnce(new Error('No tienes permiso para exportar.'));
+
+        const store = useForm104Store();
+
+        await expect(
+            store.requestDeclarationExport('company-1', 12, 'pdf', { pollIntervalMs: 0 }),
+        ).resolves.toBeNull();
+        expect(store.exportError).toBe('No tienes permiso para exportar.');
+        expect(store.exportingKey).toBeNull();
+
+        store.clearExportError();
+        expect(store.exportError).toBeNull();
+    });
+
+    it('avisa cuando el artefacto no queda listo a tiempo', async () => {
+        mockedPostJson.mockResolvedValueOnce({ data: exportResponse() });
+        mockedGetJson.mockResolvedValueOnce({ data: exportResponse({ status: 'processing' }) });
+
+        const store = useForm104Store();
+        const result = await store.requestDeclarationExport('company-1', 12, 'pdf', {
+            pollIntervalMs: 0,
+            maxAttempts: 1,
+        });
+
+        expect(result?.status).toBe('processing');
+        expect(store.exportError).toContain('tardando');
+        expect(store.exportingKey).toBeNull();
+    });
+});

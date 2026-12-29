@@ -55,7 +55,7 @@ tests/
 ├── Fixtures/
 │   ├── xml/{fiscal_document,credit_note,debit_note,purchase_settlement,retention}/
 │   ├── sri-runs/
-│   └── golden/{104,103,102}/
+│   └── golden/{104,103,102}/   # 12 escenarios sintéticos F5-08 + README de procedencia
 └── Arch/ArchitectureTest.php
 ```
 
@@ -109,6 +109,8 @@ it('no permite ver facturas de otro tenant', function () {
         ->assertNotFound();
 });
 ```
+
+**Exportaciones (F5-08):** `GoldenDeclarationExportTest` compara cada escenario dorado con el texto extraído del PDF (sin comparar bytes) y con las tres hojas del XLSX celda por celda; `DeclarationExportApiTest` cubre la cola `reports`, la URL firmada y su expiración (403/410), la reutilización de una exportación en curso, los permisos (`assistant`/`viewer` no exportan), el fallo de tipo no soportado, el snapshot de texto del PDF del 104 y el aislamiento cross-tenant incluida la descarga firmada ajena (404).
 
 **Suite de aislamiento obligatoria** (una por recurso expuesto): `fiscal_documents`, `fiscal_document_items`, `companies`, `sync-runs`, `declarations`, `exports`, `classification_rules`, `audit_logs`.
 Incluye también: listados con `filter[company_id]` ajeno, `POST` con `company_id` ajeno, descarga de PDF/XLSX ajeno, y canales de broadcasting ajenos.

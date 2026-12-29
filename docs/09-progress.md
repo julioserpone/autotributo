@@ -13,7 +13,7 @@
 | F2 · Ingesta SRI | Completado | 12/12 + F2-13 + F2-16 | F2-16 · Ingesta de comprobantes emitidos (reimportación completa el receptor de retenciones) |
 | F3 · Motor fiscal + IA | En curso | 7/9 | F3-06 · Riesgos fiscales y hallazgos (#97) |
 | F4 · Frontend | En curso | 8/11 + F4-08b/F4-13 | F4-09 · Vista del Formulario 104 (estructura) |
-| F5 · Declaraciones | En curso | 8/9 + F5-01b | F5-04 · Formulario 102/101 |
+| F5 · Declaraciones | En curso | 8/9 + F5-01b | F5-08 · Exportaciones PDF/Excel y 12 escenarios dorados (pendiente firma del contador) |
 | F6 · Hardening y beta | Pendiente | 0/8 | — |
 
 > El recuento usa las tareas de `docs/02-implementation-plan.md`. Las slices de F1-03 y F4-03 y las tareas nuevas (F1-03e/f/g, F2-13/14/15/16, F4-03a/b/c, F4-08b, F4-12, F4-13) se detallan abajo y no alteran el denominador de la fase.
@@ -101,7 +101,7 @@
 |---|---|---|---|
 | F3 · Motor fiscal + IA | F3-01…F3-09 | En curso (8/9) | P2 (F3-08 evaluación, bloqueada por dataset) · pendiente firma del contador |
 | F4 · Frontend | F4-01…F4-11 (+ F4-08b, F4-12, F4-13) | En curso (8/11 + F4-08b/F4-13) | P2 (F4-10/11/12) |
-| F5 · Declaraciones | F5-01…F5-09 | En curso (8/9 + F5-01b, F5-09d, F5-09f) | **P1:** F5-02 base y F5-05 ciclo de vida completados · **P1.5:** F5-07 validación integral completada · **P2:** F5-06 reconciliación, F5-03 Formulario 103, F5-04 Formulario 102/101, F5-09d ajustes NC/ND y F5-09f arrastre y validaciones del SRI completados · resto F5-08/F5-09 tras firma; flujo de aprobación interna operativo |
+| F5 · Declaraciones | F5-01…F5-09 | En curso (8/9 + F5-01b, F5-09d, F5-09f, F5-08) | **P1:** F5-02 base y F5-05 ciclo de vida completados · **P1.5:** F5-07 validación integral completada · **P2:** F5-06 reconciliación, F5-03 Formulario 103, F5-04 Formulario 102/101, F5-09d ajustes NC/ND y F5-09f arrastre y validaciones del SRI completados · F5-08 exportaciones implementado y 12 escenarios dorados **pendientes de firma del contador** · resto F5-09 tras firma; flujo de aprobación interna operativo |
 | F6 · Hardening y beta | F6-01…F6-08 | Pendiente | P3 (lanzamiento) |
 
 ## Registro de PRs recientes (2026-11-06 → 2026-11-23)
@@ -611,3 +611,13 @@ recibidos queda intacto.
 - **Bandeja:** `FiscalDocumentResource` expone `iva_nature` (`status`: `pending/partial/complete/not_applicable`, `items_total`, `confirmed`, `pending`) y el listado filtra `iva_nature=pending|complete`. `FiscalDocumentTable.vue` muestra badge por fila y contador de comprobantes por clasificar; `FiscalDocumentInboxPage.vue` agrega el filtro y refresca el listado tras confirmar en el drawer. `FiscalDocumentItemsClassification.vue` muestra origen/regla, checkbox para crear regla y acción de reversión.
 - **Gestión:** página `/iva-nature-rules` (`IvaNatureRulesPage.vue`) con formulario de creación/actualización, listado filtrable por dirección y acciones de aplicar/eliminar habilitadas solo con `rules.manage`.
 - **Pruebas:** `IvaNatureRulesApiTest` (12), resumen/filtro/reversión en `FiscalDocumentItemIvaNatureApiTest`, `FiscalDocumentItemsClassification.spec.ts`, `FiscalDocumentTable.spec.ts` e `IvaNatureRulesPage.spec.ts`. Suite Vitest completa (40 archivos, 238 pruebas), typecheck, ESLint y OpenAPI regenerado.
+
+## Revisión 2026-12-29 — exportaciones y validación contable (F5-08)
+
+- **Esquema y modelo:** migración `exports` (estado `queued`/`processing`/`completed`/`failed`, artefacto, huella SHA-256, expiración y error legible) y columnas `tax_declarations.pdf_path`/`xlsx_path`; `Export` con `BelongsToTenant` y `TaxDeclaration::booted()` permite actualizar esas dos rutas sin romper la inmutabilidad del contenido aprobado.
+- **Generación asíncrona:** `RequestDeclarationExport` reutiliza una exportación activa del mismo tipo (sin duplicar jobs), audita `export` y despacha `GenerateDeclarationExportJob` en la cola `reports` con `TenantAware`. El job guarda el PDF/XLSX en el disco privado `exports`, calcula tamaño y checksum, y marca `failed` con mensaje legible si falla.
+- **Formatos:** `DeclarationExportName` produce nombres predecibles `104-{RUC}-{YYYY-MM}-v{n}.{ext}`; `DeclarationPdfRenderer` (Dompdf) renderiza 104/103/102 con branding del estudio (nombre, logo, color, responsable y firma) y advertencias de validación; `DeclarationExcelBuilder` (PhpSpreadsheet) genera `Resumen`, `Detalle` y `Comprobantes` con importes en centavos enteros. CSV ATS queda diferido por ser opcional MVP+.
+- **API y permisos:** `POST /api/v1/companies/{company}/declarations/{declaration}/exports` (202), `GET .../exports/{export}` y `GET /api/v1/exports/{export}/download` (URL firmada con expiración, `REPORTS_SIGNED_URL_TTL_MINUTES`). `TaxDeclarationPolicy::export()` exige `owner`/`accountant`; `viewer`/`assistant` reciben 403; una URL expirada responde 403 y un artefacto expirado 410; exportaciones de otro tenant 404. `pdf_path`/`xlsx_path` se exponen en las respuestas de declaración 104/103/102.
+- **UI:** `Form104DeclarationsPage.vue` y `Form104DeclarationTable.vue` añaden botones PDF/Excel por fila (visibles solo para `owner`/`accountant`), estado de generación, encuesta de estado en `useForm104Store().requestDeclarationExport` y descarga por la URL firmada; banner de error con cierre.
+- **Pruebas:** `DeclarationExportNameTest` (6), `DeclarationExportApiTest` (incluye 103/102, PDF/Excel, cola `reports`, URL firmada y expiración 403/410, permisos, tipo no soportado, snapshot de texto del PDF y aislamiento cross-tenant con descarga ajena), `GoldenDeclarationExportTest` (12 escenarios contra PDF y Excel con invariantes y cifras), Vitest del store y de la página. Fixtures sintéticos en `tests/Fixtures/golden/{104,103,102}/` con `README.md` de procedencia.
+- **Firma contable:** los 12 escenarios y `docs/fiscal-signoff.md` escenario 12 quedan **pendientes de revisión y firma del contador** (`review_status = pending-accountant-review`); no se declaran aprobados sin evidencia registrada.
