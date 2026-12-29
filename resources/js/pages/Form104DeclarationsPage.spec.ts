@@ -72,7 +72,12 @@ function buildRouter() {
             { path: '/declarations/104/nueva', name: 'form-104-new', component: Empty },
             {
                 path: '/declarations/104/declaracion/:declarationId',
-                name: 'form-104-declaration',
+                name: 'form-104-declaration-view',
+                component: Empty,
+            },
+            {
+                path: '/declarations/104/borrador/:declarationId',
+                name: 'form-104-declaration-edit',
                 component: Empty,
             },
             { path: '/declarations/104/datos', name: 'form-104-data', component: Empty },
@@ -148,9 +153,35 @@ describe('Form104DeclarationsPage', () => {
         await buttonWithText(wrapper, 'Ver').trigger('click');
         await flushPromises();
 
-        expect(router.currentRoute.value.name).toBe('form-104-declaration');
+        // Un borrador se consulta en el asistente (modo consulta), no en la vista de lectura.
+        expect(router.currentRoute.value.name).toBe('form-104-declaration-edit');
         expect(router.currentRoute.value.params.declarationId).toBe('12');
         expect(router.currentRoute.value.query.mode).toBe('view');
+    });
+
+    it('abre una declaración cerrada en la vista de lectura del formulario', async () => {
+        flags.hasCompany = true;
+        flags.activeCompany = { id: 'company-1', legal_name: 'ACME C.A.' };
+
+        const store = useForm104Store();
+        store.declarations = [
+            summary({ id: 13, status: 'approved', status_label: 'Aprobada', editable: false }),
+        ];
+        store.declarationsMeta = { current_page: 1, last_page: 1, per_page: 15, total: 1 };
+        vi.spyOn(store, 'fetchDeclarations').mockResolvedValue(undefined);
+
+        const router = buildRouter();
+        await router.push('/declarations/104');
+        await router.isReady();
+
+        const wrapper = mountPage(router, pinia);
+        await flushPromises();
+
+        await buttonWithText(wrapper, 'Ver').trigger('click');
+        await flushPromises();
+
+        expect(router.currentRoute.value.name).toBe('form-104-declaration-view');
+        expect(router.currentRoute.value.params.declarationId).toBe('13');
     });
 
     it('oculta editar cuando la declaración es definitiva', async () => {

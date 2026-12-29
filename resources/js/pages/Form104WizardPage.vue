@@ -30,9 +30,9 @@ import {
  * Reproduce los cuatro pasos del portal del SRI en un stepper de Nuxt UI:
  * período fiscal, cuestionario, formulario por acordeones y resumen. El botón
  * de avance queda deshabilitado hasta que la etapa cumple su requisito y el
- * stepper no deja saltar a un paso posterior. En modo consulta muestra la foto
- * persistida de la declaración y bloquea el guardado; un borrador se puede
- * abrir en modo edición.
+ * stepper no deja saltar a un paso posterior. Solo se usa para crear o editar
+ * un borrador: una declaración cerrada se consulta en
+ * `Form104DeclarationViewPage`, con la réplica del formulario en lectura.
  */
 type StepKey = 'period' | 'questions' | 'form' | 'summary';
 
@@ -593,7 +593,8 @@ async function loadCoverage(): Promise<void> {
 
 /**
  * Carga el asistente: nueva declaración, edición de un borrador o consulta de
- * una declaración guardada.
+ * un borrador sin modificarlo. Si el identificador corresponde a una declaración
+ * cerrada, se redirige a la vista de lectura del formulario.
  */
 async function load(): Promise<void> {
     const id = companyId();
@@ -615,37 +616,50 @@ async function load(): Promise<void> {
             return;
         }
 
-        const wantsEdit = route.query.mode === 'edit';
-
-        if (wantsEdit && saved.status === 'draft') {
-            const progress = readProgress(id, savedId);
-
-            readOnly.value = false;
-            store.setPeriod(saved.year, saved.month, saved.period_kind);
-            await store.fetchDraft(id);
-            await store.fetchCoverage(id);
-            syncAnswers();
-
-            if (progress !== null
-                && progress.year === saved.year
-                && progress.month === saved.month
-                && progress.period_kind === saved.period_kind) {
-                applyPersistedProgress(progress);
-            } else {
-                step.value = 'period';
-            }
-
-            persistenceEnabled = true;
-            persistProgress();
+        if (saved.status !== 'draft') {
+            // Una declaración cerrada se consulta con la réplica del formulario
+            // oficial en solo lectura, no con el asistente.
+            await router.replace({
+                name: 'form-104-declaration-view',
+                params: { declarationId: saved.id },
+            });
 
             return;
         }
 
-        readOnly.value = true;
-        step.value = 'period';
-        store.hydrateDeclaration(saved);
-        await store.fetchCoverage(id, saved.id);
+        // «Ver» sobre un borrador abre el asistente en consulta; «Editar» lo
+        // abre para modificarlo.
+        const viewOnly = route.query.mode === 'view';
+
+        if (viewOnly) {
+            readOnly.value = true;
+            step.value = 'period';
+            store.hydrateDeclaration(saved);
+            await store.fetchCoverage(id, saved.id);
+            syncAnswers();
+
+            return;
+        }
+
+        const progress = readProgress(id, savedId);
+
+        readOnly.value = false;
+        store.setPeriod(saved.year, saved.month, saved.period_kind);
+        await store.fetchDraft(id);
+        await store.fetchCoverage(id);
         syncAnswers();
+
+        if (progress !== null
+            && progress.year === saved.year
+            && progress.month === saved.month
+            && progress.period_kind === saved.period_kind) {
+            applyPersistedProgress(progress);
+        } else {
+            step.value = 'period';
+        }
+
+        persistenceEnabled = true;
+        persistProgress();
 
         return;
     }
@@ -903,9 +917,8 @@ async function switchToEdit(): Promise<void> {
     }
 
     await router.replace({
-        name: 'form-104-declaration',
+        name: 'form-104-declaration-edit',
         params: { declarationId: declaration.value.id },
-        query: { mode: 'edit' },
     });
 
     await load();

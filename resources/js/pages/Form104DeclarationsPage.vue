@@ -21,8 +21,9 @@ import {
  *
  * Muestra las declaraciones previas del contribuyente antes de abrir el
  * asistente. La tabla replica la bandeja de comprobantes: filtros por período,
- * tipo y estado, paginación y acciones por fila. Un borrador se puede editar;
- * una declaración aprobada o presentada solo se consulta.
+ * tipo y estado, paginación y acciones por fila. Un borrador se puede editar
+ * en el asistente; una declaración aprobada o presentada solo se consulta en
+ * la vista de lectura del formulario.
  */
 const authStore = useAuthStore();
 const companyStore = useCompanyStore();
@@ -137,18 +138,29 @@ function createDeclaration(): void {
 }
 
 function viewDeclaration(declaration: Form104DeclarationSummary): void {
+    // Una declaración cerrada se consulta con la réplica del formulario en
+    // lectura; un borrador se abre en el asistente en modo consulta para no
+    // perder el recorrido de los pasos.
+    if (declaration.status === 'draft') {
+        void router.push({
+            name: 'form-104-declaration-edit',
+            params: { declarationId: declaration.id },
+            query: { mode: 'view' },
+        });
+
+        return;
+    }
+
     void router.push({
-        name: 'form-104-declaration',
+        name: 'form-104-declaration-view',
         params: { declarationId: declaration.id },
-        query: { mode: 'view' },
     });
 }
 
 function editDeclaration(declaration: Form104DeclarationSummary): void {
     void router.push({
-        name: 'form-104-declaration',
+        name: 'form-104-declaration-edit',
         params: { declarationId: declaration.id },
-        query: { mode: 'edit' },
     });
 }
 

@@ -5,6 +5,11 @@ Todos los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
+### Fixed — Formulario 104: declaración cerrada en modo lectura sin asistente (2026-12-29)
+- **Vista de lectura:** nueva `Form104DeclarationViewPage.vue` en `/declarations/104/declaracion/{id}` muestra la declaración cerrada con la réplica del formulario oficial del paso 3 (`Form104OfficialGrid`, no editable), cabecera del contribuyente, período y estado, e historial; ya no abre el asistente con stepper.
+- **Navegación:** «Ver» en la tabla lleva las declaraciones cerradas a la vista de lectura; un borrador sigue abriéndose en el asistente en modo consulta y «Editar» en edición (`/declarations/104/borrador/{id}`). El asistente redirige a la vista de lectura si recibe una declaración cerrada.
+- **Exportación desde la vista de lectura:** botones «PDF» y «Excel» en la barra de la declaración cerrada (solo `owner`/`accountant`, `TaxDeclarationPolicy::export`), con `useForm104Store().requestDeclarationExport`, descarga por la URL firmada y banner de error cerrrable; mismos permisos y patrón de la tabla.
+- **Pruebas:** `Form104DeclarationViewPage.spec.ts` (estado vacío, lectura sin edición, exportación PDF/Excel, roles sin permiso, error de exportación y redirección de borrador); ajustes en `Form104WizardPage.spec.ts` y `Form104DeclarationsPage.spec.ts`.
 ### Fixed — Formulario 104: el avance del asistente sobrevive al refresco (2026-12-29)
 - **Persistencia del avance:** `Form104WizardPage.vue` guarda en `sessionStorage` por empresa y declaración el paso activo, el período elegido, las respuestas aún no confirmadas del cuestionario y el motivo de cambio; al recargar restaura el período y el paso solo si sigue siendo accesible y limpia el estado al guardar borrador/definitiva o cambiar de período. Los overrides ya quedaban persistidos en el backend.
 - **Pruebas:** `Form104WizardPage.spec.ts` cubre la restauración tras refresco, el guardado incremental y la limpieza al guardar.

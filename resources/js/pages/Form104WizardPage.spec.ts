@@ -43,7 +43,12 @@ function buildRouter() {
       { path: "/declarations/104/nueva", name: "form-104-new", component: Form104WizardPage },
       {
         path: "/declarations/104/declaracion/:declarationId",
-        name: "form-104-declaration",
+        name: "form-104-declaration-view",
+        component: Empty,
+      },
+      {
+        path: "/declarations/104/borrador/:declarationId",
+        name: "form-104-declaration-edit",
         component: Form104WizardPage,
       },
       { path: "/declarations/104/datos", name: "form-104-data", component: Empty },
@@ -535,7 +540,7 @@ describe("Form104WizardPage", () => {
     expect(window.sessionStorage.getItem("autotributo:form104:wizard:company-1:new")).toBeNull();
   });
 
-  it("consulta una declaración definitiva sin permitir guardar", async () => {
+  it("redirige una declaración cerrada a la vista de lectura", async () => {
     flags.hasCompany = true;
     flags.activeCompany = { id: "company-1", legal_name: "ACME C.A." };
 
@@ -543,23 +548,15 @@ describe("Form104WizardPage", () => {
     vi.spyOn(store, "fetchDeclarationById").mockResolvedValue(savedDeclaration());
 
     const router = buildRouter();
-    await router.push("/declarations/104/declaracion/12?mode=view");
+    await router.push("/declarations/104/borrador/12");
     await router.isReady();
 
-    const wrapper = mountPage(router, pinia);
+    mountPage(router, pinia);
     await flushPromises();
 
-    expect(wrapper.text()).toContain("Esta declaración ya está cerrada");
-    expect(wrapper.text()).toContain("Aprobada");
-
-    await buttonWithText(wrapper, "Continuar").trigger("click");
-    await buttonWithText(wrapper, "Continuar").trigger("click");
-    await buttonWithText(wrapper, "Continuar").trigger("click");
-    await flushPromises();
-
-    expect(wrapper.text()).toContain("Historial");
-    expect(wrapper.text()).toContain("Volver a declaraciones");
-    expect(wrapper.findAll("button").some((button) => button.text().includes("Guardar definitiva"))).toBe(false);
+    expect(router.currentRoute.value.name).toBe("form-104-declaration-view");
+    expect(router.currentRoute.value.params.declarationId).toBe("12");
+    expect(window.sessionStorage.getItem("autotributo:form104:wizard:company-1:12")).toBeNull();
   });
 
   it("abre un borrador en modo edición", async () => {
@@ -575,7 +572,7 @@ describe("Form104WizardPage", () => {
     vi.spyOn(store, "fetchDraft").mockResolvedValue(undefined);
 
     const router = buildRouter();
-    await router.push("/declarations/104/declaracion/12?mode=edit");
+    await router.push("/declarations/104/borrador/12");
     await router.isReady();
 
     const wrapper = mountPage(router, pinia);
@@ -583,6 +580,36 @@ describe("Form104WizardPage", () => {
 
     expect(wrapper.text()).not.toContain("Esta declaración ya está cerrada");
     expect(buttonWithText(wrapper, "Continuar").attributes("disabled")).toBeUndefined();
+  });
+
+  it("consulta un borrador en modo lectura sin permitir guardar", async () => {
+    flags.hasCompany = true;
+    flags.activeCompany = { id: "company-1", legal_name: "ACME C.A." };
+
+    const store = useForm104Store();
+    vi.spyOn(store, "fetchDeclarationById").mockResolvedValue(
+      savedDeclaration({ status: "draft", status_label: "Borrador" }),
+    );
+
+    const router = buildRouter();
+    await router.push("/declarations/104/borrador/12?mode=view");
+    await router.isReady();
+
+    const wrapper = mountPage(router, pinia);
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Esta declaración ya está cerrada");
+    expect(wrapper.text()).toContain("Borrador");
+    expect(buttonWithText(wrapper, "Editar borrador")).toBeTruthy();
+
+    await buttonWithText(wrapper, "Continuar").trigger("click");
+    await buttonWithText(wrapper, "Continuar").trigger("click");
+    await buttonWithText(wrapper, "Continuar").trigger("click");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Historial");
+    expect(wrapper.text()).toContain("Volver a declaraciones");
+    expect(wrapper.findAll("button").some((button) => button.text().includes("Guardar definitiva"))).toBe(false);
   });
 
 
