@@ -7,6 +7,7 @@ import AppShell from '@/layouts/AppShell.vue';
 import AppPage from '@/components/layout/AppPage.vue';
 import CompanyRequiredEmptyState from '@/components/companies/CompanyRequiredEmptyState.vue';
 import Form104OfficialGrid from '@/components/form104/Form104OfficialGrid.vue';
+import Form104CoveragePanel from '@/components/form104/Form104CoveragePanel.vue';
 import { useMediaQuery } from '@/composables/useMediaQuery';
 import { useCompanyStore } from '@/stores/company';
 import {
@@ -401,7 +402,25 @@ async function refresh(): Promise<void> {
 
     await store.fetchDraft(id);
     await store.fetchDeclaration(id);
+    await store.fetchCoverage(id);
     syncAnswers();
+}
+
+/** F5-09h: carga la cobertura del borrador o de la declaración consultada. */
+async function loadCoverage(): Promise<void> {
+    const id = companyId();
+
+    if (id === null) {
+        return;
+    }
+
+    if (readOnly.value && declarationId.value !== null) {
+        await store.fetchCoverage(id, declarationId.value);
+
+        return;
+    }
+
+    await store.fetchCoverage(id);
 }
 
 /**
@@ -432,9 +451,11 @@ async function load(): Promise<void> {
             readOnly.value = false;
             store.setPeriod(saved.year, saved.month, saved.period_kind);
             await store.fetchDraft(id);
+            await store.fetchCoverage(id);
         } else {
             readOnly.value = true;
             store.hydrateDeclaration(saved);
+            await store.fetchCoverage(id, saved.id);
         }
 
         syncAnswers();
@@ -1196,6 +1217,14 @@ watch(
             icon="i-lucide-triangle-alert"
             title="No se pudo completar la operación"
             :description="store.lifecycleError"
+          />
+
+          <Form104CoveragePanel
+            :coverage="readOnly ? store.declarationCoverage : store.coverage"
+            :loading="store.coverageLoading"
+            :error="store.coverageError"
+            :title="readOnly ? 'Cobertura de la declaración guardada' : 'Diagnóstico de cobertura del borrador'"
+            @retry="loadCoverage"
           />
         </section>
 

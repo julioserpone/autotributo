@@ -514,6 +514,40 @@ describe('useForm104Store · declaraciones previas', () => {
         expect(store.declarationEditable).toBe(false);
     });
 
+    it('carga la cobertura del borrador y de una declaración concreta', async () => {
+        mockedGetJson.mockResolvedValueOnce({ data: { source: 'draft' } });
+        mockedGetJson.mockResolvedValueOnce({ data: { source: 'declaration' } });
+
+        const store = useForm104Store();
+        store.setPeriod(2026, 9);
+
+        await store.fetchCoverage('company-1');
+
+        expect(mockedGetJson).toHaveBeenCalledWith(
+            '/api/v1/companies/company-1/form-104/coverage?year=2026&month=9&period_kind=monthly',
+        );
+        expect(store.coverage).toEqual({ source: 'draft' });
+        expect(store.coverageLoading).toBe(false);
+
+        await store.fetchCoverage('company-1', 7);
+
+        expect(mockedGetJson).toHaveBeenCalledWith(
+            '/api/v1/companies/company-1/form-104/declarations/7/coverage',
+        );
+        expect(store.declarationCoverage).toEqual({ source: 'declaration' });
+    });
+
+    it('guarda el error cuando falla la cobertura', async () => {
+        mockedGetJson.mockRejectedValueOnce(new Error('Falla de red'));
+
+        const store = useForm104Store();
+
+        await store.fetchCoverage('company-1');
+
+        expect(store.coverageError).toBe('Falla de red');
+        expect(store.coverageLoading).toBe(false);
+    });
+
     it('limpia los filtros de la tabla', () => {
         const store = useForm104Store();
         store.declarationFilters.search = '2026';

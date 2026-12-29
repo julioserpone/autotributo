@@ -8,6 +8,7 @@ import AppPage from '@/components/layout/AppPage.vue';
 import CompanyRequiredEmptyState from '@/components/companies/CompanyRequiredEmptyState.vue';
 import DashboardPeriodPicker from '@/components/dashboard/DashboardPeriodPicker.vue';
 import Form104OfficialGrid from '@/components/form104/Form104OfficialGrid.vue';
+import Form104CoveragePanel from '@/components/form104/Form104CoveragePanel.vue';
 import { useCompanyStore } from '@/stores/company';
 import { useForm104Store, type DeclarationTransition, type Form104Line } from '@/stores/form104';
 import { formatCents, periodLabel, periodStatusColor, periodStatusLabel } from '@/lib/dashboard';
@@ -144,6 +145,11 @@ async function refresh(): Promise<void> {
 
     await store.fetchDraft(companyId);
     await store.fetchDeclaration(companyId);
+    await store.fetchCoverage(companyId);
+
+    if (store.declaration) {
+        await store.fetchCoverage(companyId, store.declaration.id);
+    }
 }
 
 /**
@@ -191,6 +197,11 @@ async function move(action: DeclarationTransition): Promise<void> {
         changeReason.value = '';
         filedReference.value = '';
         await store.fetchDraft(companyId);
+        await store.fetchCoverage(companyId);
+
+        if (store.declaration) {
+            await store.fetchCoverage(companyId, store.declaration.id);
+        }
     }
 }
 
@@ -211,6 +222,7 @@ async function recompute(): Promise<void> {
 
     if (ok) {
         await store.fetchDraft(companyId);
+        await store.fetchCoverage(companyId);
     }
 }
 
@@ -598,6 +610,23 @@ onMounted(async () => {
           icon="i-lucide-triangle-alert"
           title="No se pudo guardar el borrador"
           :description="store.saveError"
+        />
+
+        <Form104CoveragePanel
+          :coverage="store.coverage"
+          :loading="store.coverageLoading"
+          :error="store.coverageError"
+          title="Diagnóstico de cobertura del borrador"
+          @retry="refresh"
+        />
+
+        <Form104CoveragePanel
+          v-if="store.declaration"
+          :coverage="store.declarationCoverage"
+          :loading="store.coverageLoading"
+          :error="store.coverageError"
+          :title="`Cobertura de la declaración guardada · versión ${store.declaration.version}`"
+          @retry="refresh"
         />
 
         <UAlert

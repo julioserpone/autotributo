@@ -5,6 +5,11 @@ Todos los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
+### Added — F5-09h: diagnóstico de cobertura por casillero del Formulario 104 (2026-12-29)
+- **Dominio:** `DiagnoseForm104Coverage` + `Form104Coverage` reutilizan `BuildForm104Draft` para clasificar cada casillero visible como `calculated`, `provisional`, `manual`, `no_source` o `not_applicable`, con motivos de carencia (`missing`), `gaps` agregados y `closure` (`ready`/`blockers`). Resume documentos e ítems pendientes (clasificación y naturaleza IVA), códigos de tarifa de `period_aggregates`, conciliación de naturaleza IVA y validaciones del SRI. El reporte no contiene PII: solo `company.public_id`, período, contadores y códigos.
+- **API y CLI:** `GET /api/v1/companies/{company}/form-104/coverage` (borrador), `GET .../form-104/declarations/{declaration}/coverage` (declaración persistida con comparación contra el borrador actual) y comando `fiscal:form104-coverage --company= --period= [--kind=] [--declaration=] [--json]`; el comando devuelve código de salida distinto de cero si quedan pendientes bloqueantes.
+- **UI:** `Form104CoveragePanel.vue` muestra resumen, bloqueos, carencias, conciliación y comparación con el borrador actual; integrado en `/declarations/104/datos` y en el resumen del asistente del 104.
+- **Pruebas y documentación:** `Form104CoverageApiTest`, `Form104CoveragePanel.spec.ts`, tests del store `form104`, `docs/openapi.json` regenerado, `docs/02-implementation-plan.md` y `docs/09-progress.md` actualizados.
 ### Security — Dependencias: guzzle 8.8.1 (2026-12-19)
 - **Aviso:** `guzzlehttp/guzzle` 8.7.0 quedó afectado por `PKSA-m2sm-vwsc-j9wy` (proxy request header usado como proxy HTTP en servidores CLI; versiones afectadas `>=8.0.0,<8.8.1`), lo que hizo fallar el paso «Dependency audit» del job Backend en `main` y en los PRs.
 - **Fix:** `composer update guzzlehttp/guzzle --with-dependencies` sube `guzzlehttp/guzzle` a 8.8.1 y `guzzlehttp/psr7` a 3.7.0 en `composer.lock`; `composer audit --no-interaction` queda sin avisos.
