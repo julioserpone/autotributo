@@ -394,4 +394,17 @@ Fuente: última declaración 104 **cerrada** (`approved`/`filed`) del período a
 - **Validaciones:** `605 ≤ 615`, `606 ≤ 617`, `608 ≤ 619`, `802 ≤ 731` y `≤ 522`, `700 > 0 ⇒ 702 > 0`, `601`/`602` mutuamente excluyentes, `890 > 0 ⇒ 104` (declaración sustitutiva, pregunta 11). Solo se comparan casilleros con cifra conocida.
 - **Bloqueo:** una declaración con hallazgos `error` persistidos no se aprueba (422 `declaration-lifecycle-violation`).
 - **Pendiente de firma:** criterio de arrastre y validaciones; `563 = (411+412+415+416+417+418+420)/419` y `564` siguen sin estimarse en el borrador.
+## Diagnóstico de cobertura (F5-09h)
+
+`DiagnoseForm104Coverage` no cambia reglas ni cifras: clasifica los casilleros visibles del borrador para mostrar qué falta antes del cierre.
+
+| Estado | Significado |
+| :-- | :-- |
+| `calculated` | Tiene valor y no requiere firma ni confirmación manual. |
+| `provisional` | Tiene valor pero depende de firma del contador o de naturaleza IVA incompleta. |
+| `manual` | Confirmado por override con motivo, o pendiente de captura manual. |
+| `no_source` | Sin fuente de datos (incluye naturaleza IVA, arrastre, forma de pago o conciliación pendientes). |
+| `not_applicable` | El ruleset del período no usa el casillero. |
+
+Los bloqueos de cierre (`closure.blockers`) son orientativos para el operador: período sin agregados completos, naturaleza IVA o clasificación pendientes, arrastre o perfil incompletos, validaciones con error, casilleros sin fuente o provisionales y descuadre de naturaleza IVA.
 
