@@ -1,0 +1,39 @@
+E
+Estudio Contable Exportación
+Formulario 104 · Declaración tributaria
+ACME EXPORTACIONES S.A. · RUC 1790016919001
+Versión 1
+Aprobada
+Período
+Septiembre 2026
+(2026-09-01 — 2026-
+09-30)
+RUC	1790016919001
+Contribuyente
+ACME EXPORTACIONES
+S.A.
+Resolución	NAC-DGERCGC16-00000210
+Estado	Aprobada	Huella	d414f32780808c75c66fa31cbb28435dd8b769cec9d08591dc55629c4032cbcb
+VENTAS
+Casillero Concepto	Valor
+401 Ventas locales tarifa 15 %	5,000.00
+411 Ventas locales tarifa 15 % (netas)	5,000.00
+421 IVA generado tarifa 15 %	750.00
+ADQUISICIONES
+Casillero Concepto	Valor
+500 Adquisiciones locales con crédito	2,000.00
+520 Base imponible tarifa 15 %	2,000.00
+564 IVA acreditado proporcional · Confirmado por el contador
+Confirmado por el contador
+300.00
+RESUMEN
+Casillero Concepto	Valor
+601 IVA causado	750.00
+602 Crédito tributario aplicable	300.00
+615 Subtotal impuesto a pagar	450.00
+902 Total a pagar	450.00
+María Contadora
+Contadora pública autorizada
+Fecha: 29/12/2026
+Generado por Estudio Contable Exportación el 29/12/2026 10:00 · Formulario 104 v1 · Las cifras provienen de la declaración persistida
+(d414f32780808c75c66fa31cbb28435dd8b769cec9d08591dc55629c4032cbcb).

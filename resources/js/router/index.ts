@@ -18,6 +18,7 @@ const FiscalFindingsPage = () => import('@/pages/FiscalFindingsPage.vue');
 const FiscalSignoffsPage = () => import('@/pages/FiscalSignoffsPage.vue');
 const PercentageTablesPage = () => import('@/pages/PercentageTablesPage.vue');
 const Form104DeclarationsPage = () => import('@/pages/Form104DeclarationsPage.vue');
+const Form104DeclarationViewPage = () => import('@/pages/Form104DeclarationViewPage.vue');
 const Form104WizardPage = () => import('@/pages/Form104WizardPage.vue');
 const Form104Page = () => import('@/pages/Form104Page.vue');
 const Form103Page = () => import('@/pages/Form103Page.vue');
@@ -137,12 +138,20 @@ const router = createRouter({
             meta: { title: 'Nueva declaración 104', requiresCompany: true },
         },
         {
-            // Consulta o edición de una declaración guardada. El query `mode`
-            // decide si se abre la foto persistida o el borrador editable.
+            // Consulta de una declaración cerrada: foto guardada con la réplica
+            // del formulario oficial en modo lectura, sin asistente.
             path: '/declarations/104/declaracion/:declarationId',
-            name: 'form-104-declaration',
-            component: Form104WizardPage,
+            name: 'form-104-declaration-view',
+            component: Form104DeclarationViewPage,
             meta: { title: 'Declaración 104', requiresCompany: true },
+        },
+        {
+            // Edición o consulta de un borrador: el asistente es el que permite
+            // recorrer los pasos y modificar la declaración.
+            path: '/declarations/104/borrador/:declarationId',
+            name: 'form-104-declaration-edit',
+            component: Form104WizardPage,
+            meta: { title: 'Borrador 104', requiresCompany: true },
         },
         {
             // Vista plana con todos los casilleros del formulario calculado.

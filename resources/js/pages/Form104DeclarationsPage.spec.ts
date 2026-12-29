@@ -3,8 +3,14 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { downloadFromUrl } from '@/lib/download';
 import Form104DeclarationsPage from '@/pages/Form104DeclarationsPage.vue';
+import { useAuthStore } from '@/stores/auth';
 import { useForm104Store, type Form104DeclarationSummary } from '@/stores/form104';
+
+vi.mock('@/lib/download', () => ({ downloadFromUrl: vi.fn() }));
+
+const mockedDownloadFromUrl = vi.mocked(downloadFromUrl);
 
 const flags = {
     loaded: true,
@@ -66,7 +72,12 @@ function buildRouter() {
             { path: '/declarations/104/nueva', name: 'form-104-new', component: Empty },
             {
                 path: '/declarations/104/declaracion/:declarationId',
-                name: 'form-104-declaration',
+                name: 'form-104-declaration-view',
+                component: Empty,
+            },
+            {
+                path: '/declarations/104/borrador/:declarationId',
+                name: 'form-104-declaration-edit',
                 component: Empty,
             },
             { path: '/declarations/104/datos', name: 'form-104-data', component: Empty },
@@ -103,6 +114,8 @@ describe('Form104DeclarationsPage', () => {
         flags.loading = false;
         flags.hasCompany = false;
         flags.activeCompany = null;
+        useAuthStore().user = null;
+        mockedDownloadFromUrl.mockReset();
     });
 
     it('muestra el estado vacío cuando no hay contribuyentes', async () => {
@@ -140,9 +153,35 @@ describe('Form104DeclarationsPage', () => {
         await buttonWithText(wrapper, 'Ver').trigger('click');
         await flushPromises();
 
-        expect(router.currentRoute.value.name).toBe('form-104-declaration');
+        // Un borrador se consulta en el asistente (modo consulta), no en la vista de lectura.
+        expect(router.currentRoute.value.name).toBe('form-104-declaration-edit');
         expect(router.currentRoute.value.params.declarationId).toBe('12');
         expect(router.currentRoute.value.query.mode).toBe('view');
+    });
+
+    it('abre una declaración cerrada en la vista de lectura del formulario', async () => {
+        flags.hasCompany = true;
+        flags.activeCompany = { id: 'company-1', legal_name: 'ACME C.A.' };
+
+        const store = useForm104Store();
+        store.declarations = [
+            summary({ id: 13, status: 'approved', status_label: 'Aprobada', editable: false }),
+        ];
+        store.declarationsMeta = { current_page: 1, last_page: 1, per_page: 15, total: 1 };
+        vi.spyOn(store, 'fetchDeclarations').mockResolvedValue(undefined);
+
+        const router = buildRouter();
+        await router.push('/declarations/104');
+        await router.isReady();
+
+        const wrapper = mountPage(router, pinia);
+        await flushPromises();
+
+        await buttonWithText(wrapper, 'Ver').trigger('click');
+        await flushPromises();
+
+        expect(router.currentRoute.value.name).toBe('form-104-declaration-view');
+        expect(router.currentRoute.value.params.declarationId).toBe('13');
     });
 
     it('oculta editar cuando la declaración es definitiva', async () => {
@@ -190,5 +229,115 @@ describe('Form104DeclarationsPage', () => {
         expect(store.declarationFilters.search).toBe('2025');
         expect(fetchDeclarations).toHaveBeenCalledWith('company-1', 1);
         expect(wrapper.text()).toContain('No hay declaraciones que coincidan con los filtros');
+    });
+
+    it('exporta el PDF de una declaración y descarga la URL firmada', async () => {
+        flags.hasCompany = true;
+        flags.activeCompany = { id: 'company-1', legal_name: 'ACME C.A.' };
+        useAuthStore().user = {
+            id: 1,
+            name: 'María Contadora',
+            email: 'maria@autotributo.test',
+            memberships: [{ tenant_id: 1, role: 'accountant' }],
+        };
+
+        const store = useForm104Store();
+        store.declarations = [summary({ id: 12 })];
+        store.declarationsMeta = { current_page: 1, last_page: 1, per_page: 15, total: 1 };
+        vi.spyOn(store, 'fetchDeclarations').mockResolvedValue(undefined);
+        const requestExport = vi.spyOn(store, 'requestDeclarationExport').mockResolvedValue({
+            id: 'exp-1',
+            declaration_id: 12,
+            type: 'declaration_pdf',
+            format: 'pdf',
+            status: 'completed',
+            filename: '104-1790016919001-2026-09-v1.pdf',
+            mime_type: 'application/pdf',
+            size: 1234,
+            checksum: 'a'.repeat(64),
+            error: null,
+            expired: false,
+            expires_at: '2026-12-29T10:30:00Z',
+            download_url: 'http://localhost/api/v1/exports/exp-1/download?signature=abc',
+            created_at: '2026-12-29T10:00:00Z',
+            updated_at: '2026-12-29T10:00:00Z',
+            completed_at: '2026-12-29T10:00:05Z',
+        });
+
+        const router = buildRouter();
+        await router.push('/declarations/104');
+        await router.isReady();
+
+        const wrapper = mountPage(router, pinia);
+        await flushPromises();
+
+        await buttonWithText(wrapper, 'PDF').trigger('click');
+        await flushPromises();
+
+        expect(requestExport).toHaveBeenCalledWith('company-1', 12, 'pdf');
+        expect(mockedDownloadFromUrl).toHaveBeenCalledWith(
+            'http://localhost/api/v1/exports/exp-1/download?signature=abc',
+            '104-1790016919001-2026-09-v1.pdf',
+        );
+    });
+
+    it.each(['viewer', 'assistant'])('oculta exportar para el rol %s', async (role) => {
+        flags.hasCompany = true;
+        flags.activeCompany = { id: 'company-1', legal_name: 'ACME C.A.' };
+        useAuthStore().user = {
+            id: 2,
+            name: 'Usuario de consulta',
+            email: 'consulta@autotributo.test',
+            memberships: [{ tenant_id: 1, role }],
+        };
+
+        const store = useForm104Store();
+        store.declarations = [summary({ id: 12 })];
+        store.declarationsMeta = { current_page: 1, last_page: 1, per_page: 15, total: 1 };
+        vi.spyOn(store, 'fetchDeclarations').mockResolvedValue(undefined);
+
+        const router = buildRouter();
+        await router.push('/declarations/104');
+        await router.isReady();
+
+        const wrapper = mountPage(router, pinia);
+        await flushPromises();
+
+        const labels = wrapper.findAll('button').map((button) => button.text());
+
+        expect(labels).not.toContain('PDF');
+        expect(labels).not.toContain('Excel');
+    });
+
+    it('muestra el error de exportación y permite cerrarlo', async () => {
+        flags.hasCompany = true;
+        flags.activeCompany = { id: 'company-1', legal_name: 'ACME C.A.' };
+        useAuthStore().user = {
+            id: 1,
+            name: 'María Contadora',
+            email: 'maria@autotributo.test',
+            memberships: [{ tenant_id: 1, role: 'owner' }],
+        };
+
+        const store = useForm104Store();
+        store.declarations = [summary({ id: 12 })];
+        store.declarationsMeta = { current_page: 1, last_page: 1, per_page: 15, total: 1 };
+        store.exportError = 'La exportación expiró. Solicita una nueva descarga.';
+        vi.spyOn(store, 'fetchDeclarations').mockResolvedValue(undefined);
+
+        const router = buildRouter();
+        await router.push('/declarations/104');
+        await router.isReady();
+
+        const wrapper = mountPage(router, pinia);
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('No se pudo exportar la declaración');
+        expect(wrapper.text()).toContain('La exportación expiró. Solicita una nueva descarga.');
+
+        await buttonWithText(wrapper, 'Cerrar').trigger('click');
+        await flushPromises();
+
+        expect(store.exportError).toBeNull();
     });
 });

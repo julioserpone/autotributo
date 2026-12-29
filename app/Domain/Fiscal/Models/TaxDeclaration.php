@@ -8,6 +8,7 @@ use App\Domain\Companies\Models\Company;
 use App\Domain\Fiscal\Enums\DeclarationStatus;
 use App\Domain\Fiscal\Enums\PeriodKind;
 use App\Domain\Fiscal\Exceptions\DeclarationLifecycleViolation;
+use App\Domain\Reporting\Models\Export;
 use App\Domain\Tenancy\Models\Concerns\BelongsToTenant;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
@@ -34,6 +35,8 @@ use Illuminate\Support\Carbon;
  * @property DeclarationStatus $status
  * @property array<string, mixed> $payload
  * @property string|null $checksum
+ * @property string|null $pdf_path
+ * @property string|null $xlsx_path
  * @property int|null $supersedes_id
  * @property int|null $created_by
  * @property int|null $approved_by
@@ -61,6 +64,8 @@ final class TaxDeclaration extends Model
         'version' => 'integer',
         'status' => DeclarationStatus::class,
         'payload' => 'array',
+        'pdf_path' => 'string',
+        'xlsx_path' => 'string',
         'approved_at' => 'datetime',
         'filed_at' => 'datetime',
         'locked_at' => 'datetime',
@@ -93,9 +98,14 @@ final class TaxDeclaration extends Model
                 return;
             }
 
+            // Las rutas de exportación son metadatos del artefacto, no del
+            // contenido fiscal: se pueden actualizar aunque la declaración
+            // esté aprobada o presentada.
+            $exportColumns = ['pdf_path', 'xlsx_path'];
+
             $allowed = $original === DeclarationStatus::Approved
-                ? ['status', 'filed_at', 'filed_reference', 'updated_at']
-                : ['status', 'updated_at'];
+                ? ['status', 'filed_at', 'filed_reference', 'updated_at', ...$exportColumns]
+                : ['status', 'updated_at', ...$exportColumns];
 
             $changed = array_diff(array_keys($declaration->getDirty()), $allowed);
 
@@ -127,6 +137,14 @@ final class TaxDeclaration extends Model
     public function supersededBy(): HasMany
     {
         return $this->hasMany(self::class, 'supersedes_id');
+    }
+
+    /**
+     * @return HasMany<Export, $this>
+     */
+    public function exports(): HasMany
+    {
+        return $this->hasMany(Export::class, 'tax_declaration_id')->orderByDesc('id');
     }
 
     /**

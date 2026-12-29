@@ -1,0 +1,59 @@
+{
+    "scenario": "Retenciones de IVA e IR",
+    "form_code": "103",
+    "period": {
+        "year": 2026,
+        "month": 9,
+        "period_kind": "monthly"
+    },
+    "review_status": "pending-accountant-review",
+    "source": "Consolidado mensual del Formulario 103 con retenciones de renta (312) y de IVA por naturaleza del pago (721 bienes, 723 servicios); D2/D10.",
+    "payload": {
+        "company": {
+            "public_id": "01MB1VP5W6C31PE5884FN19JS5",
+            "legal_name": "ACME EXPORTACIONES S.A.",
+            "ruc": "1790016919001"
+        },
+        "period": {
+            "form_code": "103",
+            "year": 2026,
+            "month": 9,
+            "from": "2026-09-01",
+            "to": "2026-09-30",
+            "has_period": true,
+            "aggregation_status": "completed",
+            "aggregation_error": null,
+            "unclassified_retention_lines": 0
+        },
+        "status": {
+            "draft": false,
+            "editable": false,
+            "source": "declaration",
+            "requires_signoff": false,
+            "notice": ""
+        },
+        "lines": [
+            {
+                "tax_type": "renta",
+                "retention_code": "312",
+                "base_cents": 800000,
+                "retained_cents": 8000,
+                "documents_count": 2
+            },
+            {
+                "tax_type": "IVA",
+                "retention_code": "721",
+                "base_cents": 100000,
+                "retained_cents": 10000,
+                "documents_count": 1
+            },
+            {
+                "tax_type": "IVA",
+                "retention_code": "723",
+                "base_cents": 50000,
+                "retained_cents": 10000,
+                "documents_count": 1
+            }
+        ]
+    }
+}
