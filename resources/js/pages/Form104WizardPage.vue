@@ -36,6 +36,80 @@ import {
  */
 type StepKey = 'period' | 'questions' | 'form' | 'summary';
 
+/**
+ * Avance del asistente que sobrevive a un refresco de la página (F5-09g).
+ *
+ * Se guarda por empresa y por borrador/declaración en `sessionStorage`: el
+ * paso activo, el período elegido y las respuestas aún no confirmadas del
+ * cuestionario. Los overrides del formulario ya se persisten en el backend.
+ */
+interface PersistedWizardProgress {
+    step: StepKey;
+    year: number;
+    month: number;
+    period_kind: PeriodKind;
+    answers: Record<string, boolean>;
+    change_reason: string;
+}
+
+const progressStoragePrefix = 'autotributo:form104:wizard:';
+
+function progressKey(companyId: string, declarationId: number | null): string {
+    return `${progressStoragePrefix}${companyId}:${declarationId ?? 'new'}`;
+}
+
+function isStepKey(value: unknown): value is StepKey {
+    return value === 'period' || value === 'questions' || value === 'form' || value === 'summary';
+}
+
+function isPeriodKind(value: unknown): value is PeriodKind {
+    return value === 'monthly' || value === 'semestral' || value === 'annual';
+}
+
+function readProgress(
+    companyId: string,
+    declarationId: number | null,
+): PersistedWizardProgress | null {
+    try {
+        const raw = window.sessionStorage.getItem(progressKey(companyId, declarationId));
+
+        if (raw === null) {
+            return null;
+        }
+
+        const parsed = JSON.parse(raw) as Partial<PersistedWizardProgress> | null;
+
+        if (parsed === null || typeof parsed !== 'object' || !isStepKey(parsed.step)) {
+            return null;
+        }
+
+        if (typeof parsed.year !== 'number' || typeof parsed.month !== 'number' || !isPeriodKind(parsed.period_kind)) {
+            return null;
+        }
+
+        const storedAnswers: Record<string, boolean> = {};
+
+        if (parsed.answers !== undefined && typeof parsed.answers === 'object' && parsed.answers !== null) {
+            for (const [key, value] of Object.entries(parsed.answers)) {
+                if (typeof value === 'boolean') {
+                    storedAnswers[key] = value;
+                }
+            }
+        }
+
+        return {
+            step: parsed.step,
+            year: parsed.year,
+            month: parsed.month,
+            period_kind: parsed.period_kind,
+            answers: storedAnswers,
+            change_reason: typeof parsed.change_reason === 'string' ? parsed.change_reason : '',
+        };
+    } catch {
+        return null;
+    }
+}
+
 const companyStore = useCompanyStore();
 const store = useForm104Store();
 const route = useRoute();
@@ -75,6 +149,9 @@ const overrideReason = ref('');
 const overrideError = ref('');
 
 const answers = reactive<Record<string, boolean>>({});
+
+/** Evita escribir estado intermedio mientras se recarga o cambia el período. */
+let persistenceEnabled = false;
 
 type OrderedQuestion = Form104ProfileQuestion & { depth: number };
 
@@ -391,6 +468,97 @@ function companyId(): string | null {
     return companyStore.activeCompany?.id ?? null;
 }
 
+function persistProgress(): void {
+    if (!persistenceEnabled || readOnly.value || draft.value === null) {
+        return;
+    }
+
+    const id = companyId();
+
+    if (id === null) {
+        return;
+    }
+
+    const storedAnswers: Record<string, boolean> = {};
+
+    for (const question of profile.value?.questions ?? []) {
+        const value = answers[question.key];
+
+        if (question.editable && typeof value === 'boolean') {
+            storedAnswers[question.key] = value;
+        }
+    }
+
+    const progress: PersistedWizardProgress = {
+        step: step.value,
+        year: store.year,
+        month: store.month,
+        period_kind: store.periodKind,
+        answers: storedAnswers,
+        change_reason: changeReason.value,
+    };
+
+    try {
+        window.sessionStorage.setItem(progressKey(id, declarationId.value), JSON.stringify(progress));
+    } catch {
+        // El almacenamiento puede estar deshabilitado; el asistente sigue funcionando.
+    }
+}
+
+function clearProgress(): void {
+    const id = companyId();
+
+    if (id === null) {
+        return;
+    }
+
+    try {
+        window.sessionStorage.removeItem(progressKey(id, declarationId.value));
+    } catch {
+        // Sin almacenamiento no hay nada que limpiar.
+    }
+}
+
+/**
+ * Restaura un paso solo si sigue siendo accesible con el borrador actual; si
+ * el perfil cambió o faltan respuestas, cae al primer paso válido.
+ */
+function restoreStep(target: StepKey): StepKey {
+    if (target === 'summary' && canEnterSummary.value) {
+        return 'summary';
+    }
+
+    if ((target === 'form' || target === 'summary') && canEnterForm.value) {
+        return 'form';
+    }
+
+    if (target !== 'period' && canEnterQuestions.value) {
+        return 'questions';
+    }
+
+    return 'period';
+}
+
+function applyPersistedProgress(saved: PersistedWizardProgress): void {
+    for (const question of profile.value?.questions ?? []) {
+        if (!question.editable) {
+            continue;
+        }
+
+        const value = saved.answers[question.key];
+
+        if (typeof value === 'boolean') {
+            answers[question.key] = value;
+        }
+    }
+
+    if (saved.change_reason !== '') {
+        changeReason.value = saved.change_reason;
+    }
+
+    step.value = restoreStep(saved.step);
+}
+
 async function refresh(): Promise<void> {
     const id = companyId();
 
@@ -436,6 +604,8 @@ async function load(): Promise<void> {
         return;
     }
 
+    persistenceEnabled = false;
+
     const savedId = declarationId.value;
 
     if (savedId !== null) {
@@ -448,16 +618,33 @@ async function load(): Promise<void> {
         const wantsEdit = route.query.mode === 'edit';
 
         if (wantsEdit && saved.status === 'draft') {
+            const progress = readProgress(id, savedId);
+
             readOnly.value = false;
             store.setPeriod(saved.year, saved.month, saved.period_kind);
             await store.fetchDraft(id);
             await store.fetchCoverage(id);
-        } else {
-            readOnly.value = true;
-            store.hydrateDeclaration(saved);
-            await store.fetchCoverage(id, saved.id);
+            syncAnswers();
+
+            if (progress !== null
+                && progress.year === saved.year
+                && progress.month === saved.month
+                && progress.period_kind === saved.period_kind) {
+                applyPersistedProgress(progress);
+            } else {
+                step.value = 'period';
+            }
+
+            persistenceEnabled = true;
+            persistProgress();
+
+            return;
         }
 
+        readOnly.value = true;
+        step.value = 'period';
+        store.hydrateDeclaration(saved);
+        await store.fetchCoverage(id, saved.id);
         syncAnswers();
 
         return;
@@ -468,12 +655,24 @@ async function load(): Promise<void> {
     // La periodicidad del contribuyente es el valor por defecto del asistente
     // (se configura en el perfil tributario y puede ser mensual o semestral).
     const companyKind = companyStore.activeCompany?.iva_periodicity ?? 'monthly';
+    const progress = readProgress(id, null);
 
-    if (store.periodKind !== companyKind) {
+    if (progress !== null) {
+        store.setPeriod(progress.year, progress.month, progress.period_kind);
+    } else if (store.periodKind !== companyKind) {
         store.setPeriod(store.year, startMonthForKind(companyKind, store.month), companyKind);
     }
 
     await refresh();
+
+    if (progress !== null) {
+        applyPersistedProgress(progress);
+    } else {
+        step.value = 'period';
+    }
+
+    persistenceEnabled = true;
+    persistProgress();
 }
 
 function setAnswer(key: string, value: boolean): void {
@@ -486,6 +685,9 @@ async function changeKind(kind: PeriodKind): Promise<void> {
         return;
     }
 
+    persistenceEnabled = false;
+    clearProgress();
+
     // Al pasar a semestral se conserva el semestre que contiene el mes
     // seleccionado (enero–junio o julio–diciembre), no siempre el primero.
     // Así quien declara en noviembre ve el segundo semestre y sus retenciones.
@@ -496,6 +698,9 @@ async function changeKind(kind: PeriodKind): Promise<void> {
     step.value = 'period';
 
     await refresh();
+
+    persistenceEnabled = true;
+    persistProgress();
 }
 
 async function changeYear(year: number): Promise<void> {
@@ -503,11 +708,17 @@ async function changeYear(year: number): Promise<void> {
         return;
     }
 
+    persistenceEnabled = false;
+    clearProgress();
+
     store.setPeriod(year, store.month);
     periodError.value = '';
     step.value = 'period';
 
     await refresh();
+
+    persistenceEnabled = true;
+    persistProgress();
 }
 
 async function changeMonth(month: number): Promise<void> {
@@ -515,11 +726,17 @@ async function changeMonth(month: number): Promise<void> {
         return;
     }
 
+    persistenceEnabled = false;
+    clearProgress();
+
     store.setPeriod(store.year, month);
     periodError.value = '';
     step.value = 'period';
 
     await refresh();
+
+    persistenceEnabled = true;
+    persistProgress();
 }
 
 /**
@@ -654,6 +871,8 @@ async function saveDraft(): Promise<void> {
     }
 
     if (await store.saveDraft(id, changeReason.value)) {
+        persistenceEnabled = false;
+        clearProgress();
         await router.push({ name: 'form-104', query: { saved: 'draft' } });
     }
 }
@@ -672,6 +891,8 @@ async function saveDefinitive(): Promise<void> {
     }
 
     if (await store.finalizeDeclaration(id, changeReason.value)) {
+        persistenceEnabled = false;
+        clearProgress();
         await router.push({ name: 'form-104', query: { saved: 'definitive' } });
     }
 }
@@ -760,6 +981,16 @@ watch(
     () => {
         void load();
     },
+);
+
+// Cualquier avance del asistente (paso, período, respuestas o motivo) queda
+// guardado para sobrevivir a un refresco accidental de la página.
+watch(
+    [step, () => store.year, () => store.month, () => store.periodKind, () => ({ ...answers }), changeReason],
+    () => {
+        persistProgress();
+    },
+    { deep: true },
 );
 </script>
 

@@ -363,6 +363,7 @@ describe("Form104WizardPage", () => {
     flags.loading = false;
     flags.hasCompany = false;
     flags.activeCompany = null;
+    window.sessionStorage.clear();
   });
 
   it("muestra el estado vacío cuando no hay empresas", async () => {
@@ -531,6 +532,7 @@ describe("Form104WizardPage", () => {
     expect(finalize).toHaveBeenCalledWith("company-1", "");
     expect(router.currentRoute.value.name).toBe("form-104");
     expect(router.currentRoute.value.query.saved).toBe("definitive");
+    expect(window.sessionStorage.getItem("autotributo:form104:wizard:company-1:new")).toBeNull();
   });
 
   it("consulta una declaración definitiva sin permitir guardar", async () => {
@@ -584,4 +586,76 @@ describe("Form104WizardPage", () => {
   });
 
 
+
+  it("restaura paso, período y respuestas del cuestionario tras refrescar", async () => {
+    flags.hasCompany = true;
+    flags.activeCompany = { id: "company-1", legal_name: "ACME C.A." };
+
+    window.sessionStorage.setItem(
+      "autotributo:form104:wizard:company-1:new",
+      JSON.stringify({
+        step: "questions",
+        year: 2026,
+        month: 9,
+        period_kind: "monthly",
+        answers: { tourism: false, construction_materials: true },
+        change_reason: "",
+      }),
+    );
+
+    const store = useForm104Store();
+    store.setPeriod(2025, 1);
+    store.draft = draft() as never;
+
+    vi.spyOn(store, "fetchDraft").mockResolvedValue(undefined);
+    vi.spyOn(store, "fetchDeclaration").mockResolvedValue(undefined);
+    vi.spyOn(store, "fetchCoverage").mockResolvedValue(undefined);
+
+    const router = buildRouter();
+    await router.push("/declarations/104/nueva");
+    await router.isReady();
+
+    const wrapper = mountPage(router, pinia);
+    await flushPromises();
+
+    expect(store.year).toBe(2026);
+    expect(store.month).toBe(9);
+    expect(store.periodKind).toBe("monthly");
+    expect(wrapper.text()).toContain("Guardar respuestas y continuar");
+    expect(wrapper.find('[data-question="construction_materials"]').text()).toContain("Sí");
+  });
+
+  it("persiste el avance del asistente mientras se completa", async () => {
+    flags.hasCompany = true;
+    flags.activeCompany = { id: "company-1", legal_name: "ACME C.A." };
+
+    const store = useForm104Store();
+    store.setPeriod(2026, 9);
+    store.draft = draft() as never;
+
+    vi.spyOn(store, "fetchDraft").mockResolvedValue(undefined);
+    vi.spyOn(store, "fetchDeclaration").mockResolvedValue(undefined);
+    vi.spyOn(store, "fetchCoverage").mockResolvedValue(undefined);
+
+    const router = buildRouter();
+    await router.push("/declarations/104/nueva");
+    await router.isReady();
+
+    const wrapper = mountPage(router, pinia);
+    await flushPromises();
+
+    await buttonWithText(wrapper, "Continuar").trigger("click");
+    await flushPromises();
+
+    const switches = wrapper.findAll('[role="switch"]');
+    await switches[1]!.trigger("click");
+    await flushPromises();
+
+    const saved = JSON.parse(
+      window.sessionStorage.getItem("autotributo:form104:wizard:company-1:new") ?? "null",
+    ) as { step: string; answers: Record<string, boolean> } | null;
+
+    expect(saved?.step).toBe("questions");
+    expect(saved?.answers.construction_materials).toBe(true);
+  });
 });

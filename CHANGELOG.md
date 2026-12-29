@@ -5,6 +5,9 @@ Todos los cambios relevantes de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
+### Fixed — Formulario 104: el avance del asistente sobrevive al refresco (2026-12-29)
+- **Persistencia del avance:** `Form104WizardPage.vue` guarda en `sessionStorage` por empresa y declaración el paso activo, el período elegido, las respuestas aún no confirmadas del cuestionario y el motivo de cambio; al recargar restaura el período y el paso solo si sigue siendo accesible y limpia el estado al guardar borrador/definitiva o cambiar de período. Los overrides ya quedaban persistidos en el backend.
+- **Pruebas:** `Form104WizardPage.spec.ts` cubre la restauración tras refresco, el guardado incremental y la limpieza al guardar.
 ### Added — F5-08: exportaciones PDF/Excel de declaraciones y 12 escenarios dorados (2026-12-29)
 - **Esquema:** tabla `exports` (`public_id`, estado, tipo, disco/ruta, nombre, MIME, tamaño, checksum SHA-256, expiración, error y marcas de tiempo) y columnas `tax_declarations.pdf_path`/`xlsx_path`; `Export` con `BelongsToTenant`; la inmutabilidad de declaraciones aprobadas permite actualizar solo esas dos rutas de artefacto.
 - **Generación:** `RequestDeclarationExport` (reutiliza una exportación activa del mismo tipo, audita `export` y despacha en la cola `reports`) + `GenerateDeclarationExportJob` (`TenantAware`, hasta 3 intentos, marca `failed` con error legible). `DeclarationExportName` usa el patrón `104-{RUC}-{YYYY-MM}-v{n}.{ext}`.
