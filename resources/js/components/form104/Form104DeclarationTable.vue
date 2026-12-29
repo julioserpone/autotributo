@@ -16,18 +16,25 @@ import {
  * solo aparece para un borrador, porque una declaración aprobada o presentada
  * es inmutable.
  */
-defineProps<{
+const props = defineProps<{
     declarations: Form104DeclarationSummary[];
     meta: Form104DeclarationMeta | null;
     loading?: boolean;
     hasFilters?: boolean;
+    canExport?: boolean;
+    exportingKey?: string | null;
 }>();
 
 const emit = defineEmits<{
     (event: 'view', declaration: Form104DeclarationSummary): void;
     (event: 'edit', declaration: Form104DeclarationSummary): void;
+    (event: 'export', declaration: Form104DeclarationSummary, format: 'pdf' | 'xlsx'): void;
     (event: 'page', page: number): void;
 }>();
+
+function isExporting(declarationId: number, format: 'pdf' | 'xlsx'): boolean {
+    return props.exportingKey === `${declarationId}:${format}`;
+}
 
 function formatDate(value: string | null): string {
     if (value === null || value === '') {
@@ -144,7 +151,31 @@ function formatDate(value: string | null): string {
               {{ formatDate(declaration.updated_at ?? declaration.created_at) }}
             </td>
             <td class="px-4 py-3">
-              <div class="flex items-center justify-end gap-1.5">
+              <div class="flex flex-wrap items-center justify-end gap-1.5">
+                <UButton
+                  v-if="canExport"
+                  color="neutral"
+                  variant="outline"
+                  size="xs"
+                  icon="i-lucide-file-down"
+                  label="PDF"
+                  title="Exportar PDF"
+                  :loading="isExporting(declaration.id, 'pdf')"
+                  :disabled="exportingKey !== null"
+                  @click="emit('export', declaration, 'pdf')"
+                />
+                <UButton
+                  v-if="canExport"
+                  color="neutral"
+                  variant="outline"
+                  size="xs"
+                  icon="i-lucide-table-2"
+                  label="Excel"
+                  title="Exportar Excel"
+                  :loading="isExporting(declaration.id, 'xlsx')"
+                  :disabled="exportingKey !== null"
+                  @click="emit('export', declaration, 'xlsx')"
+                />
                 <UButton
                   color="neutral"
                   variant="outline"

@@ -2228,6 +2228,481 @@
                 }
             }
         },
+        "/v1/companies/{company}/declarations/{declaration}/exports": {
+            "post": {
+                "operationId": "v1.companies.declarations.exports.store",
+                "tags": [
+                    "DeclarationExport"
+                ],
+                "parameters": [
+                    {
+                        "name": "company",
+                        "in": "path",
+                        "required": true,
+                        "description": "The company public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "declaration",
+                        "in": "path",
+                        "required": true,
+                        "description": "The declaration ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreDeclarationExportRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "string"
+                                                },
+                                                "declaration_id": {
+                                                    "type": "integer"
+                                                },
+                                                "type": {
+                                                    "type": "string"
+                                                },
+                                                "format": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "pdf",
+                                                        "xlsx"
+                                                    ]
+                                                },
+                                                "status": {
+                                                    "type": "string"
+                                                },
+                                                "filename": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "mime_type": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "size": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "checksum": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "error": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "expired": {
+                                                    "type": "boolean"
+                                                },
+                                                "expires_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "download_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "created_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "updated_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "completed_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "declaration_id",
+                                                "type",
+                                                "format",
+                                                "status",
+                                                "filename",
+                                                "mime_type",
+                                                "size",
+                                                "checksum",
+                                                "error",
+                                                "expired",
+                                                "expires_at",
+                                                "download_url",
+                                                "created_at",
+                                                "updated_at",
+                                                "completed_at"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/v1/companies/{company}/declarations/{declaration}/exports/{export}": {
+            "get": {
+                "operationId": "v1.companies.declarations.exports.show",
+                "tags": [
+                    "DeclarationExport"
+                ],
+                "parameters": [
+                    {
+                        "name": "company",
+                        "in": "path",
+                        "required": true,
+                        "description": "The company public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "declaration",
+                        "in": "path",
+                        "required": true,
+                        "description": "The declaration ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "export",
+                        "in": "path",
+                        "required": true,
+                        "description": "The export public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "string"
+                                                },
+                                                "declaration_id": {
+                                                    "type": "integer"
+                                                },
+                                                "type": {
+                                                    "type": "string"
+                                                },
+                                                "format": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "pdf",
+                                                        "xlsx"
+                                                    ]
+                                                },
+                                                "status": {
+                                                    "type": "string"
+                                                },
+                                                "filename": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "mime_type": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "size": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "checksum": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "error": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "expired": {
+                                                    "type": "boolean"
+                                                },
+                                                "expires_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "download_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "created_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "updated_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "completed_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "declaration_id",
+                                                "type",
+                                                "format",
+                                                "status",
+                                                "filename",
+                                                "mime_type",
+                                                "size",
+                                                "checksum",
+                                                "error",
+                                                "expired",
+                                                "expires_at",
+                                                "download_url",
+                                                "created_at",
+                                                "updated_at",
+                                                "completed_at"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/exports/{export}/download": {
+            "get": {
+                "operationId": "v1.exports.download",
+                "tags": [
+                    "DeclarationExport"
+                ],
+                "parameters": [
+                    {
+                        "name": "export",
+                        "in": "path",
+                        "required": true,
+                        "description": "The export public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/octet-stream": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "410": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "type": {
+                                            "type": "string",
+                                            "const": "https://autotributo.com/problems/export-expired"
+                                        },
+                                        "title": {
+                                            "type": "string",
+                                            "const": "Exportaci\u00f3n expirada"
+                                        },
+                                        "status": {
+                                            "type": "integer",
+                                            "const": 410
+                                        },
+                                        "detail": {
+                                            "type": "string",
+                                            "const": "La URL firmada expir\u00f3. Solicita una nueva exportaci\u00f3n para descargar el archivo."
+                                        },
+                                        "errors": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "type",
+                                        "title",
+                                        "status",
+                                        "detail",
+                                        "errors"
+                                    ],
+                                    "additionalProperties": {}
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "type": {
+                                            "type": "string",
+                                            "const": "https://autotributo.com/problems/export-not-ready"
+                                        },
+                                        "title": {
+                                            "type": "string",
+                                            "const": "Conflicto con el estado actual"
+                                        },
+                                        "status": {
+                                            "type": "integer",
+                                            "const": 409
+                                        },
+                                        "detail": {
+                                            "type": "string",
+                                            "const": "La exportaci\u00f3n todav\u00eda no est\u00e1 lista para descargar."
+                                        },
+                                        "errors": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "minItems": 0,
+                                            "maxItems": 0
+                                        }
+                                    },
+                                    "required": [
+                                        "type",
+                                        "title",
+                                        "status",
+                                        "detail",
+                                        "errors"
+                                    ],
+                                    "additionalProperties": {}
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/v1/economic-activity-codes": {
             "get": {
                 "operationId": "v1.economic-activity-codes.index",
@@ -4509,6 +4984,18 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "pdf_path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "xlsx_path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "supersedes_id": {
                                                     "type": [
                                                         "integer",
@@ -4622,6 +5109,8 @@
                                                 "status",
                                                 "status_label",
                                                 "checksum",
+                                                "pdf_path",
+                                                "xlsx_path",
                                                 "supersedes_id",
                                                 "approved_at",
                                                 "filed_at",
@@ -4750,6 +5239,18 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "pdf_path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "xlsx_path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "supersedes_id": {
                                                     "type": [
                                                         "integer",
@@ -4863,6 +5364,8 @@
                                                 "status",
                                                 "status_label",
                                                 "checksum",
+                                                "pdf_path",
+                                                "xlsx_path",
                                                 "supersedes_id",
                                                 "approved_at",
                                                 "filed_at",
@@ -4986,6 +5489,18 @@
                                                                 "null"
                                                             ]
                                                         },
+                                                        "pdf_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "xlsx_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "supersedes_id": {
                                                             "type": [
                                                                 "integer",
@@ -5099,6 +5614,8 @@
                                                         "status",
                                                         "status_label",
                                                         "checksum",
+                                                        "pdf_path",
+                                                        "xlsx_path",
                                                         "supersedes_id",
                                                         "approved_at",
                                                         "filed_at",
@@ -5227,6 +5744,18 @@
                                                                 "null"
                                                             ]
                                                         },
+                                                        "pdf_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "xlsx_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "supersedes_id": {
                                                             "type": [
                                                                 "integer",
@@ -5340,6 +5869,8 @@
                                                         "status",
                                                         "status_label",
                                                         "checksum",
+                                                        "pdf_path",
+                                                        "xlsx_path",
                                                         "supersedes_id",
                                                         "approved_at",
                                                         "filed_at",
@@ -5468,6 +5999,18 @@
                                                                 "null"
                                                             ]
                                                         },
+                                                        "pdf_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "xlsx_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "supersedes_id": {
                                                             "type": [
                                                                 "integer",
@@ -5581,6 +6124,8 @@
                                                         "status",
                                                         "status_label",
                                                         "checksum",
+                                                        "pdf_path",
+                                                        "xlsx_path",
                                                         "supersedes_id",
                                                         "approved_at",
                                                         "filed_at",
@@ -5709,6 +6254,18 @@
                                                                 "null"
                                                             ]
                                                         },
+                                                        "pdf_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "xlsx_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "supersedes_id": {
                                                             "type": [
                                                                 "integer",
@@ -5822,6 +6379,8 @@
                                                         "status",
                                                         "status_label",
                                                         "checksum",
+                                                        "pdf_path",
+                                                        "xlsx_path",
                                                         "supersedes_id",
                                                         "approved_at",
                                                         "filed_at",
@@ -6090,6 +6649,18 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "pdf_path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "xlsx_path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "supersedes_id": {
                                                     "type": [
                                                         "integer",
@@ -6203,6 +6774,8 @@
                                                 "status",
                                                 "status_label",
                                                 "checksum",
+                                                "pdf_path",
+                                                "xlsx_path",
                                                 "supersedes_id",
                                                 "approved_at",
                                                 "filed_at",
@@ -6343,6 +6916,18 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "pdf_path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "xlsx_path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "supersedes_id": {
                                                     "type": [
                                                         "integer",
@@ -6456,6 +7041,8 @@
                                                 "status",
                                                 "status_label",
                                                 "checksum",
+                                                "pdf_path",
+                                                "xlsx_path",
                                                 "supersedes_id",
                                                 "approved_at",
                                                 "filed_at",
@@ -6579,6 +7166,18 @@
                                                                 "null"
                                                             ]
                                                         },
+                                                        "pdf_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "xlsx_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "supersedes_id": {
                                                             "type": [
                                                                 "integer",
@@ -6692,6 +7291,8 @@
                                                         "status",
                                                         "status_label",
                                                         "checksum",
+                                                        "pdf_path",
+                                                        "xlsx_path",
                                                         "supersedes_id",
                                                         "approved_at",
                                                         "filed_at",
@@ -6820,6 +7421,18 @@
                                                                 "null"
                                                             ]
                                                         },
+                                                        "pdf_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "xlsx_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "supersedes_id": {
                                                             "type": [
                                                                 "integer",
@@ -6933,6 +7546,8 @@
                                                         "status",
                                                         "status_label",
                                                         "checksum",
+                                                        "pdf_path",
+                                                        "xlsx_path",
                                                         "supersedes_id",
                                                         "approved_at",
                                                         "filed_at",
@@ -7061,6 +7676,18 @@
                                                                 "null"
                                                             ]
                                                         },
+                                                        "pdf_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "xlsx_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "supersedes_id": {
                                                             "type": [
                                                                 "integer",
@@ -7174,6 +7801,8 @@
                                                         "status",
                                                         "status_label",
                                                         "checksum",
+                                                        "pdf_path",
+                                                        "xlsx_path",
                                                         "supersedes_id",
                                                         "approved_at",
                                                         "filed_at",
@@ -7302,6 +7931,18 @@
                                                                 "null"
                                                             ]
                                                         },
+                                                        "pdf_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "xlsx_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "supersedes_id": {
                                                             "type": [
                                                                 "integer",
@@ -7415,6 +8056,8 @@
                                                         "status",
                                                         "status_label",
                                                         "checksum",
+                                                        "pdf_path",
+                                                        "xlsx_path",
                                                         "supersedes_id",
                                                         "approved_at",
                                                         "filed_at",
@@ -8348,6 +8991,18 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "pdf_path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "xlsx_path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "supersedes_id": {
                                                     "type": [
                                                         "integer",
@@ -8463,6 +9118,8 @@
                                                 "status",
                                                 "status_label",
                                                 "checksum",
+                                                "pdf_path",
+                                                "xlsx_path",
                                                 "supersedes_id",
                                                 "approved_at",
                                                 "filed_at",
@@ -8503,6 +9160,55 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/v1/companies/{company}/form-104/coverage": {
+            "get": {
+                "operationId": "v1.companies.form-104.coverage",
+                "summary": "Diagn\u00f3stico de cobertura por casillero del borrador actual (F5-09h)",
+                "tags": [
+                    "Form104"
+                ],
+                "parameters": [
+                    {
+                        "name": "company",
+                        "in": "path",
+                        "required": true,
+                        "description": "The company public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`Form104CoverageResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Form104CoverageResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
             }
@@ -9608,6 +10314,18 @@
                                                             "null"
                                                         ]
                                                     },
+                                                    "pdf_path": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "xlsx_path": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
                                                     "created_at": {
                                                         "type": [
                                                             "string",
@@ -9652,6 +10370,8 @@
                                                     "tax_caused_cents",
                                                     "total_cents",
                                                     "checksum",
+                                                    "pdf_path",
+                                                    "xlsx_path",
                                                     "created_at",
                                                     "updated_at",
                                                     "approved_at",
@@ -9797,6 +10517,18 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "pdf_path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "xlsx_path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "supersedes_id": {
                                                     "type": [
                                                         "integer",
@@ -9912,6 +10644,8 @@
                                                 "status",
                                                 "status_label",
                                                 "checksum",
+                                                "pdf_path",
+                                                "xlsx_path",
                                                 "supersedes_id",
                                                 "approved_at",
                                                 "filed_at",
@@ -9922,6 +10656,65 @@
                                                 "history",
                                                 "payload"
                                             ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/companies/{company}/form-104/declarations/{declaration}/coverage": {
+            "get": {
+                "operationId": "v1.companies.form-104.declarations.coverage",
+                "description": "Devuelve la cobertura de la foto guardada y su comparaci\u00f3n contra el\nborrador actual del mismo per\u00edodo (F5-09h).",
+                "summary": "Diagn\u00f3stico de cobertura de una declaraci\u00f3n persistida concreta",
+                "tags": [
+                    "Form104"
+                ],
+                "parameters": [
+                    {
+                        "name": "company",
+                        "in": "path",
+                        "required": true,
+                        "description": "The company public id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "declaration",
+                        "in": "path",
+                        "required": true,
+                        "description": "The declaration ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`Form104CoverageResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Form104CoverageResource"
                                         }
                                     },
                                     "required": [
@@ -10067,6 +10860,18 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "pdf_path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "xlsx_path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "supersedes_id": {
                                                     "type": [
                                                         "integer",
@@ -10182,6 +10987,8 @@
                                                 "status",
                                                 "status_label",
                                                 "checksum",
+                                                "pdf_path",
+                                                "xlsx_path",
                                                 "supersedes_id",
                                                 "approved_at",
                                                 "filed_at",
@@ -10930,6 +11737,18 @@
                                                                 "null"
                                                             ]
                                                         },
+                                                        "pdf_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "xlsx_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "supersedes_id": {
                                                             "type": [
                                                                 "integer",
@@ -11045,6 +11864,8 @@
                                                         "status",
                                                         "status_label",
                                                         "checksum",
+                                                        "pdf_path",
+                                                        "xlsx_path",
                                                         "supersedes_id",
                                                         "approved_at",
                                                         "filed_at",
@@ -11185,6 +12006,18 @@
                                                                 "null"
                                                             ]
                                                         },
+                                                        "pdf_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "xlsx_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "supersedes_id": {
                                                             "type": [
                                                                 "integer",
@@ -11300,6 +12133,8 @@
                                                         "status",
                                                         "status_label",
                                                         "checksum",
+                                                        "pdf_path",
+                                                        "xlsx_path",
                                                         "supersedes_id",
                                                         "approved_at",
                                                         "filed_at",
@@ -11440,6 +12275,18 @@
                                                                 "null"
                                                             ]
                                                         },
+                                                        "pdf_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "xlsx_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "supersedes_id": {
                                                             "type": [
                                                                 "integer",
@@ -11555,6 +12402,8 @@
                                                         "status",
                                                         "status_label",
                                                         "checksum",
+                                                        "pdf_path",
+                                                        "xlsx_path",
                                                         "supersedes_id",
                                                         "approved_at",
                                                         "filed_at",
@@ -11695,6 +12544,18 @@
                                                                 "null"
                                                             ]
                                                         },
+                                                        "pdf_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "xlsx_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "supersedes_id": {
                                                             "type": [
                                                                 "integer",
@@ -11810,6 +12671,8 @@
                                                         "status",
                                                         "status_label",
                                                         "checksum",
+                                                        "pdf_path",
+                                                        "xlsx_path",
                                                         "supersedes_id",
                                                         "approved_at",
                                                         "filed_at",
@@ -11950,6 +12813,18 @@
                                                                 "null"
                                                             ]
                                                         },
+                                                        "pdf_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "xlsx_path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
                                                         "supersedes_id": {
                                                             "type": [
                                                                 "integer",
@@ -12065,6 +12940,8 @@
                                                         "status",
                                                         "status_label",
                                                         "checksum",
+                                                        "pdf_path",
+                                                        "xlsx_path",
                                                         "supersedes_id",
                                                         "approved_at",
                                                         "filed_at",
@@ -16337,6 +17214,122 @@
                 ],
                 "title": "ForgotPasswordRequest"
             },
+            "Form104CoverageResource": {
+                "type": "object",
+                "properties": {
+                    "source": {
+                        "type": "string"
+                    },
+                    "company": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "period": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "declaration": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "additionalProperties": {}
+                    },
+                    "summary": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": [
+                                "integer",
+                                "boolean"
+                            ]
+                        }
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "documents": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "rates": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "reconciliation": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "gaps": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "closure": {
+                        "type": "object",
+                        "properties": {
+                            "ready": {
+                                "type": "boolean"
+                            },
+                            "blockers": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "required": [
+                            "ready",
+                            "blockers"
+                        ]
+                    },
+                    "comparison": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "has_differences": {
+                                "type": "boolean"
+                            },
+                            "differences": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "required": [
+                            "has_differences",
+                            "differences"
+                        ]
+                    }
+                },
+                "required": [
+                    "source",
+                    "company",
+                    "period",
+                    "declaration",
+                    "summary",
+                    "lines",
+                    "documents",
+                    "rates",
+                    "reconciliation",
+                    "gaps",
+                    "closure",
+                    "comparison"
+                ],
+                "title": "Form104CoverageResource"
+            },
             "InviteUserRequest": {
                 "type": "object",
                 "properties": {
@@ -17874,6 +18867,23 @@
                     "legal_name"
                 ],
                 "title": "StoreCompanyRequest"
+            },
+            "StoreDeclarationExportRequest": {
+                "type": "object",
+                "description": "Solicitud de exportaci\u00f3n de una declaraci\u00f3n (F5-08).\n\nSolo `owner` y `accountant` pueden exportar (US-27); el visor y el asistente\nno descargan datos sensibles. Una declaraci\u00f3n o empresa de otro tenant\nresponde 404 antes de validar el formato.",
+                "properties": {
+                    "format": {
+                        "type": "string",
+                        "enum": [
+                            "pdf",
+                            "xlsx"
+                        ]
+                    }
+                },
+                "required": [
+                    "format"
+                ],
+                "title": "StoreDeclarationExportRequest"
             },
             "StoreFiscalSignoffReviewRequest": {
                 "type": "object",

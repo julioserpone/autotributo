@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domain\Companies\Models\Company;
 use App\Domain\Fiscal\Actions\BuildForm104Draft;
 use App\Domain\Fiscal\Actions\DeleteForm104LineOverride;
+use App\Domain\Fiscal\Actions\DiagnoseForm104Coverage;
 use App\Domain\Fiscal\Actions\FinalizeForm104Declaration;
 use App\Domain\Fiscal\Actions\PersistForm104Declaration;
 use App\Domain\Fiscal\Actions\ReconcileDeclaration;
@@ -30,6 +31,7 @@ use App\Http\Requests\Fiscal\FinalizeForm104DeclarationRequest;
 use App\Http\Requests\Fiscal\PersistForm104DeclarationRequest;
 use App\Http\Requests\Fiscal\SaveForm104LineOverrideRequest;
 use App\Http\Requests\Fiscal\SaveIvaDeclarationProfileRequest;
+use App\Http\Resources\Form104CoverageResource;
 use App\Models\User;
 use App\Support\Http\ProblemDetails;
 use Illuminate\Database\Eloquent\Builder;
@@ -58,6 +60,7 @@ final class Form104Controller extends Controller
         private readonly FinalizeForm104Declaration $finalize,
         private readonly ResolveIvaDeclarationProfile $resolveProfile,
         private readonly SaveIvaDeclarationProfile $saveProfile,
+        private readonly DiagnoseForm104Coverage $coverage,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -72,6 +75,21 @@ final class Form104Controller extends Controller
     public function show(Request $request, Company $company): JsonResponse
     {
         return $this->buildFor($request, $company);
+    }
+
+    /**
+     * Diagnóstico de cobertura por casillero del borrador actual (F5-09h).
+     */
+    public function coverage(Request $request, Company $company): JsonResponse
+    {
+        abort_unless(RolePermissions::sameTenant($company), 404);
+        Gate::authorize('viewAny', TaxDeclaration::class);
+
+        [$year, $month, $kind] = $this->periodFrom($request, $company);
+
+        return (new Form104CoverageResource(
+            $this->coverage->handle($company, $year, $month, $kind),
+        ))->response($request);
     }
 
     /**
@@ -406,6 +424,24 @@ final class Form104Controller extends Controller
     }
 
     /**
+     * Diagnóstico de cobertura de una declaración persistida concreta.
+     *
+     * Devuelve la cobertura de la foto guardada y su comparación contra el
+     * borrador actual del mismo período (F5-09h).
+     */
+    public function declarationCoverage(Company $company, TaxDeclaration $declaration): JsonResponse
+    {
+        abort_unless(RolePermissions::sameTenant($company), 404);
+        Gate::authorize('viewAny', TaxDeclaration::class);
+        abort_unless($declaration->company_id === $company->id, 404);
+        abort_unless($declaration->form_code === Form104Draft::FORM_CODE, 404);
+
+        return (new Form104CoverageResource(
+            $this->coverage->forDeclaration($company, $declaration),
+        ))->response(request());
+    }
+
+    /**
      * Última declaración persistida del período (o `null` si no existe).
      */
     public function declaration(Request $request, Company $company): JsonResponse
@@ -544,6 +580,8 @@ final class Form104Controller extends Controller
             'tax_caused_cents' => $valueOf('601'),
             'total_cents' => $valueOf('902'),
             'checksum' => $declaration->checksum,
+            'pdf_path' => $declaration->pdf_path,
+            'xlsx_path' => $declaration->xlsx_path,
             'created_at' => $declaration->created_at?->toIso8601String(),
             'updated_at' => $declaration->updated_at?->toIso8601String(),
             'approved_at' => $declaration->approved_at?->toIso8601String(),
@@ -570,6 +608,8 @@ final class Form104Controller extends Controller
             'status' => $declaration->status->value,
             'status_label' => $declaration->status->label(),
             'checksum' => $declaration->checksum,
+            'pdf_path' => $declaration->pdf_path,
+            'xlsx_path' => $declaration->xlsx_path,
             'supersedes_id' => $declaration->supersedes_id,
             'approved_at' => $declaration->approved_at?->toIso8601String(),
             'filed_at' => $declaration->filed_at?->toIso8601String(),
