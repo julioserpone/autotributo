@@ -1,0 +1,51 @@
+{
+    "scenario": "Exceso de topes de gastos personales",
+    "form_code": "102",
+    "period": {
+        "year": 2026,
+        "month": 12,
+        "period_kind": "annual"
+    },
+    "review_status": "pending-accountant-review",
+    "source": "Topes 2026: CBF $821,80 × 7 canastas = $5.752,60; gastos personales de $70.000,00 con exceso de $64.247,40; firmado en acta 2026-12-09 (tabla de topes).",
+    "payload": {
+        "company": {
+            "public_id": "01MB1VP5W6C31PE5884FN19JS5",
+            "legal_name": "ACME EXPORTACIONES S.A.",
+            "ruc": "1790016919001"
+        },
+        "period": {
+            "form_code": "102",
+            "year": 2026,
+            "dependents": 0
+        },
+        "status": {
+            "draft": false,
+            "editable": false,
+            "source": "declaration",
+            "requires_signoff": false,
+            "notice": ""
+        },
+        "lines": [
+            {
+                "category_code": "EDU",
+                "category_name": "Educación",
+                "total_cents": 4000000,
+                "documents_count": 8
+            },
+            {
+                "category_code": "HEALTH",
+                "category_name": "Salud",
+                "total_cents": 3000000,
+                "documents_count": 5
+            }
+        ],
+        "caps": {
+            "global_cap_cents": 575260,
+            "global_total_cents": 7000000,
+            "excess_cents": 6424740,
+            "catastrophic_cap_cents": 8218000,
+            "baskets": 7
+        }
+    }
+}

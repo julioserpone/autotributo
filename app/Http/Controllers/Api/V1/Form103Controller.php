@@ -188,6 +188,8 @@ final class Form103Controller extends Controller
             'status' => $declaration->status->value,
             'status_label' => $declaration->status->label(),
             'checksum' => $declaration->checksum,
+            'pdf_path' => $declaration->pdf_path,
+            'xlsx_path' => $declaration->xlsx_path,
             'supersedes_id' => $declaration->supersedes_id,
             'approved_at' => $declaration->approved_at?->toIso8601String(),
             'filed_at' => $declaration->filed_at?->toIso8601String(),

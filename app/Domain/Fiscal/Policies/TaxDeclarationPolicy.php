@@ -43,4 +43,14 @@ final class TaxDeclarationPolicy
     {
         return $this->update($user, $declaration);
     }
+
+    /**
+     * Exportar PDF/Excel exige la habilidad de exportación (`owner` y
+     * `accountant`); `viewer` y `assistant` no descargan datos sensibles.
+     */
+    public function export(User $user, TaxDeclaration $declaration): bool
+    {
+        return RolePermissions::allows($user, Ability::DeclarationsExport)
+            && RolePermissions::sameTenant($declaration);
+    }
 }

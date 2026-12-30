@@ -212,6 +212,8 @@ export interface Form104Declaration {
     status: string;
     status_label: string;
     checksum: string | null;
+    pdf_path?: string | null;
+    xlsx_path?: string | null;
     supersedes_id: number | null;
     approved_at: string | null;
     filed_at: string | null;
@@ -242,6 +244,8 @@ export interface Form104DeclarationSummary {
     tax_caused_cents: number | null;
     total_cents: number | null;
     checksum: string | null;
+    pdf_path?: string | null;
+    xlsx_path?: string | null;
     created_at: string | null;
     updated_at: string | null;
     approved_at: string | null;
@@ -262,6 +266,40 @@ export interface Form104DeclarationMeta {
     per_page: number;
     total: number;
 }
+
+export type DeclarationExportFormat = 'pdf' | 'xlsx';
+
+export type DeclarationExportStatus = 'queued' | 'processing' | 'completed' | 'failed';
+
+/** Exportación asíncrona de una declaración (F5-08 / US-27). */
+export interface DeclarationExport {
+    id: string;
+    declaration_id: number;
+    type: string;
+    format: DeclarationExportFormat;
+    status: DeclarationExportStatus;
+    filename: string | null;
+    mime_type: string | null;
+    size: number | null;
+    checksum: string | null;
+    error: string | null;
+    expired: boolean;
+    expires_at: string | null;
+    download_url: string | null;
+    created_at: string | null;
+    updated_at: string | null;
+    completed_at: string | null;
+}
+
+export interface DeclarationExportPollOptions {
+    pollIntervalMs?: number;
+    maxAttempts?: number;
+}
+
+const defaultExportPollOptions: Required<DeclarationExportPollOptions> = {
+    pollIntervalMs: 1200,
+    maxAttempts: 40,
+};
 
 export interface Form104IvaNatureReconciliation {
     confirmed_base_cents: number;
@@ -370,9 +408,118 @@ export interface Form104Draft {
     };
 }
 
+/** Diagnóstico de cobertura del 104 (F5-09h). */
+export type Form104CoverageStatus = 'calculated' | 'provisional' | 'manual' | 'no_source' | 'not_applicable';
+
+export interface Form104CoverageLine {
+    field: string;
+    label: string;
+    section: string;
+    group: string;
+    block: string;
+    status: Form104CoverageStatus;
+    status_label: string;
+    value_cents: number | null;
+    requires_signoff: boolean;
+    overridden: boolean;
+    incomplete: boolean;
+    missing: string[];
+    note: string | null;
+}
+
+export interface Form104CoverageGap {
+    code: string;
+    label: string;
+    count: number;
+}
+
+export interface Form104Coverage {
+    source: 'draft' | 'declaration';
+    company: { public_id: string };
+    period: {
+        year: number;
+        month: number;
+        period_kind: PeriodKind;
+        period_label: string;
+        from: string;
+        to: string;
+        ruleset: string;
+        has_period: boolean;
+        status: string | null;
+        aggregation_status: string;
+        aggregation_error: string | null;
+    };
+    declaration: {
+        id: number;
+        version: number;
+        status: string;
+        status_label: string;
+        checksum: string | null;
+    } | null;
+    summary: {
+        total_lines: number;
+        calculated: number;
+        provisional: number;
+        manual: number;
+        no_source: number;
+        not_applicable: number;
+        overridden: number;
+        coverage_percent: number;
+    };
+    lines: Form104CoverageLine[];
+    documents: {
+        issued: number;
+        issued_cancelled: number;
+        received: number;
+        received_cancelled: number;
+        withholdings_received: number;
+        items_total: number;
+        items_iva_nature_confirmed: number;
+        items_iva_nature_pending: number;
+        items_classification_pending: number;
+    };
+    rates: {
+        direction: string;
+        document_type: string;
+        sri_percentage_code: string;
+        rate: string;
+        iva_nature: string;
+        payment_type: string;
+        base_cents: number;
+        tax_cents: number;
+        retention_cents: number;
+        documents_count: number;
+    }[];
+    reconciliation: {
+        iva_nature: {
+            balanced: boolean | null;
+            sales?: Form104IvaNatureReconciliation;
+            purchases?: Form104IvaNatureReconciliation;
+        };
+        pending_base_cents: { sales: number; purchases: number };
+        validation_findings: { code: string; field: string; message: string; severity: string }[];
+    };
+    gaps: Form104CoverageGap[];
+    closure: { ready: boolean; blockers: string[] };
+    comparison: {
+        has_differences: boolean;
+        differences: {
+            field: string;
+            saved_value_cents: number | null;
+            current_value_cents: number | null;
+            saved_status: Form104CoverageStatus | null;
+            current_status: Form104CoverageStatus | null;
+        }[];
+    } | null;
+}
+
 export const useForm104Store = defineStore('form_104', () => {
     const draft = ref<Form104Draft | null>(null);
     const declaration = ref<Form104Declaration | null>(null);
+    const coverage = ref<Form104Coverage | null>(null);
+    const declarationCoverage = ref<Form104Coverage | null>(null);
+    const coverageLoading = ref(false);
+    const coverageError = ref<string | null>(null);
     const loading = ref(false);
     const recomputing = ref(false);
     const saving = ref(false);
@@ -392,6 +539,8 @@ export const useForm104Store = defineStore('form_104', () => {
     const declarationsLoading = ref(false);
     const declarationsError = ref<string | null>(null);
     const declarationsMeta = ref<Form104DeclarationMeta | null>(null);
+    const exportingKey = ref<string | null>(null);
+    const exportError = ref<string | null>(null);
     const declarationFilters = ref<Form104DeclarationFilters>({
         search: '',
         year: null,
@@ -688,6 +837,35 @@ export const useForm104Store = defineStore('form_104', () => {
         }
     }
 
+    /**
+     * F5-09h: lee el diagnóstico agregado de cobertura del borrador o de una
+     * declaración persistida concreta.
+     */
+    async function fetchCoverage(companyId: string, declarationId?: number): Promise<void> {
+        coverageLoading.value = true;
+        coverageError.value = null;
+
+        try {
+            const url = declarationId === undefined
+                ? `/api/v1/companies/${companyId}/form-104/coverage?year=${year.value}&month=${month.value}&period_kind=${periodKind.value}`
+                : `/api/v1/companies/${companyId}/form-104/declarations/${declarationId}/coverage`;
+
+            const response = await getJson<{ data: Form104Coverage }>(url);
+
+            if (declarationId === undefined) {
+                coverage.value = response.data;
+            } else {
+                declarationCoverage.value = response.data;
+            }
+        } catch (caught: unknown) {
+            coverageError.value = caught instanceof Error
+                ? caught.message
+                : 'No se pudo cargar el diagnóstico de cobertura del 104.';
+        } finally {
+            coverageLoading.value = false;
+        }
+    }
+
     /** F5-02: lee la última declaración persistida del período. */
     async function fetchDeclaration(companyId: string): Promise<void> {
         try {
@@ -765,6 +943,90 @@ export const useForm104Store = defineStore('form_104', () => {
         }
     }
 
+    function exportKey(declarationId: number, format: DeclarationExportFormat): string {
+        return `${declarationId}:${format}`;
+    }
+
+    function isTerminalExport(status: DeclarationExportStatus): boolean {
+        return status === 'completed' || status === 'failed';
+    }
+
+    function wait(ms: number): Promise<void> {
+        return new Promise((resolve) => {
+            setTimeout(resolve, ms);
+        });
+    }
+
+    /**
+     * F5-08: encola el PDF/Excel de una declaración y espera el artefacto.
+     *
+     * El backend devuelve 202 con la exportación en cola; el store consulta el
+     * estado hasta que queda `completed` o `failed`. La descarga se hace con la
+     * URL firmada que devuelve el endpoint de estado (expira en minutos).
+     */
+    async function requestDeclarationExport(
+        companyId: string,
+        declarationId: number,
+        format: DeclarationExportFormat,
+        options: DeclarationExportPollOptions = {},
+    ): Promise<DeclarationExport | null> {
+        exportingKey.value = exportKey(declarationId, format);
+        exportError.value = null;
+
+        const poll = { ...defaultExportPollOptions, ...options };
+
+        try {
+            const created = await postJson<{ data: DeclarationExport }>(
+                `/api/v1/companies/${companyId}/declarations/${declarationId}/exports`,
+                { format },
+            );
+
+            let current = created.data;
+
+            for (let attempt = 0; attempt < poll.maxAttempts && !isTerminalExport(current.status); attempt++) {
+                await wait(poll.pollIntervalMs);
+
+                const response = await getJson<{ data: DeclarationExport }>(
+                    `/api/v1/companies/${companyId}/declarations/${declarationId}/exports/${current.id}`,
+                );
+
+                current = response.data;
+            }
+
+            if (current.status === 'failed') {
+                exportError.value = current.error ?? 'No se pudo generar la exportación.';
+
+                return current;
+            }
+
+            if (!isTerminalExport(current.status)) {
+                exportError.value = 'La exportación está tardando más de lo esperado. Intenta de nuevo en unos minutos.';
+
+                return current;
+            }
+
+            if (current.expired || current.download_url === null) {
+                exportError.value = 'La exportación expiró. Solicita una nueva descarga.';
+
+                return current;
+            }
+
+            return current;
+        } catch (caught: unknown) {
+            exportError.value = caught instanceof Error
+                ? caught.message
+                : 'No se pudo solicitar la exportación de la declaración.';
+
+            return null;
+        } finally {
+            exportingKey.value = null;
+        }
+    }
+
+    function clearExportError(): void {
+        exportError.value = null;
+    }
+
     /** Lee una declaración concreta con la foto del formulario que se guardó. */
     async function fetchDeclarationById(
         companyId: string,
@@ -813,9 +1075,15 @@ export const useForm104Store = defineStore('form_104', () => {
     function reset(): void {
         draft.value = null;
         declaration.value = null;
+        coverage.value = null;
+        declarationCoverage.value = null;
+        coverageError.value = null;
+        coverageLoading.value = false;
         declarations.value = [];
         declarationsMeta.value = null;
         declarationsError.value = null;
+        exportingKey.value = null;
+        exportError.value = null;
         error.value = null;
         saveError.value = null;
         lifecycleError.value = null;
@@ -832,6 +1100,10 @@ export const useForm104Store = defineStore('form_104', () => {
     return {
         draft,
         declaration,
+        coverage,
+        declarationCoverage,
+        coverageLoading,
+        coverageError,
         loading,
         recomputing,
         saving,
@@ -850,6 +1122,8 @@ export const useForm104Store = defineStore('form_104', () => {
         declarationsLoading,
         declarationsError,
         declarationsMeta,
+        exportingKey,
+        exportError,
         declarationFilters,
         lines,
         sections,
@@ -863,9 +1137,12 @@ export const useForm104Store = defineStore('form_104', () => {
         computedFields,
         pendingFields,
         fetchDraft,
+        fetchCoverage,
         fetchDeclaration,
         fetchDeclarations,
         fetchDeclarationById,
+        requestDeclarationExport,
+        clearExportError,
         hydrateDeclaration,
         resetDeclarationFilters,
         recompute,

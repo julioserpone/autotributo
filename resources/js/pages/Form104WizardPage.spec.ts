@@ -43,7 +43,12 @@ function buildRouter() {
       { path: "/declarations/104/nueva", name: "form-104-new", component: Form104WizardPage },
       {
         path: "/declarations/104/declaracion/:declarationId",
-        name: "form-104-declaration",
+        name: "form-104-declaration-view",
+        component: Empty,
+      },
+      {
+        path: "/declarations/104/borrador/:declarationId",
+        name: "form-104-declaration-edit",
         component: Form104WizardPage,
       },
       { path: "/declarations/104/datos", name: "form-104-data", component: Empty },
@@ -363,6 +368,7 @@ describe("Form104WizardPage", () => {
     flags.loading = false;
     flags.hasCompany = false;
     flags.activeCompany = null;
+    window.sessionStorage.clear();
   });
 
   it("muestra el estado vacío cuando no hay empresas", async () => {
@@ -531,9 +537,10 @@ describe("Form104WizardPage", () => {
     expect(finalize).toHaveBeenCalledWith("company-1", "");
     expect(router.currentRoute.value.name).toBe("form-104");
     expect(router.currentRoute.value.query.saved).toBe("definitive");
+    expect(window.sessionStorage.getItem("autotributo:form104:wizard:company-1:new")).toBeNull();
   });
 
-  it("consulta una declaración definitiva sin permitir guardar", async () => {
+  it("redirige una declaración cerrada a la vista de lectura", async () => {
     flags.hasCompany = true;
     flags.activeCompany = { id: "company-1", legal_name: "ACME C.A." };
 
@@ -541,23 +548,15 @@ describe("Form104WizardPage", () => {
     vi.spyOn(store, "fetchDeclarationById").mockResolvedValue(savedDeclaration());
 
     const router = buildRouter();
-    await router.push("/declarations/104/declaracion/12?mode=view");
+    await router.push("/declarations/104/borrador/12");
     await router.isReady();
 
-    const wrapper = mountPage(router, pinia);
+    mountPage(router, pinia);
     await flushPromises();
 
-    expect(wrapper.text()).toContain("Esta declaración ya está cerrada");
-    expect(wrapper.text()).toContain("Aprobada");
-
-    await buttonWithText(wrapper, "Continuar").trigger("click");
-    await buttonWithText(wrapper, "Continuar").trigger("click");
-    await buttonWithText(wrapper, "Continuar").trigger("click");
-    await flushPromises();
-
-    expect(wrapper.text()).toContain("Historial");
-    expect(wrapper.text()).toContain("Volver a declaraciones");
-    expect(wrapper.findAll("button").some((button) => button.text().includes("Guardar definitiva"))).toBe(false);
+    expect(router.currentRoute.value.name).toBe("form-104-declaration-view");
+    expect(router.currentRoute.value.params.declarationId).toBe("12");
+    expect(window.sessionStorage.getItem("autotributo:form104:wizard:company-1:12")).toBeNull();
   });
 
   it("abre un borrador en modo edición", async () => {
@@ -573,7 +572,7 @@ describe("Form104WizardPage", () => {
     vi.spyOn(store, "fetchDraft").mockResolvedValue(undefined);
 
     const router = buildRouter();
-    await router.push("/declarations/104/declaracion/12?mode=edit");
+    await router.push("/declarations/104/borrador/12");
     await router.isReady();
 
     const wrapper = mountPage(router, pinia);
@@ -583,5 +582,107 @@ describe("Form104WizardPage", () => {
     expect(buttonWithText(wrapper, "Continuar").attributes("disabled")).toBeUndefined();
   });
 
+  it("consulta un borrador en modo lectura sin permitir guardar", async () => {
+    flags.hasCompany = true;
+    flags.activeCompany = { id: "company-1", legal_name: "ACME C.A." };
 
+    const store = useForm104Store();
+    vi.spyOn(store, "fetchDeclarationById").mockResolvedValue(
+      savedDeclaration({ status: "draft", status_label: "Borrador" }),
+    );
+
+    const router = buildRouter();
+    await router.push("/declarations/104/borrador/12?mode=view");
+    await router.isReady();
+
+    const wrapper = mountPage(router, pinia);
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Esta declaración ya está cerrada");
+    expect(wrapper.text()).toContain("Borrador");
+    expect(buttonWithText(wrapper, "Editar borrador")).toBeTruthy();
+
+    await buttonWithText(wrapper, "Continuar").trigger("click");
+    await buttonWithText(wrapper, "Continuar").trigger("click");
+    await buttonWithText(wrapper, "Continuar").trigger("click");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Historial");
+    expect(wrapper.text()).toContain("Volver a declaraciones");
+    expect(wrapper.findAll("button").some((button) => button.text().includes("Guardar definitiva"))).toBe(false);
+  });
+
+
+
+  it("restaura paso, período y respuestas del cuestionario tras refrescar", async () => {
+    flags.hasCompany = true;
+    flags.activeCompany = { id: "company-1", legal_name: "ACME C.A." };
+
+    window.sessionStorage.setItem(
+      "autotributo:form104:wizard:company-1:new",
+      JSON.stringify({
+        step: "questions",
+        year: 2026,
+        month: 9,
+        period_kind: "monthly",
+        answers: { tourism: false, construction_materials: true },
+        change_reason: "",
+      }),
+    );
+
+    const store = useForm104Store();
+    store.setPeriod(2025, 1);
+    store.draft = draft() as never;
+
+    vi.spyOn(store, "fetchDraft").mockResolvedValue(undefined);
+    vi.spyOn(store, "fetchDeclaration").mockResolvedValue(undefined);
+    vi.spyOn(store, "fetchCoverage").mockResolvedValue(undefined);
+
+    const router = buildRouter();
+    await router.push("/declarations/104/nueva");
+    await router.isReady();
+
+    const wrapper = mountPage(router, pinia);
+    await flushPromises();
+
+    expect(store.year).toBe(2026);
+    expect(store.month).toBe(9);
+    expect(store.periodKind).toBe("monthly");
+    expect(wrapper.text()).toContain("Guardar respuestas y continuar");
+    expect(wrapper.find('[data-question="construction_materials"]').text()).toContain("Sí");
+  });
+
+  it("persiste el avance del asistente mientras se completa", async () => {
+    flags.hasCompany = true;
+    flags.activeCompany = { id: "company-1", legal_name: "ACME C.A." };
+
+    const store = useForm104Store();
+    store.setPeriod(2026, 9);
+    store.draft = draft() as never;
+
+    vi.spyOn(store, "fetchDraft").mockResolvedValue(undefined);
+    vi.spyOn(store, "fetchDeclaration").mockResolvedValue(undefined);
+    vi.spyOn(store, "fetchCoverage").mockResolvedValue(undefined);
+
+    const router = buildRouter();
+    await router.push("/declarations/104/nueva");
+    await router.isReady();
+
+    const wrapper = mountPage(router, pinia);
+    await flushPromises();
+
+    await buttonWithText(wrapper, "Continuar").trigger("click");
+    await flushPromises();
+
+    const switches = wrapper.findAll('[role="switch"]');
+    await switches[1]!.trigger("click");
+    await flushPromises();
+
+    const saved = JSON.parse(
+      window.sessionStorage.getItem("autotributo:form104:wizard:company-1:new") ?? "null",
+    ) as { step: string; answers: Record<string, boolean> } | null;
+
+    expect(saved?.step).toBe("questions");
+    expect(saved?.answers.construction_materials).toBe(true);
+  });
 });

@@ -49,6 +49,17 @@ return [
             'report' => false,
         ],
 
+        /*
+         * Exportaciones de declaraciones (F5-08). Disco privado y aislado por
+         * tenant mediante `FilesystemTenancyBootstrapper`.
+         */
+        'exports' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private'),
+            'throw' => false,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

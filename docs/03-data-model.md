@@ -348,9 +348,10 @@ Implementada en F5-02/F5-05 como tabla del formulario 104 (el modelo sigue sirvi
 | created_by / approved_by / approved_at | | Autoría y aprobación interna |
 | filed_at / filed_reference | | Presentación manual ante el SRI |
 | locked_at | timestamptz | Momento en que el contenido se congeló (aprobación) |
+| pdf_path / xlsx_path | varchar(512) null | Ruta del último PDF/XLSX generado en el disco de exportaciones (F5-08); no altera la inmutabilidad del contenido |
 | timestamps | | |
 
-Unique `(tenant_id, company_id, form_code, year, month, version)`. Índices `(tenant_id, company_id, form_code, year, month)` y `(tenant_id, status)`. `pdf_path`/`xlsx_path` llegan con F5-08.
+Unique `(tenant_id, company_id, form_code, year, month, version)`. Índices `(tenant_id, company_id, form_code, year, month)` y `(tenant_id, status)`. `pdf_path`/`xlsx_path` se actualizan al completar una exportación; la declaración aprobada/presentada sigue con su contenido congelado.
 
 ### `declaration_status_events`
 Registro append-only de cada transición del ciclo de vida:
@@ -391,7 +392,10 @@ Las etapas y su contenido vigente se definen en `FiscalSignoffStageCatalog`; una
 `key` varchar(64) PK, `tenant_id`, `user_id`, `endpoint`, `request_hash`, `response_code`, `response_body jsonb`, `created_at`, `expires_at`.
 
 ### `exports`
-`id`, `public_id`, `tenant_id`, `user_id`, `type` (`declaration_pdf`,`fiscal_documents_xlsx`,`ats_csv`), `status`, `path`, `size`, `expires_at`, `error`, timestamps.
+Solicitudes de exportación asíncrona (F5-08; PDF/XLSX de declaraciones):
+`id`, `public_id` (ULID), `tenant_id`, `company_id`, `tax_declaration_id`, `user_id`, `type` (`declaration_pdf`,`declaration_xlsx`; los tipos futuros `fiscal_documents_xlsx`/`ats_csv` quedan reservados), `status` (`queued`,`processing`,`completed`,`failed`), `disk`, `path`, `filename`, `mime_type`, `size`, `checksum` (SHA-256 del artefacto), `expires_at` (caducidad de la URL firmada de descarga), `error` (motivo legible en `failed`), `started_at`, `completed_at`, timestamps.
+
+Índices `(tenant_id, company_id)` y `(tenant_id, tax_declaration_id, type, status)`. La generación corre en la cola `reports`; la descarga usa una URL firmada con expiración y exige la policy de exportación (`owner`/`accountant`).
 
 ### `failed_jobs`, `job_batches`, `cache`, `sessions`
 Tablas estándar de Laravel.
